@@ -5,7 +5,6 @@ import {
   clockScriptTag,
   injectTestSiteNotice,
   testSiteNoticeMarkup,
-  utcStamp,
   TEST_SITE_NOTICE_TESTID,
   TEST_SITE_NOTICE_TIME_TESTID,
 } from '../src/lib/test-site-notice';
@@ -168,10 +167,9 @@ describe('injectTestSiteNotice', () => {
 
 // Owner 2026-11-28: the text sits at the end side (right in a left-to-right
 // page) and the band's last line is the date and time, so a screenshot of a
-// staging page carries when it was taken. The server writes UTC; the browser
+// staging page carries when it was taken. The server writes a hidden empty line; the browser
 // shows the visitor's local time and zone.
 describe('the band clock', () => {
-  const NOW = new Date('2026-11-28T18:51:42Z');
   test('the text is end-aligned (right in a left-to-right page), not centred', async () => {
     const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
     const style = out.match(/\.ose-test-notice\{[^}]*\}/)![0];
@@ -180,27 +178,27 @@ describe('the band clock', () => {
     expect(style).not.toContain('text-align:center');
   });
 
-  test('the time is the last line of the band, a <time> with an ISO datetime and the UTC stamp', () => {
-    const out = testSiteNoticeMarkup('en', { now: NOW });
+  test('the last line of the band is an empty, hidden <time> the browser fills', () => {
+    const out = testSiteNoticeMarkup('en');
     const band = out.match(/<div class="ose-test-notice"[^>]*>([\s\S]*?)<\/div>/)![1];
     expect(band).toMatch(
-      new RegExp(
-        `<p><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}" datetime="2026-11-28T18:51:42.000Z">[^<]+</time></p>$`
-      )
+      new RegExp(`<p hidden><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"></time></p>$`)
     );
     expect(band.indexOf('<time')).toBeGreaterThan(band.indexOf('nothing here is an endorsement'));
-    expect(out).toContain(utcStamp('en', NOW));
   });
 
-  test('the UTC stamp names UTC and the date, in the page language', () => {
-    const en = utcStamp('en', NOW);
-    expect(en).toContain('UTC');
-    expect(en).toContain('2026');
-    expect(en).toContain('Nov');
-    expect(en).toMatch(/6:51:42/);
-    const es = utcStamp('es', NOW);
-    expect(es).toContain('UTC');
-    expect(es).not.toContain('Nov ');
+  // The Bruno same-page checks compare two reads byte for byte (nonces and the
+  // edge's own script taken out), so the server's band must not change by time.
+  test('two reads of a page give the same bytes', async () => {
+    const page = PAGE.replace(
+      '</body>',
+      '<script nonce="Zm9vYmFyYmF6cXV4MTIzNA==">x()</script></body>'
+    );
+    const a = await injectTestSiteNotice(html(page), { WORKER_ENV: 'staging' }).text();
+    await new Promise((r) => setTimeout(r, 5));
+    const b = await injectTestSiteNotice(html(page), { WORKER_ENV: 'staging' }).text();
+    expect(a).toBe(b);
+    expect(a).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:/);
   });
 
   const NONCE = 'Zm9vYmFyYmF6cXV4MTIzNA==';
@@ -216,11 +214,12 @@ describe('the band clock', () => {
     expect(out.indexOf(tag)).toBeGreaterThan(out.indexOf(TEST_SITE_NOTICE_TIME_TESTID));
   });
 
-  test("a page with no nonce'd script gets no clock script, and keeps the UTC time", async () => {
+  test("a page with no nonce'd script gets no clock script, and its time line stays hidden", async () => {
     const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
     expect(out).not.toContain('<script');
-    expect(out).toContain(`data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"`);
-    expect(out).toMatch(/UTC<\/time>/);
+    expect(out).toContain(
+      `<p hidden><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"></time></p>`
+    );
   });
 
   test.each([['a"b><x'], ['short'], ['has space here']])(
@@ -257,6 +256,8 @@ describe('the band clock', () => {
       },
     };
     let ticker: (() => void) | undefined;
+    const parent = { hidden: true };
+    Object.assign(el, { parentNode: parent });
     const fakeDocument = { querySelectorAll: () => [el] };
     const run = new Function('document', 'setInterval', clockScript('en'));
     run(fakeDocument, (fn: () => void, ms: number) => {
@@ -274,6 +275,7 @@ describe('the band clock', () => {
     }).format(new Date(el.attrs.datetime));
     expect(el.textContent).toBe(want);
     expect(el.attrs.datetime).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(parent.hidden).toBe(false);
     expect(ticker).toBeTypeOf('function');
   });
 });

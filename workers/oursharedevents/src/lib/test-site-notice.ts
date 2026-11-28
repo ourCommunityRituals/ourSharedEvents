@@ -33,16 +33,18 @@
  * Layout and clock (owner 2026-11-28): the text sits at the end side (right in
  * a left-to-right page) and the last line is the date and time, so a
  * screenshot of a staging page carries when it was taken. The server writes
- * the time in UTC; a small inline script then shows the visitor's own local
- * time, with its zone, from the browser clock, and keeps it current. Nothing
+ * only a hidden, empty line, so its own bytes never change from one read to
+ * the next (the Bruno same-page checks compare pages byte for byte). A small
+ * inline script fills it with the visitor's own local date, time and zone from
+ * the browser clock, shows it and keeps it current. Nothing
  * leaves the browser and no outside service is used: the time zone is never
  * sent to the server (AGENTS.md invariant 3, place not person).
  *
  * The script obeys the page's own Content-Security-Policy without reading the
  * header: it goes in just before `</body>` and carries the nonce of the page's
  * own scripts (`<script nonce>`). A page with no nonce'd script (a
- * `script-src 'none'` page, for one) gets no clock script and keeps the UTC
- * time.
+ * `script-src 'none'` page, for one) gets no clock script, and its time line
+ * stays hidden.
  */
 
 import { msg } from './i18n/catalog';
@@ -71,17 +73,6 @@ const CLOCK_FORMAT: Intl.DateTimeFormatOptions = {
   timeZoneName: 'short',
 };
 
-/** The server's time for the band: UTC, because the server never learns the visitor's zone. */
-export function utcStamp(lang: Lang, now: Date): string {
-  try {
-    return new Intl.DateTimeFormat(INTL_LOCALE[lang], { ...CLOCK_FORMAT, timeZone: 'UTC' }).format(
-      now
-    );
-  } catch {
-    return `${now.toISOString().slice(0, 19).replace('T', ' ')} UTC`;
-  }
-}
-
 /**
  * The browser side: shows the visitor's local date, time and zone in the band
  * and refreshes it every second. Reads only the browser clock; sends nothing.
@@ -92,7 +83,7 @@ export function clockScript(lang: Lang): string {
   return (
     `(function(){var f;try{f=new Intl.DateTimeFormat(${JSON.stringify(INTL_LOCALE[lang])},${opts})}catch(e){return}` +
     `function t(){var n=new Date(),s=f.format(n),i=n.toISOString();` +
-    `document.querySelectorAll('[data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"]').forEach(function(e){e.textContent=s;e.setAttribute('datetime',i)})}` +
+    `document.querySelectorAll('[data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"]').forEach(function(e){e.textContent=s;e.setAttribute('datetime',i);if(e.parentNode)e.parentNode.hidden=false})}` +
     `t();setInterval(t,1000)})();`
   );
 }
@@ -105,12 +96,9 @@ export function clockScriptTag(lang: Lang, nonce: string): string {
   return `<script nonce="${nonce}">${clockScript(lang)}</script>`;
 }
 
-export function testSiteNoticeMarkup(lang: Lang = DEFAULT_LANG, opts: { now?: Date } = {}): string {
-  const now = opts.now ?? new Date();
+export function testSiteNoticeMarkup(lang: Lang = DEFAULT_LANG): string {
   const detail = `<p>${msg(lang, 'testSite.listings')}</p>`;
-  const time =
-    `<p><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}" datetime="${now.toISOString()}">` +
-    `${utcStamp(lang, now)}</time></p>`;
+  const time = `<p hidden><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"></time></p>`;
   return (
     `<style>${STYLE}</style>` +
     `<div class="ose-test-notice" role="note" data-testid="${TEST_SITE_NOTICE_TESTID}" data-wizard-keep>` +
