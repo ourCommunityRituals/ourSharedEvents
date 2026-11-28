@@ -1,0 +1,29 @@
+info:
+  name: "Event format | cleanup | the synthetic event is deleted"
+  type: http
+  seq: 900
+
+# Mock-layer twin: workers/oursharedevents/tests/event-format.spec.ts.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v2/admin/events/{{formatEventId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Event format cleanup: 200', function () { expect(res.getStatus()).to.eql(200); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

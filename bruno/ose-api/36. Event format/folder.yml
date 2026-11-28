@@ -1,0 +1,13 @@
+info:
+  name: Event format
+  type: folder
+request: {}
+docs: |-
+  Every event says how it repeats over time: `event_format` is `one_time`,
+  `weekly`, `league`, `workshop` or `class` (owner 2026-11-28, migration 0129,
+  workers/oursharedevents/src/lib/event-format.ts). Create takes it (one-time
+  when left out), update changes it, and any other value is refused. The public
+  answer carries it as one of the five words. /events takes `?format=`.
+
+  No fixture. The folder makes one synthetic, unlisted event (seq 10) and
+  deletes it at the end (seq 900). The refused requests write nothing.

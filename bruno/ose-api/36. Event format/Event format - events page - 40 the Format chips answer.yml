@@ -1,0 +1,29 @@
+info:
+  name: "Event format | public | /events?format=league marks League as chosen"
+  type: http
+  seq: 40
+
+# Mock-layer twin: workers/oursharedevents/tests/event-format.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/events?format=league"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const html = String(res.getBody());
+        test('Event format: 200', function () { expect(res.getStatus()).to.eql(200); });
+        test('Event format: the Format row is there with League chosen', function () {
+          expect(html).to.contain('data-testid="disc-format"');
+          expect(html).to.match(/data-testid="disc-format-league" aria-current="true"/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

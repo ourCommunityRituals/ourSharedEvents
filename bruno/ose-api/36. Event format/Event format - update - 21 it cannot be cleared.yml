@@ -1,0 +1,37 @@
+info:
+  name: "Event format | fat finger | update | the format cannot be cleared (400)"
+  type: http
+  seq: 21
+
+# Mock-layer twin: workers/oursharedevents/tests/event-format.spec.ts.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v2/admin/events/{{formatEventId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"event_format":null}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Event format: 400 INVALID_EVENT_FORMAT', function () {
+          expect(res.getStatus()).to.eql(400);
+          expect(res.getBody().code).to.eql('INVALID_EVENT_FORMAT');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
