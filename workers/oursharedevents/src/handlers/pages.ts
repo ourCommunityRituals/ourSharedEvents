@@ -550,13 +550,14 @@ const LANGUAGE_MENU_MARKER = '<!--OCR_LANGUAGE_MENU-->';
 
 /**
  * The filters a switch carries to the same list in another language: only the
- * window and the search, both already parsed and bounded. `?when=all` is the
+ * window, the search and the format, all already parsed and bounded. `?when=all` is the
  * default and is left out.
  */
 function discoveryQuery(f: DiscoveryFilters): string {
   const params = new URLSearchParams();
   if (f.when !== 'all') params.set('when', f.when);
   if (f.q) params.set('q', f.q);
+  if (f.format) params.set('format', f.format);
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }

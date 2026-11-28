@@ -2087,6 +2087,18 @@
                 <option value="UTC">UTC</option>
               </select>
               </div>
+              <!-- Owner 2026-11-28: how the event repeats over time. It starts on
+                   "One-time"; it feeds the Format filter on the home page and /events. -->
+              <div>
+              <label for="wizard-event-format">How often?</label>
+              <select id="wizard-event-format" data-testid="wizard-event-format">
+                <option value="one_time" selected>One-time</option>
+                <option value="weekly">Weekly</option>
+                <option value="league">League</option>
+                <option value="workshop">Workshop</option>
+                <option value="class">Class</option>
+              </select>
+              </div>
               <div id="wizard-event-address-field">
               <label for="wizard-event-address">Street address (optional)</label>
               <input
@@ -2872,6 +2884,9 @@
             // OSE-2012 — as the organizer chose it; the API refuses a create
             // without it. An online event sends no place.
             body.attendance_mode = wizardMode();
+            // Owner 2026-11-28: one-time, weekly, league, workshop or class.
+            var formatVal = document.getElementById('wizard-event-format').value;
+            if (formatVal) body.event_format = formatVal;
             var venueVal = body.attendance_mode === 'online' ? '' : document.getElementById('wizard-event-venue').value.trim();
             if (venueVal) body.location = venueVal;
             // W1 / OSE-1717: the address and the ZIP, each in its own field.
@@ -3229,7 +3244,7 @@
           // and returns to the review; it never reaches createEvent. The fields
           // are the ones already on steps 1-2, so the preview beside them
           // follows every keystroke.
-          var EDIT_FIELDS = ['wizard-event-name', 'wizard-event-date', 'wizard-event-time', 'wizard-event-tz', 'wizard-event-mode', 'wizard-event-venue', 'wizard-event-address', 'wizard-event-zip', 'wizard-event-what', 'wizard-category'];
+          var EDIT_FIELDS = ['wizard-event-name', 'wizard-event-date', 'wizard-event-time', 'wizard-event-tz', 'wizard-event-mode', 'wizard-event-format', 'wizard-event-venue', 'wizard-event-address', 'wizard-event-zip', 'wizard-event-what', 'wizard-category'];
           function fire(el, type) {
             el.dispatchEvent(new Event(type, { bubbles: true }));
           }
@@ -3244,8 +3259,8 @@
             var snap = wiz.snap || {};
             EDIT_FIELDS.forEach(function (id) {
               var el = document.getElementById(id);
-              el.value = snap[id] || '';
-              fire(el, id === 'wizard-category' || id === 'wizard-event-tz' || id === 'wizard-event-mode' ? 'change' : 'input');
+              el.value = snap[id] || (id === 'wizard-event-format' ? 'one_time' : '');
+              fire(el, id === 'wizard-category' || id === 'wizard-event-tz' || id === 'wizard-event-mode' || id === 'wizard-event-format' ? 'change' : 'input');
             });
             var typeEl = document.getElementById('wizard-event-type');
             typeEl.value = snap['wizard-event-type'] || '';
@@ -3319,6 +3334,7 @@
               title: title,
               // OSE-2012: an event turned online gives up its place.
               attendance_mode: modeVal,
+              event_format: document.getElementById('wizard-event-format').value || 'one_time',
               location: online ? null : venueVal,
               // W1 / OSE-1717: the address and the ZIP are edited here too; an
               // empty box clears its field, and online clears both.
@@ -4393,6 +4409,18 @@
                 <option value="both">Online and in person</option>
               </select>
               <p class="muted-sm" id="create-event-mode-note" data-testid="create-event-mode-note" hidden>An online event has no place. It stays off the map and the events list; people open it by its link.</p>
+            </div>
+            <!-- Owner 2026-11-28: how the event repeats over time. It starts on
+                 "One-time"; it feeds the Format filter on the home page and /events. -->
+            <div>
+              <label for="create-event-format">How often?</label>
+              <select id="create-event-format" name="event_format" data-testid="create-event-format">
+                <option value="one_time" selected>One-time</option>
+                <option value="weekly">Weekly</option>
+                <option value="league">League</option>
+                <option value="workshop">Workshop</option>
+                <option value="class">Class</option>
+              </select>
             </div>
             <div>
               <label for="create-venue">Venue</label>
@@ -11099,6 +11127,9 @@
 
         try {
           const body = { title, attendance_mode: modeVal };
+          // Owner 2026-11-28: one-time, weekly, league, workshop or class.
+          const formatEl = document.getElementById('create-event-format');
+          if (formatEl && formatEl.value) body.event_format = formatEl.value;
           const dateVal = document.getElementById('create-date').value;
           if (dateVal) body.start_date = dateVal;
           // OSE-1313 — event time zone + optional start time (needs a date).

@@ -169,7 +169,8 @@ describe('the public event projection publishes no count except through count-fl
   });
 
   test('a word field never publishes a number, whatever the row holds (OSE-2012)', () => {
-    expect(Object.keys(PUBLIC_EVENT_WORD_FIELDS)).toEqual(['attendance_mode']);
+    // event_format (0129, owner 2026-11-28) is a fixed word too, read the same way.
+    expect(Object.keys(PUBLIC_EVENT_WORD_FIELDS)).toEqual(['attendance_mode', 'event_format']);
     for (const field of Object.keys(PUBLIC_EVENT_WORD_FIELDS)) {
       const words = new Set<unknown>();
       for (const hostile of [

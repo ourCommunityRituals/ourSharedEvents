@@ -1273,7 +1273,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 17
+      "testCount": 20
     },
     {
       "file": "workers/oursharedevents/tests/event-form-addresses.spec.ts",
@@ -1288,6 +1288,20 @@
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
       "testCount": 5
+    },
+    {
+      "file": "workers/oursharedevents/tests/event-format-filter.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 7
+    },
+    {
+      "file": "workers/oursharedevents/tests/event-format.spec.ts",
+      "bucket": "node",
+      "needsReview": true,
+      "reason": "cloudflare:test imported for env only, no runtime marker",
+      "testCount": 8
     },
     {
       "file": "workers/oursharedevents/tests/event-list.spec.ts",

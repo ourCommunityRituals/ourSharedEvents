@@ -717,20 +717,22 @@ describe('8. the public projection gained attendance_mode and nothing else', () 
     'why_purpose',
   ];
 
-  // OSE-2197 (v2.0.0) later took lat and lon out; nothing else changed.
+  // OSE-2197 (v2.0.0) later took lat and lon out; v2.1.0 (migration 0129,
+  // owner 2026-11-28) added event_format, a fixed word.
   const REMOVED_SINCE = new Set(['lat', 'lon']);
+  const ADDED_SINCE = ['event_format'];
 
   test('the allowlist is the old list plus the one field, less the point OSE-2197 removed', () => {
     expect([...PUBLIC_EVENT_COLUMNS].sort()).toEqual(
-      [...BEFORE, 'attendance_mode'].filter((c) => !REMOVED_SINCE.has(c)).sort()
+      [...BEFORE, 'attendance_mode', ...ADDED_SINCE].filter((c) => !REMOVED_SINCE.has(c)).sort()
     );
   });
 
   // v1.5.0 added the mode; v1.6.0 (OSE-1998) added the `booths` envelope key and
-  // changed no column; v2.0.0 (OSE-2197) removed lat and lon. The column lists
-  // below are the projection's.
-  test('the contract snapshot is v2.0.0 and lists the same columns on both endpoints', () => {
-    expect(snapshot.version).toBe('2.0.0');
+  // changed no column; v2.0.0 (OSE-2197) removed lat and lon; v2.1.0 added
+  // event_format. The column lists below are the projection's.
+  test('the contract snapshot is v2.1.0 and lists the same columns on both endpoints', () => {
+    expect(snapshot.version).toBe('2.1.0');
     for (const endpoint of ['GET /api/v2/events', 'GET /api/v2/events/:id'] as const) {
       expect(snapshot.endpoints[endpoint].projected_columns, endpoint).toEqual(
         [...PUBLIC_EVENT_COLUMNS].sort()
