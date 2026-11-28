@@ -1,4 +1,4 @@
--- Migration 0129: capabilities a brand has been vetted for (owner 2026-11-28).
+-- Migration 0130: capabilities a brand has been vetted for (owner 2026-11-28).
 --
 -- WHY. Owner, 2026-11-28: link-out listings (the host's own sign-up link as
 -- the event page's one button) are "not available to everybody". A mid-tier or
@@ -18,7 +18,7 @@
 --         actor kind that granted it.
 --   #5  — security is never tier-gated: this gates a capability, never audit,
 --         roles, isolation or retention.
---   #19 — > 0128, unique prefix, append-only, no table drop.
+--   #19 — > 0129, unique prefix, append-only, no table drop.
 --   ADR-001 — MAIN DB only.
 
 CREATE TABLE IF NOT EXISTS brand_vetting (

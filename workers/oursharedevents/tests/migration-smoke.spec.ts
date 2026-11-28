@@ -46,7 +46,7 @@ const DB_TABLES = [
   'bigquery_export_state', // 0035 (OSE-272 Session 4 BigQuery export watermark)
   'brand_addons', // 0121 (OSE-2232 — paid add-ons the platform turned on for a brand; no person column)
   'brand_parents', // 0118 (OSE-1553 — the parent of a brand; no person column)
-  'brand_vetting', // 0129 (owner 2026-11-28 — capabilities the platform vetted a brand for; no person column)
+  'brand_vetting', // 0130 (owner 2026-11-28 — capabilities the platform vetted a brand for; no person column)
   'business_type_category_map', // 0059 (OSE-730 Sponsor Onboarding — step-5 smart default)
   'campaigns', // 0039 (campaigns metadata table — enterprise sponsor comparison)
   'category_registry', // 0058 (OSE-729 Sponsor Onboarding — canonical category lookup)

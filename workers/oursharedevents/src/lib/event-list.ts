@@ -44,6 +44,8 @@ export interface EventListItem {
   timezone?: unknown;
   /** The event's poster art (an R2 upload path), shown as the card's picture. */
   cover_image_url?: unknown;
+  /** Migration 0129: one-time, weekly, league, workshop or class (the Format filter). */
+  event_format?: unknown;
 }
 
 export interface RenderedEventList {

@@ -180,6 +180,9 @@ export const NODE_SPECS = [
   // event shape; asserts the CSS-filter tags (window/type/product/modality) and
   // the default-view rule. No DOM / cloudflare:test / D1 — node-clean.
   'tests/landing-area.spec.ts',
+  // The Format filter (owner 2026-11-28, migration 0129): the /events query and
+  // chips and the landing's CSS-only Format group. Pure renderers; node-clean.
+  'tests/event-format-filter.spec.ts',
   // OSE-1824 — the Type row by category: catalog read (fake D1), the landing
   // handler's use of it, the admin picker endpoint, edge + fat-finger renders.
   // Mocks the data provider and the catalog read; no cloudflare:test.

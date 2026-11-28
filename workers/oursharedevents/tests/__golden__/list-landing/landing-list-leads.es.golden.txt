@@ -306,6 +306,7 @@
         <div class="toggles area-filters" data-testid="area-filters" data-tabs="Filtrar eventos" data-tabs-on="filtro activo">
           <div class="area-tab" data-tab="when" data-tab-label="Cuándo"><fieldset class="disc-chips" data-testid="toggle-window"><legend class="sr-only">Cuándo</legend><label class="disc-chip" for="win-weekend">Este fin de semana</label><label class="disc-chip" for="win-week">Próximos 7 días</label><label class="disc-chip" for="win-month">Este mes</label><label class="disc-chip" for="win-next-90">Próximos 90 días</label></fieldset></div>
           
+          
           <div class="area-tab" data-tab="near" data-tab-label="Cerca de mí" data-testid="near-panel" hidden data-locating="Buscando tu ubicación..." data-off="La ubicación está desactivada, así que no se puede usar la distancia." data-shown="Mostrando eventos a menos de %d mi, del más cercano al más lejano. Se omiten los eventos sin lugar en el mapa." data-none="No hay eventos con lugar en el mapa a menos de %d mi. Prueba una distancia mayor." data-away="a unas %d mi">
             <fieldset id="near-radius" class="disc-chips near-chips" data-testid="near-radius"><legend class="disc-label">Distancia desde donde estás, en millas</legend><input type="radio" name="near" id="near-0" value="0" class="toggle-radio" checked /><label class="disc-chip" for="near-0">Cualquier distancia</label><input type="radio" name="near" id="near-2" value="2" class="toggle-radio" /><label class="disc-chip" for="near-2">A menos de 2 mi</label><input type="radio" name="near" id="near-5" value="5" class="toggle-radio" /><label class="disc-chip" for="near-5">A menos de 5 mi</label><input type="radio" name="near" id="near-10" value="10" class="toggle-radio" /><label class="disc-chip" for="near-10">A menos de 10 mi</label><input type="radio" name="near" id="near-25" value="25" class="toggle-radio" /><label class="disc-chip" for="near-25">A menos de 25 mi</label><input type="radio" name="near" id="near-50" value="50" class="toggle-radio" /><label class="disc-chip" for="near-50">A menos de 50 mi</label></fieldset>
             <p class="near-note" data-testid="near-privacy">Tu ubicación se usa solo en este dispositivo. Nunca se envía ni se guarda.</p>
@@ -324,7 +325,7 @@
             </figure>
           </div>
           <div class="view-list" id="area-list" data-testid="area-list">
-          <article class="event-card when-weekend when-week when-month when-next-90 cat-ent product-ose modality-inperson" data-testid="area-card" data-event-id="evt_g01" data-phase="pre_event">
+          <article class="event-card when-weekend when-week when-month when-next-90 cat-ent product-ose modality-inperson format-one-time" data-testid="area-card" data-event-id="evt_g01" data-phase="pre_event">
             <a class="event-card-link" href="/es/events/evt_g01/golden-1" data-testid="public-event-card-link" aria-label="Abrir la página pública de Trivia Night"></a>
             <span class="event-thumb-box"><img class="event-thumb" src="/event-default-thumb.svg" alt="" width="64" height="64" loading="lazy" decoding="async" data-testid="area-card-thumb"></span>
             <div class="event-info" data-testid="public-event-info">
@@ -334,7 +335,7 @@
             </div>
             <a class="cta" href="/es/events/evt_g01/register" data-testid="public-event-cta" data-cta="register" aria-label="Inscribirse en Trivia Night">Inscribirse</a>
           </article>
-          <article class="event-card when-week when-month when-next-90 cat-mkt product-ose modality-inperson" data-testid="area-card" data-event-id="evt_g03" data-phase="pre_event">
+          <article class="event-card when-week when-month when-next-90 cat-mkt product-ose modality-inperson format-one-time" data-testid="area-card" data-event-id="evt_g03" data-phase="pre_event">
             <a class="event-card-link" href="/es/events/evt_g03/golden-3" data-testid="public-event-card-link" aria-label="Abrir la página pública de Vinyl Swap"></a>
             <span class="event-thumb-box"><img class="event-thumb" src="/event-default-thumb.svg" alt="" width="64" height="64" loading="lazy" decoding="async" data-testid="area-card-thumb"></span>
             <div class="event-info" data-testid="public-event-info">

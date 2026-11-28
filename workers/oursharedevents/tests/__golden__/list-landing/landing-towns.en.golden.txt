@@ -306,6 +306,7 @@
         <div class="toggles area-filters" data-testid="area-filters" data-tabs="Filter events" data-tabs-on="filter on">
           <div class="area-tab" data-tab="when" data-tab-label="When"><fieldset class="disc-chips" data-testid="toggle-window"><legend class="sr-only">When</legend><label class="disc-chip" for="win-weekend">This weekend</label><label class="disc-chip" for="win-week">Next 7 days</label><label class="disc-chip" for="win-month">This month</label><label class="disc-chip" for="win-next-90">Next 90 days</label></fieldset></div>
           
+          
           <div class="area-tab" data-tab="near" data-tab-label="Near me" data-testid="near-panel" hidden data-locating="Finding your location..." data-off="Location is off, so distance cannot be used." data-shown="Showing events within %d mi, nearest first. Events with no place on the map are left out." data-none="No events with a place on the map within %d mi. Try a wider distance." data-away="about %d mi away">
             <fieldset id="near-radius" class="disc-chips near-chips" data-testid="near-radius"><legend class="disc-label">Distance from where you are, in miles</legend><input type="radio" name="near" id="near-0" value="0" class="toggle-radio" checked /><label class="disc-chip" for="near-0">Any distance</label><input type="radio" name="near" id="near-2" value="2" class="toggle-radio" /><label class="disc-chip" for="near-2">Within 2 mi</label><input type="radio" name="near" id="near-5" value="5" class="toggle-radio" /><label class="disc-chip" for="near-5">Within 5 mi</label><input type="radio" name="near" id="near-10" value="10" class="toggle-radio" /><label class="disc-chip" for="near-10">Within 10 mi</label><input type="radio" name="near" id="near-25" value="25" class="toggle-radio" /><label class="disc-chip" for="near-25">Within 25 mi</label><input type="radio" name="near" id="near-50" value="50" class="toggle-radio" /><label class="disc-chip" for="near-50">Within 50 mi</label></fieldset>
             <p class="near-note" data-testid="near-privacy">Your location is used on this device only. It is never sent or stored.</p>
@@ -324,7 +325,7 @@
             </figure>
           </div>
           <div class="view-list" id="area-list" data-testid="area-list"><p class="empty-state area-window-empty win-empty-weekend" data-testid="area-window-empty-weekend" role="status">Nothing this weekend yet. <a href="/events?when=week" data-testid="disc-empty-wider">Try the next 7 days</a>.</p>
-          <article class="event-card when-week when-month when-next-90 cat-mkt product-ose modality-inperson" data-testid="area-card" data-event-id="evt_g03" data-phase="pre_event">
+          <article class="event-card when-week when-month when-next-90 cat-mkt product-ose modality-inperson format-one-time" data-testid="area-card" data-event-id="evt_g03" data-phase="pre_event">
             <a class="event-card-link" href="/events/evt_g03/golden-3" data-testid="public-event-card-link" aria-label="Open Vinyl Swap public page"></a>
             <span class="event-thumb-box"><img class="event-thumb" src="/event-default-thumb.svg" alt="" width="64" height="64" loading="lazy" decoding="async" data-testid="area-card-thumb"></span>
             <div class="event-info" data-testid="public-event-info">
@@ -334,7 +335,7 @@
             </div>
             <a class="cta" href="/events/evt_g03/register" data-testid="public-event-cta" data-cta="register" aria-label="Register for Vinyl Swap">Register</a>
           </article>
-          <article class="event-card when-next-90 cat-mkt product-ose modality-inperson" data-testid="area-card" data-event-id="evt_g04" data-phase="pre_event">
+          <article class="event-card when-next-90 cat-mkt product-ose modality-inperson format-one-time" data-testid="area-card" data-event-id="evt_g04" data-phase="pre_event">
             <a class="event-card-link" href="/events/evt_g04/golden-4" data-testid="public-event-card-link" aria-label="Open Golden Event 4 public page"></a>
             <span class="event-thumb-box"><img class="event-thumb" src="/event-default-thumb.svg" alt="" width="64" height="64" loading="lazy" decoding="async" data-testid="area-card-thumb"></span>
             <div class="event-info" data-testid="public-event-info">
@@ -344,7 +345,7 @@
             </div>
             <a class="cta" href="/events/evt_g04/register" data-testid="public-event-cta" data-cta="register" aria-label="Register for Golden Event 4">Register</a>
           </article>
-          <article class="event-card when-next-90 cat-mkt product-ose modality-inperson" data-testid="area-card" data-event-id="evt_g06" data-phase="pre_event">
+          <article class="event-card when-next-90 cat-mkt product-ose modality-inperson format-one-time" data-testid="area-card" data-event-id="evt_g06" data-phase="pre_event">
             <a class="event-card-link" href="/events/evt_g06/golden-6" data-testid="public-event-card-link" aria-label="Open Golden Event 6 public page"></a>
             <span class="event-thumb-box"><img class="event-thumb" src="/event-default-thumb.svg" alt="" width="64" height="64" loading="lazy" decoding="async" data-testid="area-card-thumb"></span>
             <div class="event-info" data-testid="public-event-info">
@@ -354,7 +355,7 @@
             </div>
             <a class="cta" href="/events/evt_g06/register" data-testid="public-event-cta" data-cta="register" aria-label="Register for Golden Event 6">Register</a>
           </article>
-          <article class="event-card when-next-90 cat-mkt product-ose modality-inperson" data-testid="area-card" data-event-id="evt_g08" data-phase="pre_event">
+          <article class="event-card when-next-90 cat-mkt product-ose modality-inperson format-one-time" data-testid="area-card" data-event-id="evt_g08" data-phase="pre_event">
             <a class="event-card-link" href="/events/evt_g08/golden-8" data-testid="public-event-card-link" aria-label="Open Golden Event 8 public page"></a>
             <span class="event-thumb-box"><img class="event-thumb" src="/event-default-thumb.svg" alt="" width="64" height="64" loading="lazy" decoding="async" data-testid="area-card-thumb"></span>
             <div class="event-info" data-testid="public-event-info">

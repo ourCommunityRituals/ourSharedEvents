@@ -1,0 +1,38 @@
+info:
+  name: "Event format | fat finger | create | a value that is not one of the five is refused (400)"
+  type: http
+  seq: 11
+
+# Mock-layer twin: workers/oursharedevents/tests/event-format.spec.ts.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/events"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"title":"Event format bad value","location":"Format Fixture Hall","attendance_mode":"in_person","event_format":"monthly"}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Event format: 400 INVALID_EVENT_FORMAT', function () {
+          expect(res.getStatus()).to.eql(400);
+          expect(res.getBody().code).to.eql('INVALID_EVENT_FORMAT');
+        });
+        test('Event format: the refusal made no event', function () { expect(res.getBody().id).to.eql(undefined); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

@@ -1,5 +1,5 @@
 /**
- * Capabilities a brand has been vetted for (owner 2026-11-28, migration 0129).
+ * Capabilities a brand has been vetted for (owner 2026-11-28, migration 0130).
  *
  * Link-out listings are for mid-tier and enterprise clients the company has
  * vetted. The platform records the vetting (PUT /api/v2/admin/vetting, audited);
