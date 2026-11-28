@@ -155,6 +155,14 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
       us personal data, email <a href="mailto:privacy@oursharedevents.com">privacy@oursharedevents.com</a>
       and we will delete it.
     </p>
+    <p data-testid="privacy-link-out">
+      A library, rec center or other group can list a class for children here, for parents to find.
+      Such a listing shows the class details and a link to the group's own site. Sign-up, children's
+      names and payment happen on that site, under that group's own privacy policy, and we receive
+      none of it. The listing has no sign-up form and no check-in, and shows no photos of people.
+      Following the link sends nothing about you until you tap it, and then your own browser goes
+      there without telling the site which page you came from.
+    </p>
 
     <p class="updated" data-testid="privacy-updated">Last updated: 2026-11-28</p>
   </main>

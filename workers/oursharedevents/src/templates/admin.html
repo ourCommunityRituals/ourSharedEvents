@@ -4538,6 +4538,25 @@
                 aria-live="polite"
                 hidden
               ></p>
+              <!-- Link-out listing (owner 2026-11-28, lib/event-settings.ts
+                   linkOut). The host's link becomes the page's one button, and
+                   OurSharedEvents takes no sign-up, check-in or survey for the
+                   event. For a library or rec centre class for children: listed
+                   for parents, signed up on the host's own site. -->
+              <label class="create-publish-label" for="create-link-out">
+                <input
+                  type="checkbox"
+                  id="create-link-out"
+                  name="link_out"
+                  data-testid="create-link-out"
+                  aria-describedby="create-link-out-hint"
+                />
+                <span>People sign up only on this link</span>
+              </label>
+              <p class="create-publish-hint" id="create-link-out-hint" data-testid="create-link-out-hint">
+                Your link becomes the main button. This site shows no sign-up or check-in, and
+                collects nothing for this event. Use it for classes for children.
+              </p>
               <!-- R5 — live poster-slot preview. The poster always carries the
                    Event page slot; the typed slot appears only when the link is
                    ENABLED with a valid https URL. Read-only; mirrors
@@ -11037,6 +11056,12 @@
         // return (no re-enable dance). The server re-validates (defence in depth).
         const linkEnabledEl = document.getElementById('create-what-url-enabled');
         const linkUrlEl = document.getElementById('create-what-url');
+        const linkOutBox = document.getElementById('create-link-out');
+        if (linkOutBox && linkOutBox.checked && !(linkEnabledEl && linkEnabledEl.checked)) {
+          showLinkError('Turn on “Add an external link” and add your sign-up link, or uncheck “People sign up only on this link”.');
+          if (linkEnabledEl) linkEnabledEl.focus();
+          return;
+        }
         if (linkEnabledEl && linkEnabledEl.checked) {
           const linkUrl = linkUrlEl && linkUrlEl.value ? linkUrlEl.value.trim() : '';
           if (!/^https:\/\/\S+/i.test(linkUrl)) {
@@ -11156,6 +11181,12 @@
           if (linkEnabled) {
             const linkTypeEl = document.getElementById('create-what-url-type');
             body.what_url_type = linkTypeEl ? linkTypeEl.value : 'website';
+          }
+          // Link-out listing: sent only when chosen, so an ordinary create is
+          // unchanged. The server then refuses every form for the event.
+          const linkOutEl = document.getElementById('create-link-out');
+          if (linkOutEl && linkOutEl.checked) {
+            body.settings = Object.assign({}, body.settings || {}, { linkOut: true });
           }
 
           const res = await fetch('/api/v2/admin/events', {

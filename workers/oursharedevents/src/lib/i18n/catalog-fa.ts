@@ -26,6 +26,7 @@ export const fa: Record<MessageKey, string> = {
   'menu.label': 'فهرست',
   'choices.heading': 'دوست دارید چطور شرکت کنید؟',
   'choices.registerNote': 'نام و ایمیل شما را می‌پرسد.',
+  'linkOut.note': 'ثبت‌نام در سایت خود برگزارکننده انجام می‌شود. ما اینجا چیزی جمع نمی‌کنیم.',
   'choices.checkinLabel': 'مرا بشمارید، بی‌نام',
   'choices.checkinNote': 'شمرده می‌شوید، هرگز نامی برده نمی‌شود.',
   'what.donation': 'کمک مالی ←',
