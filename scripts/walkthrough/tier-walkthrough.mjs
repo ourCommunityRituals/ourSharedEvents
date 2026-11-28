@@ -1,0 +1,263 @@
+// The daily tier walkthrough on staging: one event per sponsor tier (Local,
+// Anchor, Premium) walked from nothing to the SharedReport, with a screenshot of
+// every step, so the owner can open one page each morning and see how the three
+// basic flows look (owner, 2026-11-28).
+//
+//   from nothing   create the event (admin API, the same door the admin site uses)
+//   sponsor        add the tier's sponsor; the sponsor accepts on its own page
+//   poster         make the poster and its QR; open the poster
+//   scan           5 phones scan the QR (5 is the count floor) and one opens the
+//                  short link
+//   register       one phone registers on the form the /r/ link opens
+//   report         open the tier's SharedReport: the scans counted, the map
+//   live           check in, the TV screen, the organizer's live view
+//   report again   back to the SharedReport after the live part
+//
+// The event of each tier is kept until the next run: it is the reference event
+// the owner can click through on staging all day. The next run first opens its
+// SharedReport again, because the map's areas are drawn from the overnight
+// roll-up (03:00 UTC cron), and only then deletes it and starts from nothing.
+//
+// Staging only. assertTarget (scripts/lifecycle) refuses every other host, and
+// production is never touched (AGENTS.md).
+//
+// Never who, only how many: the guests are synthetic, one name each, no email.
+// Every count the report shows passes the under-5 floor; the walk makes exactly
+// enough scans to reach it, never a person.
+
+/** Every event and sponsor this job makes starts with this. */
+export const TITLE_PREFIX = 'Daily walkthrough';
+
+/**
+ * The three tiers. `brand` is a practice account already on staging (stand-in
+ * names, bruno/fixtures): Meadowlark is the circus school, Larkspur the
+ * neighborhood tavern, Lakeside the bocce company (owner, 2026-11-28: use the
+ * practice accounts, in the six-node area). `town` is a test-area node from
+ * stock/nodes.json. `sponsorTier` is sponsors.tier: bronze is the base (local)
+ * rung, gold mid, title premium (lib/sponsor-allocation.ts SOV_TIER_MAP).
+ * `report` is how the tier's SharedReport link is minted
+ * (handlers/shared-report-read.ts): a sponsor may hold local or mid, never
+ * premium, so the Premium tier reads the host's (bar_owner) premium link.
+ * `paidReport` is the event's plan, the `analytics.shared-report` flag set on
+ * the event (lib/report-plan.ts): the report's depth is capped by it, so a Local
+ * event reads the Local report whatever link opens it.
+ */
+export const TIERS = Object.freeze([
+  Object.freeze({
+    id: 'local',
+    label: 'Local',
+    brand: 'meadowlark-classes',
+    town: 'evergreen-park',
+    sponsorTier: 'bronze',
+    sponsorName: 'Corner Bakery',
+    report: Object.freeze({ role: 'sponsor', depth: 'local' }),
+    mapExpected: false,
+    paidReport: false,
+  }),
+  Object.freeze({
+    id: 'anchor',
+    label: 'Anchor',
+    brand: 'larkspur-nights',
+    town: 'blue-island',
+    sponsorTier: 'gold',
+    sponsorName: 'Hardware & Supply',
+    report: Object.freeze({ role: 'sponsor', depth: 'mid' }),
+    mapExpected: true,
+    paidReport: true,
+  }),
+  Object.freeze({
+    id: 'premium',
+    label: 'Premium',
+    brand: 'lakeside-league',
+    town: 'oak-lawn',
+    sponsorTier: 'title',
+    sponsorName: 'Credit Union',
+    report: Object.freeze({ role: 'bar_owner', depth: 'premium' }),
+    mapExpected: true,
+    paidReport: true,
+  }),
+]);
+
+/** The count floor: a published count under 5 is withheld (AGENTS.md invariant 2). */
+export const FLOOR = 5;
+/** Phones that scan the QR: exactly the floor, so the report shows a number. */
+export const SCANS = FLOOR;
+
+/** Which tiers a run walks: 'all' or one tier id. */
+export function tiersFor(choice) {
+  const c = String(choice || 'all')
+    .trim()
+    .toLowerCase();
+  if (c === 'all') return [...TIERS];
+  const t = TIERS.find((x) => x.id === c);
+  if (!t) throw new Error(`walkthrough: unknown tier "${choice}" (all, local, anchor, premium)`);
+  return [t];
+}
+
+export const eventTitle = (tier, ymd) => `${TITLE_PREFIX} · ${tier.label} · ${ymd}`;
+export const sponsorName = (tier) => `${TITLE_PREFIX} ${tier.label} ${tier.sponsorName}`;
+
+/**
+ * True only for an event this job made for this tier: the title prefix, the
+ * tier's brand, data_class 'synthetic' (only automation may set it) and a key
+ * creator. A person's event never matches, whatever its title.
+ */
+export function isWalkthroughEvent(e, tier) {
+  return Boolean(
+    e &&
+    e.brand_id === tier.brand &&
+    typeof e.title === 'string' &&
+    e.title.startsWith(`${TITLE_PREFIX} · ${tier.label} · `) &&
+    e.data_class === 'synthetic' &&
+    typeof e.created_by === 'string' &&
+    e.created_by.startsWith('key:')
+  );
+}
+
+/**
+ * The tier's live reference events, newest first, so the run opens yesterday's
+ * report before it archives it. Archived ones are history and stay out.
+ */
+export function walkthroughEventsOf(items, tier) {
+  return (items || [])
+    .filter((e) => isWalkthroughEvent(e, tier) && e.status !== 'archived')
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+}
+
+/** The mint-link body for a tier (sponsor links name their sponsor). */
+export function mintBody(tier, sponsorId, ttlDays = 2) {
+  const body = { role: tier.report.role, depth: tier.report.depth, ttl_days: ttlDays };
+  if (tier.report.role === 'sponsor') body.sponsor_id = sponsorId;
+  return body;
+}
+
+/** Read the published scan total off the report payload: a number, or null when withheld. */
+export function publishedScans(report) {
+  if (!report || typeof report !== 'object') return null;
+  const s = report.scans;
+  if (typeof s === 'number') return s;
+  if (s && typeof s === 'object' && typeof s.count === 'number') return s.count;
+  if (s && typeof s === 'object' && typeof s.total === 'number') return s.total;
+  return null;
+}
+
+// ── Results ─────────────────────────────────────────────────────────────────
+
+/** One run's record: per tier, its steps in order, each with a screenshot or not. */
+export function createResults({ startedAt, base }) {
+  const tiers = [];
+  return {
+    startedAt,
+    base,
+    tiers,
+    tier(t) {
+      const entry = {
+        id: t.id,
+        label: t.label,
+        brand: t.brand,
+        links: {},
+        steps: [],
+        screens: [],
+      };
+      tiers.push(entry);
+      return entry;
+    },
+  };
+}
+
+export function stepOk(entry, name, ok, note = '', shot = null) {
+  entry.steps.push({ name, ok: Boolean(ok), note: String(note || ''), shot });
+  return Boolean(ok);
+}
+
+export function tierPassed(entry) {
+  return entry.steps.length > 0 && entry.steps.every((s) => s.ok);
+}
+
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
+
+/**
+ * The morning page: one section per tier, every step with its picture. Plain
+ * system colours only (no hex, no outside font or script), so it opens from the
+ * downloaded folder with nothing fetched.
+ */
+export function galleryHtml(results) {
+  const parts = results.tiers.map((t) => {
+    const links = Object.entries(t.links)
+      .filter(([, href]) => typeof href === 'string' && href.startsWith('https://'))
+      .map(([name, href]) => `<a href="${esc(href)}">${esc(name)}</a>`)
+      .join(' · ');
+    const steps = t.steps
+      .map(
+        (s, i) =>
+          `<figure class="${s.ok ? 'ok' : 'bad'}"><figcaption><b>${i + 1}. ${esc(s.name)}</b> ` +
+          `<span>${s.ok ? 'PASS' : 'FAIL'}</span>${s.note ? ` · ${esc(s.note)}` : ''}</figcaption>` +
+          (s.shot ? `<img loading="lazy" src="${esc(s.shot)}" alt="${esc(s.name)}">` : '') +
+          `</figure>`
+      )
+      .join('');
+    // Every picture the walk took, in order: the steps above show one each,
+    // this shows them all (each map layer, the whole report page).
+    const screens = (t.screens || [])
+      .map(
+        (sc) =>
+          `<figure><figcaption>${esc(sc.name)}</figcaption>` +
+          `<img loading="lazy" src="${esc(sc.file)}" alt="${esc(sc.name)}"></figure>`
+      )
+      .join('');
+    return (
+      `<section><h2>${esc(t.label)} <small>${tierPassed(t) ? 'all steps pass' : 'needs a look'}</small></h2>` +
+      (links ? `<p>Open on staging: ${links}</p>` : '') +
+      `<div class="grid">${steps}</div>` +
+      (screens ? `<h3>Every screen</h3><div class="grid">${screens}</div>` : '') +
+      `</section>`
+    );
+  });
+  return (
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<title>Tier walkthrough</title><style>` +
+    `body{font:16px/1.4 system-ui,sans-serif;margin:16px;background:Canvas;color:CanvasText}` +
+    `.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}` +
+    `figure{margin:0;border:1px solid GrayText;border-radius:8px;padding:8px}` +
+    `figure.bad{border-width:3px}img{width:100%;height:auto;display:block;margin-top:6px}` +
+    `h1{font-size:1.4rem}h2{margin-top:2rem}small{font-weight:normal}` +
+    `</style></head><body><h1>Tier walkthrough · ${esc(results.startedAt)}</h1>` +
+    `<p>Staging: ${esc(results.base)}. Each tier walks from nothing to the SharedReport and back.</p>` +
+    parts.join('') +
+    `</body></html>`
+  );
+}
+
+/** The run summary for the Actions page: one row per tier, then the failed steps. */
+export function summaryMarkdown(results) {
+  const cell = (v) => String(v).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  const lines = [
+    '## Tier walkthrough',
+    '',
+    '| Tier | Result | Steps | Open on staging |',
+    '| --- | --- | --- | --- |',
+  ];
+  for (const t of results.tiers) {
+    const pass = t.steps.filter((s) => s.ok).length;
+    const links = Object.entries(t.links)
+      .filter(([, href]) => String(href).startsWith('https://'))
+      .map(([name, href]) => `[${cell(name)}](${href})`)
+      .join(' · ');
+    lines.push(
+      `| ${cell(t.label)} | ${tierPassed(t) ? 'PASS' : 'FAIL'} | ${pass}/${t.steps.length} | ${links} |`
+    );
+  }
+  const failed = results.tiers.flatMap((t) =>
+    t.steps
+      .filter((s) => !s.ok)
+      .map((s) => `- ${t.label}: ${s.name}${s.note ? ` (${s.note})` : ''}`)
+  );
+  if (failed.length) lines.push('', '### Failed steps', '', ...failed);
+  lines.push('', 'Screenshots: the `tier-walkthrough` artifact, open `index.html`.');
+  return `${lines.join('\n')}\n`;
+}
