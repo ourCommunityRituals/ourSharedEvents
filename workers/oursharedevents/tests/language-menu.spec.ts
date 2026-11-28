@@ -17,6 +17,8 @@
 import { describe, it, expect } from 'vitest';
 import { LANGUAGE_MENU_CSS, renderLanguageMenu } from '../src/lib/i18n/language-menu';
 import { LANGUAGES } from '../src/lib/i18n/languages';
+import PUBLIC_HTML from '../src/templates/public.html';
+import LANDING_HTML from '../src/templates/landing.html';
 import {
   renderPreEventHtml,
   renderEventLiveHtml,
@@ -159,8 +161,44 @@ describe('LANGUAGE_MENU_CSS', () => {
     expect(LANGUAGE_MENU_CSS).toMatch(/\.ose-langmenu-list \{[^}]*gap: 0\.75rem/);
   });
 
+  // Owner, 2026-11-28: the phone menu and its Language list were too tall.
+  it('lays the phone Language list out in two columns, 8 px apart, so every language fits one screen', () => {
+    const rule =
+      LANGUAGE_MENU_CSS.match(/\.ose-langmenu-sub > \.ose-langmenu-list \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(rule).toMatch(/gap: 0\.5rem/);
+  });
+
+  it('sizes the phone menu panel to what it holds, never past the screen', () => {
+    const rule = LANGUAGE_MENU_CSS.match(/^\s*\.ose-langmenu-panel \{[^}]*\}/m)?.[0] ?? '';
+    expect(rule).toMatch(/width: max-content/);
+    expect(rule).toMatch(/max-width: calc\(100vw - 2rem\)/);
+    expect(rule).toMatch(/max-height: calc\(100dvh - 5rem\)/);
+    expect(rule).toMatch(/overflow-y: auto/);
+  });
+
   it('takes every color from a token', () => {
     expect(LANGUAGE_MENU_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+  });
+});
+
+// ── The phone header on /events and the landing and map (owner, 2026-11-28) ──
+
+describe('phone header', () => {
+  const phoneBlock = (html: string) =>
+    html.match(/@media \(max-width: 640px\) \{\s*header \{[\s\S]*?\n {6}\}/)?.[0] ?? '';
+
+  it.each([
+    ['/events', PUBLIC_HTML as unknown as string],
+    ['landing and /map', LANDING_HTML as unknown as string],
+  ])('%s keeps the menu button, name and Events/Map on one short row', (_page, html) => {
+    const block = phoneBlock(html);
+    expect(block, 'phone header block').not.toBe('');
+    expect(block).toMatch(/header \{ gap: 0 0\.5rem; padding: 0\.5rem 0\.75rem; \}/);
+    // The name keeps its whole word, so the menu wraps before the name breaks.
+    expect(block).toMatch(/flex: 1 1 0; min-width: min-content;/);
+    expect(block).toMatch(/overflow-wrap: normal/);
+    expect(block).toMatch(/header nav a \{ padding: 0 0\.375rem; \}/);
   });
 });
 

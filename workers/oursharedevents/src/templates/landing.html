@@ -57,6 +57,14 @@
         padding: 0 0.75rem;
         color: var(--muted);
       }
+      /* Phone: menu button, name and Events/Map on one short row (owner, 2026-11-28). */
+      @media (max-width: 640px) {
+        header { gap: 0 0.5rem; padding: 0.5rem 0.75rem; }
+        header .ose-langmenu-bar { flex: 1 1 0; min-width: min-content; gap: 0.5rem; }
+        header .logo, header .logo .sub-line { overflow-wrap: normal; }
+        header nav { display: flex; margin-inline: auto -0.375rem; }
+        header nav a { padding: 0 0.375rem; }
+      }
       main { max-width: 760px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
       .lead { font-size: clamp(1.35rem, 4.5vw, 2rem); line-height: 1.15; margin: 0 0 0.75rem; }
       .where { margin: 0 0 1rem; }

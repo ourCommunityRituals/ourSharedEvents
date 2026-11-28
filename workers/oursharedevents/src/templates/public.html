@@ -11,6 +11,14 @@
       header nav { margin-inline-start: auto; display: flex; flex-wrap: wrap; }
       header nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.75rem; color: var(--text-muted); text-decoration: none; }
       header nav [aria-current='page'] { font-weight: 700; color: var(--text); }
+      /* Phone: menu button, name and Events/Map on one short row (owner, 2026-11-28). */
+      @media (max-width: 640px) {
+        header { gap: 0 0.5rem; padding: 0.5rem 0.75rem; }
+        header h1, header h1 .sub-line { overflow-wrap: normal; }
+        header h1 { flex: 1 1 0; min-width: min-content; font-size: 1.15rem; }
+        header nav { flex-wrap: nowrap; margin-inline-end: -0.375rem; }
+        header nav a { padding: 0 0.375rem; }
+      }
       main { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
       h2 { font-size: 1.1rem; font-weight: 600; color: var(--text-muted); margin-bottom: 1rem; }
       /*OCR_EVENT_CARD_CSS*/

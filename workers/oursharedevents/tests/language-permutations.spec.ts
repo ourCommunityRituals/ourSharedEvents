@@ -490,11 +490,11 @@ describe.each(CELLS)('$lang $page $viewport px $menu $theme', ({ lang, page, vie
     expect(anchor).not.toBeNull();
     const side = doc.documentElement.getAttribute('dir') === 'rtl' ? 'right' : 'left';
     expect(side).toBe(icuDirection(lang) === 'rtl' ? 'right' : 'left');
-    // E1: the phone panel is min(18rem, 100vw - 2rem) wide, so with the 1rem
-    // gutter on each side it never runs off a phone screen.
-    const w = /width: min\((\d+)rem, calc\(100vw - (\d+)rem\)\)/.exec(LANGUAGE_MENU_CSS);
+    // E1: the phone panel is as wide as it needs, at most 100vw - 2rem, so
+    // with the 1rem gutter on each side it never runs off a phone screen.
+    const w = /max-width: calc\(100vw - (\d+)rem\)/.exec(LANGUAGE_MENU_CSS);
     expect(w).not.toBeNull();
-    const panel = Math.min(Number(w?.[1]) * 16, viewport - Number(w?.[2]) * 16);
+    const panel = viewport - Number(w?.[1]) * 16;
     expect(panel + 16).toBeLessThanOrEqual(viewport);
     // Both themes: every colour in the menu is a token from /ui.css.
     const colours = LANGUAGE_MENU_CSS.match(/(?:color|background|border)[^;:]*:\s*[^;]+/g) ?? [];
