@@ -134,4 +134,37 @@ describe('home page: the Format group inside Filters', () => {
     // The radios sit after the Filters checkbox, so the fold rules reach them.
     expect(two.indexOf('id="filters-open"')).toBeLessThan(two.indexOf('id="fmt-all"'));
   });
+
+  // The exact markup, so a changed id, name, default or label is caught
+  // (the mutation floor on landing-area.ts, run 46184265186).
+  it('writes the exact radios, rule, tab and labels', () => {
+    const html = renderLandingArea([ev('a', 'one_time'), ev('b', 'league')], { now: NOW }).html;
+    expect(html).toContain(
+      '<input type="radio" name="fmt" id="fmt-all" class="toggle-radio" checked />' +
+        '<input type="radio" name="fmt" id="fmt-one-time" class="toggle-radio" />' +
+        '<input type="radio" name="fmt" id="fmt-league" class="toggle-radio" />'
+    );
+    expect(html).toContain(
+      "#fmt-all:checked ~ .toggles label[for='fmt-all']{background:var(--accent)"
+    );
+    expect(html).toContain(
+      '<div class="area-tab" data-tab="format" data-tab-label="Format">' +
+        '<fieldset class="disc-chips" data-testid="toggle-format"><legend class="disc-label">Format</legend>' +
+        '<label class="disc-chip" for="fmt-all">All</label>' +
+        '<label class="disc-chip" for="fmt-one-time">One-time</label>' +
+        '<label class="disc-chip" for="fmt-league">League</label></fieldset></div>'
+    );
+  });
+
+  it('writes nothing at all for Format when every event has the same one', () => {
+    const html = renderLandingArea([ev('a'), ev('b', 'one_time')], { now: NOW }).html;
+    expect(html).not.toContain('fmt-');
+    expect(html).not.toContain('data-tab="format"');
+    // The window radios are followed by a tag, never by stray text.
+    expect(html).toMatch(/id="win-next-90" class="toggle-radio" checked \/>(<|\s*\n)/);
+    // After the When tab comes a tag, never stray text.
+    const afterWhen = html.slice(html.indexOf('data-testid="toggle-window"'));
+    const tabEnd = afterWhen.indexOf('</fieldset></div>') + '</fieldset></div>'.length;
+    expect(afterWhen.slice(tabEnd, afterWhen.indexOf('<', tabEnd)).trim()).toBe('');
+  });
 });
