@@ -36,5 +36,24 @@ export const FILTERS_FOLD_PX = 600;
 /** The checkbox the Filters chip labels. */
 export const FILTERS_TOGGLE_ID = 'filters-open';
 
+/**
+ * The checkbox itself. It must come before the folded groups (and the chip's
+ * row) as their sibling, since every fold rule is a `~` rule. `open` starts it
+ * pressed: /events opens it when a filter is already set, so the chosen chip and
+ * Clear stay in sight after a chip's link reloads the page.
+ */
+export function filtersToggle(open = false): string {
+  return `<input type="checkbox" id="${FILTERS_TOGGLE_ID}" class="toggle-radio"${open ? ' checked' : ''} />`;
+}
+
+/**
+ * The Filters chip: one shared filter chip (`.disc-chip`) labelling the
+ * checkbox. The home page puts it beside List and Map; /events (owner
+ * 2026-11-28) puts it under the search box. `text` is already translated.
+ */
+export function filtersChip(text: string): string {
+  return `<div class="disc-chips area-filters-btn"><label class="disc-chip" for="${FILTERS_TOGGLE_ID}" data-testid="area-filters-btn">${text}</label></div>`;
+}
+
 export const AREA_FILTERS_STYLE =
   '<style>@media(max-width:599.98px){.toggle-radio{width:1px;height:1px;margin:0}#filters-open:not(:checked)~.toggle-radio:not([name=type]),#filters-open:not(:checked)~.area-filters{display:none}}@media(min-width:600px){.area-filters-btn,#filters-open{display:none}}</style>';
