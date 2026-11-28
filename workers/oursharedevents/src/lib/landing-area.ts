@@ -85,7 +85,12 @@ import type { StreetLayer } from './street-map.js';
 import { toPublicEvent } from './public-event-projection.js';
 import { fmt, msg } from './i18n/catalog.js';
 import { rowLabel } from './i18n/event-type-names.js';
-import { AREA_FILTERS_STYLE, FILTERS_TOGGLE_ID } from './area-filters-style.js';
+import {
+  AREA_FILTERS_STYLE,
+  FILTERS_TOGGLE_ID,
+  filtersChip,
+  filtersToggle,
+} from './area-filters-style.js';
 import { AREA_TABS_STYLE } from './area-tabs-style.js';
 import { AREA_TABS_SCRIPT } from './area-tabs-script.js';
 import { ICON_SLIDER_SCRIPT, renderIconSlider } from './category-slider.js';
@@ -718,10 +723,9 @@ function buildAreaMarkup(args: {
   // so the map starts near the top (the grade of 2026-11-17; area-filters-style.ts).
   // The chip is a checkbox's label, beside List and Map; wider screens show the
   // groups and no chip.
-  const filtersChip = `<div class="disc-chips area-filters-btn"><label class="disc-chip" for="${FILTERS_TOGGLE_ID}" data-testid="area-filters-btn">${msg(lang, 'area.filters')}</label></div>`;
   const toggles = `<div class="toggles" data-testid="area-toggles">
           <fieldset class="disc-chips" data-testid="toggle-view"><legend class="sr-only">${msg(lang, 'area.view')}</legend>${pill('view-list', msg(lang, 'area.list'))}${pill('view-map', msg(lang, 'area.map'))}</fieldset>
-          ${filtersChip}
+          ${filtersChip(msg(lang, 'area.filters'))}
         </div>
         <div class="toggles area-filters" data-testid="area-filters" data-tabs="${escapeHtml(msg(lang, 'area.tabs'))}" data-tabs-on="${escapeHtml(msg(lang, 'area.tabsOn'))}">
           ${tab('when', msg(lang, 'disc.when'), `<fieldset class="disc-chips" data-testid="toggle-window"><legend class="sr-only">${msg(lang, 'disc.when')}</legend>${LANDING_WINDOWS.map((w) => pill(`win-${w}`, discoveryChipLabel(w, lang))).join('')}</fieldset>`)}
@@ -749,8 +753,7 @@ function buildAreaMarkup(args: {
           ${areaPager(lang)}
         </div>`;
 
-  const filtersToggle = `<input type="checkbox" id="${FILTERS_TOGGLE_ID}" class="toggle-radio" />`;
-  return `${viewRadios}${filtersToggle}${winRadios}${typeRadios}${modRadios}${dayRadios}
+  return `${viewRadios}${filtersToggle()}${winRadios}${typeRadios}${modRadios}${dayRadios}
         ${winStyle}${typeStyle}${AREA_FILTERS_STYLE}${AREA_TABS_STYLE}
         ${typeSlider}
         ${toggles}

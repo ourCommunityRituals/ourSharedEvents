@@ -42,6 +42,12 @@ import { normalizeZip, type PlacedEvent } from './zip-areas';
 import { fmt, fmtCount, msg, type MessageKey } from './i18n/catalog';
 import { DEFAULT_LANG, INTL_LOCALE, type Lang } from './i18n/languages';
 import { withLangPrefix } from './i18n/path-prefix';
+import {
+  AREA_FILTERS_STYLE,
+  FILTERS_TOGGLE_ID,
+  filtersChip,
+  filtersToggle,
+} from './area-filters-style';
 
 /**
  * The chips /events offers (OSE-1520: four or five, not eight). The other
@@ -457,6 +463,16 @@ export function applyDiscoveryFilters(
   });
 }
 
+/**
+ * What /events adds to the home page's Filters fold (area-filters-style.ts): the
+ * checkbox out of sight, and the chip's pressed look and focus ring, as the home
+ * page's chip has them. Tokens only. The fold itself is AREA_FILTERS_STYLE, so
+ * the two pages fold at the same width.
+ */
+const F = `#${FILTERS_TOGGLE_ID}`;
+const CHIP = `.area-filters-btn label`;
+export const EVENTS_FILTERS_STYLE = `<style>.toggle-radio{position:absolute;opacity:0;pointer-events:none}${F}:checked~${CHIP}{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}${F}:checked~${CHIP}::before{content:'\\2713';margin-inline-end:.35rem}${F}:focus-visible~${CHIP}{outline:3px solid var(--accent);outline-offset:2px}</style>`;
+
 /** Where the filter bar goes. Template opts in by carrying it. */
 export const EVENT_FILTERS_MARKER = '<!--OCR_EVENT_FILTERS-->';
 
@@ -495,7 +511,10 @@ export function renderDiscoveryFilters(
           <input id="disc-q" class="disc-q" type="search" name="q" value="${qEsc}" maxlength="${Q_MAX_LEN}" placeholder="${msg(lang, 'disc.searchPlaceholder')}" autocomplete="off" data-testid="disc-q" />
           <button type="submit" class="disc-go" data-testid="disc-go">${msg(lang, 'disc.search')}</button>
         </form>
-        <nav class="disc-chips" aria-label="${msg(lang, 'disc.when')}" data-testid="disc-chips">${chips}${clear}</nav>
+        ${EVENTS_FILTERS_STYLE}${AREA_FILTERS_STYLE}
+        ${filtersToggle(clear !== '')}
+        ${filtersChip(msg(lang, 'area.filters'))}
+        <nav class="disc-chips area-filters" aria-label="${msg(lang, 'disc.when')}" data-testid="disc-chips">${chips}${clear}</nav>
         <p class="disc-summary" data-testid="disc-summary">${summary}</p>`;
 }
 
