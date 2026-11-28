@@ -26,6 +26,7 @@ export const tl: Record<MessageKey, string> = {
   'menu.label': 'Talaan',
   'choices.heading': 'Paano mo gustong sumali?',
   'choices.registerNote': 'Hihingin ang pangalan at email mo.',
+  'linkOut.note': 'Sa sariling site ng host ang pagpapatala. Wala kaming kinukuha rito.',
   'choices.checkinLabel': 'Bilangin ako, walang pangalan',
   'choices.checkinNote': 'Binibilang, hindi pinapangalanan.',
   'what.donation': 'Mag-donate →',

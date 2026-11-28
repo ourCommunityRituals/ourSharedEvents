@@ -104,6 +104,8 @@
       'create-event-toggle',
       'create-event-type',
       'create-how-details',
+      'create-link-out',
+      'create-link-out-hint',
       'create-msg',
       'create-published',
       'create-published-hint',

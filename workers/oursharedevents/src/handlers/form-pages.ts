@@ -30,6 +30,7 @@ import {
   STALE_FORWARD_PATH,
 } from '../lib/event-staleness';
 import { HARDENING_HEADERS } from '../lib/security-headers';
+import { linkOutSql } from '../lib/event-settings';
 import { escapeHtml, jsonForScript } from '../lib/html-escape';
 import { isValidDeploymentId, isValidEventId, repairEventIdTypo } from '../lib/form-validation';
 import { fetchNextEventsAtVenue, type NextEventRow } from '../lib/next-at-venue';
@@ -754,6 +755,8 @@ export interface FormEventRow {
   end_date: string | null;
   starts_at: string | null;
   timezone: string | null;
+  /** 1 when the event is a link-out listing (lib/event-settings.ts linkOutSql). */
+  link_out?: number | null;
 }
 
 function nextStepTemplate(inner: string): string {
@@ -995,7 +998,7 @@ export async function handleFormPage(
     try {
       row = await env.DB.prepare(
         `SELECT id, brand_id, title, slug, status, description, location, where_address,
-                start_date, end_date, starts_at, timezone
+                start_date, end_date, starts_at, timezone, ${linkOutSql()} AS link_out
            FROM events WHERE id = ?`
       )
         .bind(eventId)
@@ -1020,6 +1023,18 @@ export async function handleFormPage(
         }
         if (typeof row.title === 'string' && row.title.length > 0) {
           canonicalTitle = row.title;
+        }
+        // Link-out listing (owner 2026-11-28): the host signs people up on its
+        // own site, so no OurSharedEvents form exists for this event. A printed
+        // or saved form link lands on the event page, where the host's link is.
+        if (row.link_out === 1) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: `${url.origin}${withLangPrefix(pathLang ?? DEFAULT_LANG, eventPagePath(row.id, row.slug))}`,
+              'Cache-Control': 'no-store',
+            },
+          });
         }
       }
     } catch {

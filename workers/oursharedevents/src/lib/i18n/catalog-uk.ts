@@ -26,6 +26,7 @@ export const uk: Record<MessageKey, string> = {
   'menu.label': 'Меню',
   'choices.heading': 'Як ви хочете долучитися?',
   'choices.registerNote': 'Потрібні ваше ім’я та пошта.',
+  'linkOut.note': 'Запис відбувається на сайті організатора. Тут ми нічого не збираємо.',
   'choices.checkinLabel': 'Порахуйте мене, анонімно',
   'choices.checkinNote': 'Рахуємо, але ніколи не називаємо.',
   'what.donation': 'Пожертвувати →',

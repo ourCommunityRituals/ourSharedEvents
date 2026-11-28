@@ -26,6 +26,7 @@ export const ru: Record<MessageKey, string> = {
   'menu.label': 'Меню',
   'choices.heading': 'Как вы хотите участвовать?',
   'choices.registerNote': 'Нужны ваше имя и почта.',
+  'linkOut.note': 'Запись идёт на сайте организатора. Здесь мы ничего не собираем.',
   'choices.checkinLabel': 'Посчитайте меня, анонимно',
   'choices.checkinNote': 'Считаем, но никогда не называем.',
   'what.donation': 'Пожертвовать →',

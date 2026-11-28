@@ -94,6 +94,7 @@ const INVALID_COVER = 'INVALID_COVER_IMAGE_URL';
 const INVALID_COVER_MESSAGE =
   'cover_image_url must be an uploaded file under /api/v2/uploads/ (upload it in Poster art), or null to clear';
 import { WHAT_URL_TYPES, isValidWhatUrlType } from '../lib/what-url-types';
+import { outboundLink } from '../lib/outbound-link';
 import { isEventTypeIdShape } from '../lib/event-type-catalog';
 import { readEventTypeCatalog } from '../lib/event-type-catalog-read';
 import { resolveAllowedMaxTier, type ClearanceEnv } from '../lib/template-clearance';
@@ -130,6 +131,17 @@ import {
   zipNotInTableWarning,
   type ZipWarning,
 } from '../lib/event-zip';
+
+/**
+ * The What card's link as written: https only (validateHttpsUrl), then cleaned
+ * for leaving (lib/outbound-link.ts). null, undefined and '' clear it.
+ */
+function cleanWhatLink(raw: unknown): { valid: boolean; url: string | null } {
+  const base = validateHttpsUrl(raw);
+  if (!base.valid || base.url === null) return base;
+  const clean = outboundLink(base.url);
+  return clean ? { valid: true, url: clean } : { valid: false, url: null };
+}
 
 // ─── Phase enrichment ──────────────────────────────────────────────────────────
 //
@@ -869,7 +881,9 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
   // site, tickets, external RSVP, …). HTTPS-ONLY: it is a public outbound link the
   // visitor's own browser follows, so plain http:// is a mixed-content/downgrade
   // risk and is rejected (unlike the proxied media URLs). null clears it.
-  const whatLink = validateHttpsUrl(body.what_url);
+  // Owner 2026-11-28: no username or password, and tracking tags taken off
+  // (lib/outbound-link.ts), so the stored link is the one that leaves.
+  const whatLink = cleanWhatLink(body.what_url);
   if (!whatLink.valid) {
     return errorResponse(
       'INVALID_URL',
@@ -1733,7 +1747,7 @@ export async function handleUpdateEvent(
   // what_url — the public OUTBOUND link, HTTPS-ONLY (the visitor's browser
   // follows it; plain http:// is a downgrade risk). Same null-clears semantics.
   if ('what_url' in body) {
-    const check = validateHttpsUrl(body.what_url);
+    const check = cleanWhatLink(body.what_url);
     if (!check.valid) {
       return errorResponse(
         'INVALID_URL',
