@@ -1,0 +1,27 @@
+info:
+  name: "Event format | public | the event answer carries workshop"
+  type: http
+  seq: 30
+
+# Mock-layer twin: workers/oursharedevents/tests/event-format.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/events/{{formatEventId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Event format: 200, and the public answer says workshop', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(res.getBody().item.event_format).to.eql('workshop');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

@@ -48,6 +48,7 @@
 
 import { publishCount } from './count-floor';
 import { attendanceModeOf } from './attendance-mode';
+import { eventFormatOf } from './event-format';
 
 /** Columns of `events` that a public response may carry. Additions are decisions. */
 const PUBLIC_EVENT_COLUMNS = [
@@ -81,6 +82,10 @@ const PUBLIC_EVENT_COLUMNS = [
   // field the online-or-in-person story adds. No meeting link is here, and none
   // is stored: a visitor reaches one through the event's own /s code.
   'attendance_mode',
+  // Owner 2026-11-28 — 'one_time', 'weekly', 'league', 'workshop' or 'class'
+  // (migration 0129). A label the organizer picks; no person, no count. Read
+  // through PUBLIC_EVENT_WORD_FIELDS, so only one of the five words is published.
+  'event_format',
   // NOT template_id. It looked like contract drift — emitted publicly, absent
   // from the snapshot — but it exists only in the MOCK fixture; the real SELECT
   // never projects it. Adding it here would have made mock responses carry a
@@ -145,6 +150,7 @@ const PUBLIC_EVENT_COUNT_SOURCES: Readonly<Record<string, CountPublisher>> = {};
  */
 const PUBLIC_EVENT_WORD_FIELDS: Readonly<Record<string, (v: unknown) => string>> = {
   attendance_mode: attendanceModeOf,
+  event_format: eventFormatOf,
 };
 
 /** The projection itself, with its field list and count declarations passed in. */

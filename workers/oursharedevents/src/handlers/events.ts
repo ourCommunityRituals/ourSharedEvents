@@ -116,6 +116,12 @@ import {
   type AttendanceMode,
 } from '../lib/attendance-mode';
 import {
+  DEFAULT_EVENT_FORMAT,
+  INVALID_EVENT_FORMAT_MESSAGE,
+  isEventFormat,
+  type EventFormat,
+} from '../lib/event-format';
+import {
   INVALID_ZIP_CODE,
   INVALID_ZIP_CODE_MESSAGE,
   ZIP_NOT_STORED_ONLINE,
@@ -785,6 +791,17 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
   }
   const attendanceMode: AttendanceMode = body.attendance_mode;
 
+  // Owner 2026-11-28: how the event repeats over time. Optional at creation (a
+  // create that leaves it out is one-time, as every event was before 0129); a
+  // value that is not one of the five is refused, never stored.
+  let eventFormat: EventFormat = DEFAULT_EVENT_FORMAT;
+  if (body.event_format !== undefined && body.event_format !== null) {
+    if (!isEventFormat(body.event_format)) {
+      return errorResponse('INVALID_EVENT_FORMAT', INVALID_EVENT_FORMAT_MESSAGE, 400, rid);
+    }
+    eventFormat = body.event_format;
+  }
+
   const id = `evt_${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
   // A slug the caller chose is kept as is (and still answers 409 when taken).
   // A derived one starts from the title; a title with no letters or digits
@@ -1056,9 +1073,9 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
                              what_url_enabled, what_url_type,
                              lat, lon, h3_res9, h3_res7, is_published, created_by,
                              event_type_id, settings_json, listed_from, data_class,
-                             attendance_mode,
+                             attendance_mode, event_format,
                              qr_verified, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
         .bind(
           id,
@@ -1101,6 +1118,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
           status === 'active' ? now : null,
           dataClass,
           attendanceMode,
+          eventFormat,
           // OSE-1425: live means verified, in the same write.
           status === 'active' ? 1 : 0,
           now,
@@ -1241,6 +1259,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
       timezone,
       place,
       attendance_mode: attendanceMode,
+      event_format: eventFormat,
       data_class: dataClass,
       // OSE-1425 — the lifecycle state the row was written in, so a caller sees
       // that a person's create is a draft whatever it asked for, and automation
@@ -1300,6 +1319,15 @@ export async function handleUpdateEvent(
       return errorResponse('INVALID_ATTENDANCE_MODE', INVALID_ATTENDANCE_MODE_MESSAGE, 400, rid);
     }
     modeWrite = body.attendance_mode;
+  }
+
+  // Owner 2026-11-28 — the format can change, and it cannot be cleared.
+  let formatWrite: EventFormat | null = null;
+  if ('event_format' in body) {
+    if (!isEventFormat(body.event_format)) {
+      return errorResponse('INVALID_EVENT_FORMAT', INVALID_EVENT_FORMAT_MESSAGE, 400, rid);
+    }
+    formatWrite = body.event_format;
   }
 
   // W1 (OSE-2095): the ZIP can be set, changed or cleared; malformed is refused
@@ -1596,6 +1624,10 @@ export async function handleUpdateEvent(
   if (modeWrite !== null) {
     sets.push('attendance_mode = ?');
     values.push(modeWrite);
+  }
+  if (formatWrite !== null) {
+    sets.push('event_format = ?');
+    values.push(formatWrite);
   }
   if (becomesOnline) {
     // No place at all: the point, both cells, the kind and the lookup stamp go
@@ -2066,6 +2098,7 @@ export async function handleUpdateEvent(
       ...(place !== undefined ? { place } : {}),
       ...(becomesOnline ? { place: 'no_place' as PlaceState } : {}),
       ...(modeWrite !== null ? { attendance_mode: modeWrite } : {}),
+      ...(formatWrite !== null ? { event_format: formatWrite } : {}),
       // A status write says the status it moved FROM (the one the guarded
       // UPDATE matched), so the admin's Undo returns there even when its own
       // panel was showing an older status.
