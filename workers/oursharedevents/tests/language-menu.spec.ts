@@ -196,14 +196,14 @@ describe('phone header', () => {
       /header \{[^}]*padding: 0\.5rem clamp\(0\.75rem, 4vw, 2rem\);[^}]*gap: 0 0\.5rem;/
     );
     expect(s).toMatch(/header h1 \{ flex: 1 1 0; min-width: min-content; overflow-wrap: normal;/);
-    expect(s).toMatch(/header nav a \{[^}]*padding: 0 0\.375rem;/);
+    expect(s).toMatch(/header nav a \{[^}]*padding: 0 0\.5rem;/);
   });
 
   it('the landing and /map keep the header on one short row', () => {
     const s = css(LANDING_HTML as unknown as string);
     expect(s).toMatch(/header \{[^}]*gap: 0 0\.5rem; padding: 0\.5rem 0\.75rem;/);
     expect(s).toMatch(/header > div \{ flex: 1 1 0; min-width: min-content; \}/);
-    expect(s).toMatch(/header nav \{ margin-inline: auto -0\.375rem; white-space: nowrap; \}/);
+    expect(s).toMatch(/header nav \{ margin-inline: auto -0\.5rem; white-space: nowrap; \}/);
     expect(s).toMatch(/\.logo \{[^}]*overflow-wrap: normal;/);
   });
 });
