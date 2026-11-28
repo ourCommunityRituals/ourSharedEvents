@@ -75,6 +75,8 @@ export const it: Record<MessageKey, string> = {
   'format.class': 'Corso',
   'series.partOf': 'Parte di {name}',
   'series.next': 'Prossimo: {date}',
+  'session.ofCount': 'Incontro {n} di {count}',
+  'session.number': 'Incontro {n}',
   'countdown.now': 'Inizia ora',
   'countdown.today': 'Inizia oggi',
   'countdown.tomorrow': 'Inizia domani',

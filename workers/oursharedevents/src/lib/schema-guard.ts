@@ -24,8 +24,8 @@
  * scripts/check-schema-guard.mjs.
  */
 
-/** Highest migration in migrations/ — currently 0129_event_format.sql */
-export const REQUIRED_DB_MIGRATION = 129;
+/** Highest migration in migrations/ — currently 0130_run_position.sql */
+export const REQUIRED_DB_MIGRATION = 130;
 
 /** Highest migration in migrations-forms/ — currently 0018_registration_email_encrypted.sql */
 export const REQUIRED_FORMS_MIGRATION = 18;

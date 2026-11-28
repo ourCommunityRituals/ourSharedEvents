@@ -1615,7 +1615,17 @@
           // OSE-2019: the Series card. Each action is one series route.
           'series-declare': function (el) {
             var v = function (x) { return document.getElementById(x).value; };
-            if (window.seriesWrite) window.seriesWrite(argOf(el, 'event-id'), 'POST', '', window.seriesDeclareBody({ name: v('series-name'), cadence: v('series-cadence'), day: v('series-day'), hour: v('series-hour') }), el);
+            if (window.seriesWrite) window.seriesWrite(argOf(el, 'event-id'), 'POST', '', window.seriesDeclareBody({ name: v('series-name'), cadence: v('series-cadence'), day: v('series-day'), hour: v('series-hour'), sessions: v('series-sessions') }), el);
+          },
+          'series-sessions': function (el) {
+            var raw = String(document.getElementById('series-sessions-set').value || '').trim();
+            var n = window.sessionValue ? window.sessionValue(raw) : null;
+            if (n === false) {
+              var m = document.getElementById('series-msg');
+              if (m) { m.textContent = 'The number of sessions is a whole number from 1 to 999, or empty.'; m.className = 'create-msg error'; }
+              return;
+            }
+            if (window.seriesWrite) window.seriesWrite(argOf(el, 'event-id'), 'PUT', '/sessions', { run_length: n }, el);
           },
           'series-detach': function (el) {
             if (window.seriesWrite) window.seriesWrite(argOf(el, 'event-id'), 'DELETE', '', null, el);
@@ -2119,6 +2129,11 @@
                 <input type="text" id="wizard-series-name" data-testid="wizard-series-name" maxlength="80" autocomplete="off" placeholder="Same as the event name" />
               </div>
               <p class="muted-sm" id="wizard-series-note">A series links this date with the others, so the page can say when the next one is. It keeps a name and a schedule, never who came.</p>
+            </div>
+            <!-- OSE-2250: "Session 2 of 6". Shown when "How often?" is Workshop or Class. -->
+            <div id="wizard-session-field" data-testid="wizard-session-field" hidden>
+              <label for="wizard-session-number">Session number (optional)</label>
+              <input type="number" id="wizard-session-number" data-testid="wizard-session-number" min="1" max="999" step="1" inputmode="numeric" />
             </div>
               <div id="wizard-event-address-field">
               <label for="wizard-event-address">Street address (optional)</label>
@@ -2908,6 +2923,13 @@
             // Owner 2026-11-28: one-time, weekly, league, workshop or class.
             var formatVal = document.getElementById('wizard-event-format').value;
             if (formatVal) body.event_format = formatVal;
+            // OSE-2250: which session this is, for a workshop or a class.
+            var wizSession = window.createSessionValue ? window.createSessionValue('wizard') : null;
+            if (wizSession === false) {
+              setMsg('The session number is a whole number from 1 to 999, or empty.', 'error');
+              return;
+            }
+            if (typeof wizSession === 'number') body.run_position = wizSession;
             var venueVal = body.attendance_mode === 'online' ? '' : document.getElementById('wizard-event-venue').value.trim();
             if (venueVal) body.location = venueVal;
             // W1 / OSE-1717: the address and the ZIP, each in its own field.
@@ -4464,6 +4486,11 @@
               </div>
               <p class="muted-sm" id="create-series-note">A series links this date with the others, so the page can say when the next one is. It keeps a name and a schedule, never who came.</p>
             </div>
+            <!-- OSE-2250: "Session 2 of 6". Shown when "How often?" is Workshop or Class. -->
+            <div id="create-session-field" data-testid="create-session-field" hidden>
+              <label for="create-session-number">Session number (optional)</label>
+              <input type="number" id="create-session-number" data-testid="create-session-number" min="1" max="999" step="1" inputmode="numeric" />
+            </div>
             <div>
               <label for="create-venue">Venue</label>
               <input
@@ -5486,6 +5513,16 @@
           <button type="button" class="btn btn-secondary" id="series-detach" data-action="series-detach" data-testid="series-detach">Take this event off the series</button>
         </div>
         <p class="sub-line">The series and its other dates stay as they are.</p>
+        <!-- OSE-2250: how many sessions the run has, for "Session 2 of 6". -->
+        <div class="create-form">
+          <div>
+            <label for="series-sessions-set">How many sessions? (optional)</label>
+            <input type="number" id="series-sessions-set" data-testid="series-sessions-set" min="1" max="999" step="1" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="flex-row">
+          <button type="button" class="btn btn-secondary" id="series-sessions-save" data-action="series-sessions" data-testid="series-sessions-save">Save the number of sessions</button>
+        </div>
       </div>
 
       <form class="card-body" id="series-declare" data-testid="series-declare" novalidate hidden>
@@ -5520,6 +5557,11 @@
           <div id="series-hour-field" data-testid="series-hour-field">
             <label for="series-hour">Start hour</label>
             <select id="series-hour" data-testid="series-hour"></select>
+          </div>
+          <!-- OSE-2250: optional; a class of six says 6. -->
+          <div>
+            <label for="series-sessions">How many sessions? (optional)</label>
+            <input type="number" id="series-sessions" data-testid="series-sessions" min="1" max="999" step="1" inputmode="numeric" />
           </div>
         </div>
         <p class="sub-line" id="series-hint" data-testid="series-hint">A series links this event with its other dates, so your report can show how it grows. It keeps a name and a schedule, never who came.</p>
@@ -10368,6 +10410,9 @@
         if (!fmt || !box) return;
         box.hidden = fmt.value !== 'weekly';
         if (!box.hidden) window.createSeriesLoad(prefix);
+        // OSE-2250: a workshop or a class says which session it is.
+        var session = document.getElementById(prefix + '-session-field');
+        if (session) session.hidden = fmt.value !== 'workshop' && fmt.value !== 'class';
         window.createSeriesPickChanged(prefix);
       };
       window.createSeriesPickChanged = function (prefix) {
@@ -10416,6 +10461,25 @@
           return 'The event is saved, but the series was not set. Open the Series card to try again.';
         }
       };
+      /**
+       * OSE-2250: a session number or count as typed: a whole number from 1 to
+       * 999, null for an empty box, or false for anything else (the form says so
+       * and sends nothing).
+       */
+      window.sessionValue = function (raw) {
+        var t = String(raw == null ? '' : raw).trim();
+        if (!t) return null;
+        if (!/^\d{1,3}$/.test(t)) return false;
+        var n = Number(t);
+        return n >= 1 && n <= 999 ? n : false;
+      };
+      /** OSE-2250: the create form's session number, shown for a workshop or a class. */
+      window.createSessionValue = function (prefix) {
+        var box = document.getElementById(prefix + '-session-field');
+        var el = document.getElementById(prefix + '-session-number');
+        if (!box || box.hidden || !el) return null;
+        return window.sessionValue(el.value);
+      };
       /** OSE-2019: which of day and hour a cadence states (the server's rule, lib/event-series.ts). */
       window.seriesCadenceFields = function (cadence) {
         if (cadence === 'as-announced') return { day: false, hour: false };
@@ -10431,6 +10495,9 @@
         var shows = window.seriesCadenceFields(body.cadence);
         if (shows.day) body.day_of_week = Number(f.day);
         if (shows.hour) body.hour_of_day = Number(f.hour);
+        // OSE-2250: the run's length, only when one was given.
+        var sessions = window.sessionValue ? window.sessionValue(f.sessions) : null;
+        if (typeof sessions === 'number') body.run_length = sessions;
         return body;
       };
       /**
@@ -10459,7 +10526,11 @@
         var s = data.series;
         if (s) {
           var when = window.seriesScheduleText(s);
-          summary.textContent = String(s.name || 'Series') + '.' + (when ? ' ' + when + '.' : '');
+          summary.textContent = String(s.name || 'Series') + '.' + (when ? ' ' + when + '.' : '') +
+            (typeof s.run_length === 'number' ? ' ' + s.run_length + ' sessions.' : '');
+          var setBox = byId('series-sessions-set');
+          if (setBox) setBox.value = typeof s.run_length === 'number' ? String(s.run_length) : '';
+          byId('series-sessions-save').setAttribute('data-event-id', String(e.id));
           byId('series-detach').setAttribute('data-event-id', String(e.id));
           byId('series-detach').setAttribute('data-series-id', String(s.id));
         } else {
@@ -10589,6 +10660,7 @@
           var SAID = {
             'POST': 'The series is started. This event is on it.',
             'PUT': 'This event is back on the series.',
+            'PUT/sessions': 'The number of sessions is saved.',
             'DELETE': 'This event is off the series. Nothing was deleted.',
             'POST/confirm': 'It is a series now. This event is on it.',
             'POST/reject': 'Marked as not a series. It will not be suggested again.',
@@ -11257,6 +11329,16 @@
           // Owner 2026-11-28: one-time, weekly, league, workshop or class.
           const formatEl = document.getElementById('create-event-format');
           if (formatEl && formatEl.value) body.event_format = formatEl.value;
+          // OSE-2250: which session this is, for a workshop or a class.
+          const sessionVal = window.createSessionValue ? window.createSessionValue('create') : null;
+          if (sessionVal === false) {
+            msg.textContent = 'The session number is a whole number from 1 to 999, or empty.';
+            msg.className = 'create-msg error';
+            btn.disabled = false;
+            btn.textContent = 'Create Event';
+            return;
+          }
+          if (typeof sessionVal === 'number') body.run_position = sessionVal;
           const dateVal = document.getElementById('create-date').value;
           if (dateVal) body.start_date = dateVal;
           // OSE-1313 — event time zone + optional start time (needs a date).

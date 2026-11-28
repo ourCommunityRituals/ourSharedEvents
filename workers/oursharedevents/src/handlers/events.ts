@@ -114,6 +114,7 @@ import {
   placeRuleFault,
   type AttendanceMode,
 } from '../lib/attendance-mode';
+import { parseSessionValue, SESSION_ABOVE_COUNT_MESSAGE, withinCount } from '../lib/session-number';
 import {
   DEFAULT_EVENT_FORMAT,
   INVALID_EVENT_FORMAT_MESSAGE,
@@ -790,6 +791,15 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
     eventFormat = body.event_format;
   }
 
+  // OSE-2250: which meeting of a run this is ("Session 2 of 6"). Optional; a
+  // new event sits on no series yet, so there is no count to hold it to here.
+  let runPosition: number | null = null;
+  if (body.run_position !== undefined) {
+    const parsed = parseSessionValue(body.run_position, 'run_position');
+    if (!parsed.ok) return errorResponse(parsed.code, parsed.error, 400, rid);
+    runPosition = parsed.value;
+  }
+
   const id = `evt_${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
   // A slug the caller chose is kept as is (and still answers 409 when taken).
   // A derived one starts from the title; a title with no letters or digits
@@ -1059,9 +1069,9 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
                              what_url_enabled, what_url_type,
                              lat, lon, h3_res9, h3_res7, is_published, created_by,
                              event_type_id, settings_json, listed_from, data_class,
-                             attendance_mode, event_format,
+                             attendance_mode, event_format, run_position,
                              qr_verified, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
         .bind(
           id,
@@ -1105,6 +1115,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
           dataClass,
           attendanceMode,
           eventFormat,
+          runPosition,
           // OSE-1425: live means verified, in the same write.
           status === 'active' ? 1 : 0,
           now,
@@ -1246,6 +1257,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
       place,
       attendance_mode: attendanceMode,
       event_format: eventFormat,
+      run_position: runPosition,
       data_class: dataClass,
       // OSE-1425 — the lifecycle state the row was written in, so a caller sees
       // that a person's create is a draft whatever it asked for, and automation
@@ -1314,6 +1326,28 @@ export async function handleUpdateEvent(
       return errorResponse('INVALID_EVENT_FORMAT', INVALID_EVENT_FORMAT_MESSAGE, 400, rid);
     }
     formatWrite = body.event_format;
+  }
+
+  // OSE-2250: the session number can be set, changed or cleared (null). A
+  // number above the count of the event's own series is refused: the count
+  // lives on the series, so it is read here, by the event's series_id.
+  let sessionWrite: { value: number | null } | null = null;
+  if ('run_position' in body) {
+    const parsed = parseSessionValue(body.run_position, 'run_position');
+    if (!parsed.ok) return errorResponse(parsed.code, parsed.error, 400, rid);
+    if (parsed.value !== null) {
+      const run = await env.DB.prepare(
+        `SELECT es.run_length AS run_length
+           FROM events e JOIN event_series es ON es.id = e.series_id
+          WHERE e.id = ?`
+      )
+        .bind(eventId)
+        .first<{ run_length: number | null }>();
+      if (!withinCount(parsed.value, run?.run_length ?? null)) {
+        return errorResponse('SESSION_ABOVE_COUNT', SESSION_ABOVE_COUNT_MESSAGE, 409, rid);
+      }
+    }
+    sessionWrite = { value: parsed.value };
   }
 
   // W1 (OSE-2095): the ZIP can be set, changed or cleared; malformed is refused
@@ -1614,6 +1648,10 @@ export async function handleUpdateEvent(
   if (formatWrite !== null) {
     sets.push('event_format = ?');
     values.push(formatWrite);
+  }
+  if (sessionWrite !== null) {
+    sets.push('run_position = ?');
+    values.push(sessionWrite.value);
   }
   if (becomesOnline) {
     // No place at all: the point, both cells, the kind and the lookup stamp go
@@ -2085,6 +2123,7 @@ export async function handleUpdateEvent(
       ...(becomesOnline ? { place: 'no_place' as PlaceState } : {}),
       ...(modeWrite !== null ? { attendance_mode: modeWrite } : {}),
       ...(formatWrite !== null ? { event_format: formatWrite } : {}),
+      ...(sessionWrite !== null ? { run_position: sessionWrite.value } : {}),
       // A status write says the status it moved FROM (the one the guarded
       // UPDATE matched), so the admin's Undo returns there even when its own
       // panel was showing an older status.

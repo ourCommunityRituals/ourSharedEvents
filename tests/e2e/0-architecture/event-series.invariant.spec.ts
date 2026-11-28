@@ -66,6 +66,8 @@ const REVIEWED_COLUMNS = [
   'rejected_reason',
   'created_at',
   'updated_at',
+  // OSE-2250 (migration 0130): how many sessions the run has. A schedule.
+  'run_length',
 ].sort();
 
 const PERSON_SHAPED =
@@ -205,7 +207,16 @@ test.describe('event series: one brand, no person (OSE ADR-029)', () => {
     const names = [...(fields as RegExpMatchArray)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
     // `next` (OSE-2251, owner 2026-11-28): the next live date on the same series,
     // three fields of another public event of the same brand. Not a count.
-    expect(names).toEqual(['id', 'name', 'cadence', 'day_of_week', 'hour_of_day', 'next']);
+    // `run_length` (OSE-2250): the run's length, event_series.run_length.
+    expect(names).toEqual([
+      'id',
+      'name',
+      'cadence',
+      'day_of_week',
+      'hour_of_day',
+      'next',
+      'run_length',
+    ]);
     // No third read of event_series in this file, outside those two statements.
     expect((text.match(/FROM\s+event_series|JOIN\s+event_series/gi) ?? []).length).toBe(2);
   });

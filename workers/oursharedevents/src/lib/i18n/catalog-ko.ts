@@ -75,6 +75,8 @@ export const ko: Record<MessageKey, string> = {
   'format.class': '수업',
   'series.partOf': '{name}의 일부',
   'series.next': '다음: {date}',
+  'session.ofCount': '{count}회 중 {n}회차',
+  'session.number': '{n}회차',
   'countdown.now': '곧 시작',
   'countdown.today': '오늘 시작',
   'countdown.tomorrow': '내일 시작',

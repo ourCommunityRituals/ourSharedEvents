@@ -11,6 +11,8 @@
  * No request, no DB: `tests/event-series.spec.ts` drives these directly.
  */
 
+import { parseSessionValue } from './session-number';
+
 /**
  * The cadences a series can state. `event_series.cadence` (migration 0033; the
  * column is free TEXT, so the list lives here).
@@ -56,12 +58,17 @@ export const SERIES_COLUMNS = [
   'rejected_reason',
   'created_at',
   'updated_at',
+  // OSE-2250 (migration 0130): how many meetings the run has. A schedule, not a
+  // count of people.
+  'run_length',
 ] as const;
 
 /** The keys each write accepts. A key outside its list is a 400, never ignored. */
 export const SERIES_WRITE_KEYS = {
-  declare: ['name', 'cadence', 'day_of_week', 'hour_of_day', 'event_ids'],
+  declare: ['name', 'cadence', 'day_of_week', 'hour_of_day', 'event_ids', 'run_length'],
   attach: ['series_id'],
+  /** OSE-2250: PUT …/series/sessions changes the run's length only. */
+  count: ['run_length'],
   confirm: ['series_id', 'name', 'event_ids'],
   reject: ['series_id', 'reason'],
 } as const;
@@ -77,6 +84,8 @@ export interface SeriesRow {
   detected_at: string | null;
   confirmed_at: string | null;
   rejected_reason: string | null;
+  /** OSE-2250; absent on a row read before migration 0130. */
+  run_length?: number | null;
 }
 
 /** What a route says about a series. Field by field: never a spread of the row. */
@@ -93,6 +102,8 @@ export interface SeriesView {
   origin: 'declared' | 'detected';
   confirmed_at: string | null;
   rejected_reason: string | null;
+  /** OSE-2250: how many meetings the run has, or null when not said. */
+  run_length: number | null;
 }
 
 export function projectSeries(row: SeriesRow): SeriesView {
@@ -107,6 +118,7 @@ export function projectSeries(row: SeriesRow): SeriesView {
     origin: row.detected_at ? 'detected' : 'declared',
     confirmed_at: row.confirmed_at,
     rejected_reason: row.rejected_reason,
+    run_length: row.run_length ?? null,
   };
 }
 
@@ -174,6 +186,8 @@ function parseEventIds(raw: unknown): Parsed<string[]> {
 }
 
 export interface DeclareInput {
+  /** OSE-2250: how many meetings the run has; null when not said. */
+  run_length: number | null;
   name: string;
   cadence: SeriesCadence;
   /** null for `daily-weekdays` and `as-announced`: they name no single day. */
@@ -219,9 +233,16 @@ export function parseDeclare(body: unknown): Parsed<DeclareInput> {
   }
   const ids = parseEventIds(b.event_ids);
   if (!ids.ok) return ids;
+  let count: number | null = null;
+  if (b.run_length !== undefined) {
+    const c = parseSessionValue(b.run_length, 'run_length');
+    if (!c.ok) return c;
+    count = c.value;
+  }
   return {
     ok: true,
     value: {
+      run_length: count,
       name: name.value,
       cadence,
       day_of_week: day,
@@ -229,6 +250,18 @@ export function parseDeclare(body: unknown): Parsed<DeclareInput> {
       event_ids: ids.value,
     },
   };
+}
+
+/** OSE-2250: the PUT …/series/sessions body, the run's length only (null clears it). */
+export function parseSessionCount(body: unknown): Parsed<{ run_length: number | null }> {
+  const b = asRecord(body);
+  if (!b) return bad('INVALID_BODY', 'Send a JSON object');
+  const extra = unknownKey(b, SERIES_WRITE_KEYS.count);
+  if (extra) return bad('UNKNOWN_FIELD', `A series does not take the field: ${extra}`);
+  if (!('run_length' in b)) return bad('INVALID_SESSION', 'run_length is required');
+  const c = parseSessionValue(b.run_length, 'run_length');
+  if (!c.ok) return c;
+  return { ok: true, value: { run_length: c.value } };
 }
 
 export function parseAttach(body: unknown): Parsed<{ series_id: string }> {

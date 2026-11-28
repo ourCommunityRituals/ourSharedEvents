@@ -96,6 +96,8 @@ export const ar: Record<MessageKey, string> = {
   'format.class': 'دروس',
   'series.partOf': 'جزء من {name}',
   'series.next': 'القادم: {date}',
+  'session.ofCount': 'الجلسة {n} من {count}',
+  'session.number': 'الجلسة {n}',
   'countdown.now': 'تبدأ الآن',
   'countdown.today': 'تبدأ اليوم',
   'countdown.tomorrow': 'تبدأ غدًا',

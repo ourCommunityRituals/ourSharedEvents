@@ -75,6 +75,8 @@ export const ja: Record<MessageKey, string> = {
   'format.class': '教室',
   'series.partOf': '{name}の一部',
   'series.next': '次回: {date}',
+  'session.ofCount': '全{count}回中 第{n}回',
+  'session.number': '第{n}回',
   'countdown.now': 'まもなく開始',
   'countdown.today': '今日開始',
   'countdown.tomorrow': '明日開始',

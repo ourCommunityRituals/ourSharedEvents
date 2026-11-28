@@ -75,6 +75,8 @@ export const fa: Record<MessageKey, string> = {
   'format.class': 'کلاس',
   'series.partOf': 'بخشی از {name}',
   'series.next': 'بعدی: {date}',
+  'session.ofCount': 'جلسهٔ {n} از {count}',
+  'session.number': 'جلسهٔ {n}',
   'countdown.now': 'همین حالا شروع می‌شود',
   'countdown.today': 'امروز شروع می‌شود',
   'countdown.tomorrow': 'فردا شروع می‌شود',

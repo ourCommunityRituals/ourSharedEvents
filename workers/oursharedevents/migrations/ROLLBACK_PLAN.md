@@ -7,7 +7,7 @@
 This document covers all migrations applied to both D1 databases bound to
 the OSE Worker:
 
-- `DB` — main / anonymous public surface (highest migration: 0129; the entries below do not cover every migration after 0083, see the note at 0104)
+- `DB` — main / anonymous public surface (highest migration: 0130; the entries below do not cover every migration after 0083, see the note at 0104)
 - `FORMS_DB` — identified-user surface (13 migrations: 0001–0013)
 
 > **Three structural restructures land in the 0062–0067 window — read their reverse
@@ -110,6 +110,16 @@ so roll the Worker back first (`docs/runbooks/ROLLBACK.md`).
 #### B.1 — `DB` (main database)
 
 ```sql
+-- 0130: events.run_position and event_series.run_length ("Session 2 of
+-- 6", OSE-2250). Additive: two nullable INTEGER columns, each with a CHECK of
+-- 1 to 999. No row is rewritten. THE ROLLBACK IS: revert the Worker and LEAVE
+-- BOTH COLUMNS. The older Worker does not read them. Nothing is lost but the
+-- label: "Session 2 of 6" goes away with the newer Worker.
+--
+-- Surgical reverse, only if the columns themselves must go:
+ALTER TABLE events DROP COLUMN run_position;
+ALTER TABLE event_series DROP COLUMN run_length;
+
 -- 0129: events.event_format ('one_time', 'weekly', 'league', 'workshop' or
 -- 'class'; owner request 2026-11-28). Additive: NOT NULL with the default
 -- 'one_time', and a CHECK on the five values. No row is rewritten. THE

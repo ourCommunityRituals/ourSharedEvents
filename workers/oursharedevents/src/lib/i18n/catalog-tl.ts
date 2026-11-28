@@ -75,6 +75,8 @@ export const tl: Record<MessageKey, string> = {
   'format.class': 'Klase',
   'series.partOf': 'Bahagi ng {name}',
   'series.next': 'Susunod: {date}',
+  'session.ofCount': 'Sesyon {n} ng {count}',
+  'session.number': 'Sesyon {n}',
   'countdown.now': 'Magsisimula na',
   'countdown.today': 'Magsisimula ngayong araw',
   'countdown.tomorrow': 'Magsisimula bukas',
