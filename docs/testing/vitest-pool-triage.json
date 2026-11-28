@@ -2088,6 +2088,13 @@
       "testCount": 8
     },
     {
+      "file": "workers/oursharedevents/tests/link-out-listing.spec.ts",
+      "bucket": "workerd",
+      "needsReview": false,
+      "reason": "runtime marker(s): SELF.fetch",
+      "testCount": 9
+    },
+    {
       "file": "workers/oursharedevents/tests/list-landing-language-golden.spec.ts",
       "bucket": "node",
       "needsReview": false,
