@@ -1367,7 +1367,7 @@ export async function route(
       if (method === 'PUT') _audit(reqId, 'BRAND_VETTING_SET', 'denied', 'platform', pathname);
       return offPlatform;
     }
-    const res = await handleAdminVetting(request, env, _actor ?? 'platform', reqId);
+    const res = await handleAdminVetting(request, env, _actor, reqId);
     if (method === 'PUT' && res.status !== 200) {
       _audit(reqId, 'BRAND_VETTING_SET', _auditOutcome(res), 'platform', pathname);
     }

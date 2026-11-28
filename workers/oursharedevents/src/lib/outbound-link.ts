@@ -15,8 +15,8 @@
  *     the host pasted in by accident. The host's own parameters stay;
  *   - at most 500 characters, the What link's write limit;
  *   - no control characters or spaces anywhere in what was typed;
- *   - a public host only: no localhost, no bare IP address in a private,
- *     loopback or link-local range, no single-label or .local/.internal name.
+ *   - a named public host only: no localhost, no bare IP address of any
+ *     kind, no single-label or .local/.internal name.
  *     The Worker never fetches the link, so this is not the only guard; it
  *     keeps a link to someone's own network off a public page;
  *   - no punycode (xn--) label, so a look-alike name cannot pass as another.
@@ -60,27 +60,15 @@ const TRACKING_PARAMS = new Set([
 /** Prefixes whose every parameter tracks (utm_source, utm_medium, …). */
 const TRACKING_PREFIXES = ['utm_', 'pk_', 'mtm_', 'hsa_'];
 
-/** Hostnames that name a private network, never a public site. */
-function isPrivateHost(host: string): boolean {
+/** Hosts a sign-up link may not name: private networks and bare addresses. */
+function isBlockedHost(host: string): boolean {
   const h = host.toLowerCase().replace(/\.$/, '');
   if (!h.includes('.') && !h.startsWith('[')) return true; // single label, localhost
   if (/\.(localhost|local|internal|intranet|lan|home\.arpa)$/.test(h)) return true;
   if (h.startsWith('[')) return true; // a raw IPv6 address is never a host's sign-up page
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 198 && (b === 18 || b === 19))
-    );
-  }
+  // Any IPv4 address, public or private: a host's sign-up page is never a bare
+  // IP. The URL parser has already turned decimal and hex forms into dotted.
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return true;
   return false;
 }
 
@@ -106,7 +94,7 @@ export function outboundLink(raw: unknown): string | null {
     return null;
   }
   if (u.protocol !== 'https:' || !u.hostname || u.username || u.password) return null;
-  if (u.port || isPrivateHost(u.hostname)) return null;
+  if (u.port || isBlockedHost(u.hostname)) return null;
   // An internationalised name can imitate another site letter for letter, so
   // a punycode label (xn--) is refused for now (security review 2026-11-28).
   if (u.hostname.split('.').some((l) => l.startsWith('xn--'))) return null;

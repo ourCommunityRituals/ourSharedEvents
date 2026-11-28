@@ -259,6 +259,7 @@ describe('writing the switch and the link', () => {
       'https://127.0.0.1/kids',
       'https://2130706433/kids',
       'https://10.0.0.5/kids',
+      'https://8.8.8.8/kids',
       'https://192.168.1.1/kids',
       'https://169.254.169.254/latest/meta-data',
       'https://[::1]/kids',

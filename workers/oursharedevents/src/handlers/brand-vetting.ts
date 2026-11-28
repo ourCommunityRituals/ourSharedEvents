@@ -52,7 +52,7 @@ async function read(
 export async function handleAdminVetting(
   request: Request,
   env: BrandVettingEnv,
-  actor: string,
+  actor: string | null,
   requestId: string
 ): Promise<Response> {
   const bad = (error: string) => json(request, { ok: false, code: 'BAD_REQUEST', error }, 400);
