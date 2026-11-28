@@ -183,22 +183,28 @@ describe('LANGUAGE_MENU_CSS', () => {
 });
 
 // ── The phone header on /events and the landing and map (owner, 2026-11-28) ──
+// Menu button, name and Events/Map share one short row; the name keeps its
+// whole word (min-content), so a long translation moves Events/Map to a
+// second row before the name would break.
 
 describe('phone header', () => {
-  const phoneBlock = (html: string) =>
-    html.match(/@media \(max-width: 640px\) \{\s*header \{[\s\S]*?\n {6}\}/)?.[0] ?? '';
+  const css = (html: string) => html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
 
-  it.each([
-    ['/events', PUBLIC_HTML as unknown as string],
-    ['landing and /map', LANDING_HTML as unknown as string],
-  ])('%s keeps the menu button, name and Events/Map on one short row', (_page, html) => {
-    const block = phoneBlock(html);
-    expect(block, 'phone header block').not.toBe('');
-    expect(block).toMatch(/header \{ gap: 0 0\.5rem; padding: 0\.5rem 0\.75rem; \}/);
-    // The name keeps its whole word, so the menu wraps before the name breaks.
-    expect(block).toMatch(/flex: 1 1 0; min-width: min-content;/);
-    expect(block).toMatch(/overflow-wrap: normal/);
-    expect(block).toMatch(/header nav a \{ padding: 0 0\.375rem; \}/);
+  it('/events keeps the header on one short row', () => {
+    const s = css(PUBLIC_HTML as unknown as string);
+    expect(s).toMatch(
+      /header \{[^}]*padding: 0\.5rem clamp\(0\.75rem, 4vw, 2rem\);[^}]*gap: 0 0\.5rem;/
+    );
+    expect(s).toMatch(/header h1 \{ flex: 1 1 0; min-width: min-content; overflow-wrap: normal;/);
+    expect(s).toMatch(/header nav a \{[^}]*padding: 0 0\.375rem;/);
+  });
+
+  it('the landing and /map keep the header on one short row', () => {
+    const s = css(LANDING_HTML as unknown as string);
+    expect(s).toMatch(/header \{[^}]*gap: 0 0\.5rem; padding: 0\.5rem 0\.75rem;/);
+    expect(s).toMatch(/header > div \{ flex: 1 1 0; min-width: min-content; \}/);
+    expect(s).toMatch(/header nav \{ margin-inline: auto -0\.375rem; white-space: nowrap; \}/);
+    expect(s).toMatch(/\.logo \{[^}]*overflow-wrap: normal;/);
   });
 });
 
