@@ -815,14 +815,16 @@ describe('design budget', () => {
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MAP_W} ${MAP_H}" preserveAspectRatio="xMidYMid slice" role="group" `
     );
     // Two areas far apart are too small to be links in either box, so the
-    // landing's own map keeps its whole frame (the taller box: OSE-2084, below).
+    // landing's own map takes no taller box (OSE-2084, below). It shows the part
+    // of the frame round its two areas, square, not the whole wide frame
+    // (owner, 2026-11-28, viewFor): one above the other leaves no empty sides.
     const landing = renderAttendeeMap(two(), {
       now: NOW,
       area: { count: 10, min: 10 },
       zoomHref: (c) => `/?area=${c}`,
     }).html;
     expect(landing).toContain(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" `
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="124.8 4.8 350.4 350.4" role="img" `
     );
     expect(landing).not.toContain('preserveAspectRatio');
     // The narrow style comes after the other blocks, so its sizes are the ones used.

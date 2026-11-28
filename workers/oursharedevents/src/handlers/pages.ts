@@ -21,6 +21,8 @@ import { renderEventGeoLink } from '../lib/geo-link';
 import { renderEventNav } from '../lib/event-nav';
 import { formatEventPrice } from '../lib/event-price';
 import { validateLogoUrl } from '../lib/sponsor-logo';
+import { outboundLink } from '../lib/outbound-link';
+import { isLinkOut, parseEventSettings } from '../lib/event-settings';
 import { sponsorTitle, sponsorCardPath } from '../lib/sponsor-card';
 import { fetchSponsorTitles } from '../lib/sponsor-titles';
 import { PLACEMENT_EVENT_USES_SPONSORS_SQL } from '../lib/sponsor-card';
@@ -668,6 +670,8 @@ export interface PublicEventRow {
   what_url: string | null;
   what_url_enabled: number | null;
   what_url_type: string | null;
+  /** 0085 per-event settings; read here only for `linkOut` (lib/event-settings.ts). */
+  settings_json?: string | null;
   // OSE-2196 (owner 2026-11-19, "it should resolve to the H3"): the page reads
   // the event's cells, never its stored lat and lon. Directions go to the
   // res-9 cell's point (lib/cell-point.ts, lib/geo-link.ts eventDirections).
@@ -733,14 +737,84 @@ function renderWhatLink(
   lang: Lang,
   testid: string
 ): string {
+  const out = whatLinkOut(rawUrl, enabled, type, lang);
+  if (!out) return '';
+  return `<p><a class="ose-what-link" data-testid="${testid}" href="${esc(out.url)}" target="_blank" rel="noopener noreferrer nofollow">${out.label}</a></p>`;
+}
+
+/**
+ * The What card's link as it may leave the page, with its label, or null.
+ * https only, no credentials, tracking tags off (lib/outbound-link.ts), so a
+ * row stored before that rule is cleaned on the way out too. The visitor's own
+ * browser follows it; the Worker never fetches it (ADR-039, link-out only).
+ */
+function whatLinkOut(
+  rawUrl: string | null,
+  enabled: boolean | number | null,
+  type: string | null,
+  lang: Lang
+): { url: string; label: string } | null {
   // R3 explicit ENABLE gate: the link renders only when the organizer turned it
   // ON — not merely because a URL is present. A staged-but-off URL stays dark.
-  if (!enabled) return '';
-  const url = validateLogoUrl(rawUrl).url;
-  if (!url) return '';
+  if (!enabled) return null;
+  const url = outboundLink(rawUrl);
+  if (!url) return null;
   const key = WHAT_TYPES.find((t) => t === type) ?? 'website';
-  const label = msg(lang, `what.${key}`);
-  return `<p><a class="ose-what-link" data-testid="${testid}" href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow">${label}</a></p>`;
+  return { url, label: msg(lang, `what.${key}`) };
+}
+
+/** Is this row a link-out listing (owner 2026-11-28, lib/event-settings.ts)? */
+function rowIsLinkOut(row: PublicEventRow): boolean {
+  return isLinkOut(parseEventSettings(row.settings_json));
+}
+
+/**
+ * The pre-event page's media and What link. OSE-655: rich media for the funnel
+ * (OSE-664 supplied the columns + authoring wall), re-guarded at render
+ * (defense-in-depth): http(s)-only, so a scheme that ever slipped past
+ * authoring (javascript:, data:) can never reach an src/href; URLs are
+ * attribute-escaped on output. Link-out listing (owner 2026-11-28): the host's
+ * link is the ask, not a second link in the What card, and the page shows no
+ * picture or video of people (a class for children is listed for parents).
+ */
+function preWhatParts(
+  row: PublicEventRow,
+  lang: Lang
+): { linkOut: boolean; whoImage: string | null; whatVideo: string | null; whatLink: string } {
+  const linkOut = rowIsLinkOut(row);
+  if (linkOut) return { linkOut, whoImage: null, whatVideo: null, whatLink: '' };
+  return {
+    linkOut,
+    whoImage: validateLogoUrl(row.who_image_url).url,
+    whatVideo: validateLogoUrl(row.what_video_url).url,
+    whatLink: renderWhatLink(
+      row.what_url,
+      row.what_url_enabled,
+      row.what_url_type,
+      lang,
+      'event-what-link'
+    ),
+  };
+}
+
+/**
+ * A link-out listing's ask (owner 2026-11-28): the host's own 5Ws link is the
+ * one call to action, in the place Register and Check-in take on other events,
+ * with a line saying sign-up happens on the host's site. No OurSharedEvents
+ * form is offered (and router.ts refuses one). With no usable link, only the
+ * line shows. In the admin draft preview the button is inert, like the others.
+ */
+function renderLinkOutChoice(row: PublicEventRow, lang: Lang, inert: boolean): string {
+  const out = whatLinkOut(row.what_url, row.what_url_enabled, row.what_url_type, lang);
+  const note = `<p class="ose-choice-note" id="choice-note-link-out" data-testid="event-link-out-note">${msg(lang, 'linkOut.note')}</p>`;
+  const button = out
+    ? `<a class="ose-choice-btn ose-choice-primary" data-testid="event-link-out"${inert ? ' data-preview-inert="true" aria-disabled="true"' : ` href="${esc(out.url)}" target="_blank" rel="noopener noreferrer nofollow"`} aria-describedby="choice-note-link-out">${out.label}</a>\n      `
+    : '';
+  return `<section class="ose-choices" data-testid="event-choices-link-out" data-listing="link-out" aria-label="${esc(msg(lang, 'choices.heading'))}">
+    <div class="ose-choice">
+      ${button}${note}
+    </div>
+  </section>`;
 }
 
 /** Escape a string for embedding inside a JS single-quoted string literal in a <script> block. */
@@ -1514,19 +1588,8 @@ export function renderPreEventHtml(
   const whatShort = esc(row.what_short) || esc(row.description);
   const whoHost = esc(row.who_host);
   const whoStory = esc(row.who_story);
-  // OSE-655: rich media for the funnel (OSE-664 supplied the columns + authoring
-  // wall). Re-guard at render (defense-in-depth): http(s)-only, so a scheme that
-  // ever slipped past authoring (javascript:, data:) can never reach an
-  // src/href here. URL is attribute-escaped on output.
-  const whoImage = validateLogoUrl(row.who_image_url).url;
-  const whatVideo = validateLogoUrl(row.what_video_url).url;
-  const whatLink = renderWhatLink(
-    row.what_url,
-    row.what_url_enabled,
-    row.what_url_type,
-    lang,
-    'event-what-link'
-  );
+  // OSE-655 media and the What link, re-guarded at render (preWhatParts).
+  const { linkOut, whoImage, whatVideo, whatLink } = preWhatParts(row, lang);
   const whyPurpose = esc(row.why_purpose);
   const howDetails = esc(row.how_details);
   const whereAddress = esc(row.where_address) || esc(row.location);
@@ -1639,7 +1702,7 @@ ${SPONSOR_LIST_CSS}
        the room for the host, sponsor and report — never to persuade the room.
        The post-event recap card keeps its counts (OSE-657 keepsake). -->
 
-    ${renderEventChoices(row, formContext, 'pre', lang, preview)}
+    ${linkOut ? renderLinkOutChoice(row, lang, preview) : renderEventChoices(row, formContext, 'pre', lang, preview)}
 
     ${
       // OSE-2012: every event says how people take part, so the card always shows.
@@ -1745,13 +1808,16 @@ export function renderEventLiveHtml(
   const liveWhen = formatEventWhen(row, lang);
   // Same What fallback as the pre-event render: host blurb, else description.
   const whatShort = esc(row.what_short) || esc(row.description);
-  const whatLink = renderWhatLink(
-    row.what_url,
-    row.what_url_enabled,
-    row.what_url_type,
-    lang,
-    'event-what-link-live'
-  );
+  const linkOut = rowIsLinkOut(row);
+  const whatLink = linkOut
+    ? ''
+    : renderWhatLink(
+        row.what_url,
+        row.what_url_enabled,
+        row.what_url_type,
+        lang,
+        'event-what-link-live'
+      );
   const whoHost = esc(row.who_host);
   const whyPurpose = esc(row.why_purpose);
   const howDetails = esc(row.how_details);
@@ -1858,7 +1924,7 @@ ${SPONSOR_LIST_CSS}
          </section>`;
     })()}
 
-    ${renderEventChoices(row, formContext, 'live', lang, false)}
+    ${linkOut ? renderLinkOutChoice(row, lang, false) : renderEventChoices(row, formContext, 'live', lang, false)}
 
     ${
       // OSE-2012: every event says how people take part, so the card always shows.
@@ -2037,7 +2103,8 @@ export function renderPostEventHtml(
   });
   const whoHost = esc(row.who_host);
   const whoStory = esc(row.who_story);
-  const whoImage = validateLogoUrl(row.who_image_url).url;
+  // Link-out listing: no picture of people, the same rule as before the event.
+  const whoImage = rowIsLinkOut(row) ? null : validateLogoUrl(row.who_image_url).url;
   const whyPurpose = esc(row.why_purpose);
   const whereAddress = esc(row.where_address) || esc(row.location);
   const venueDisplay = esc(row.location) || esc(row.where_address);
@@ -2530,7 +2597,7 @@ export async function handlePublicEventPage(
               start_date, end_date, timezone, starts_at,
               what_short, who_host, why_purpose, how_details, where_address,
               who_story, who_image_url, what_video_url, what_url,
-              what_url_enabled, what_url_type,
+              what_url_enabled, what_url_type, e.settings_json,
               e.h3_res9, e.h3_res7, price_cents, price_model, price_note, is_published,
               e.attendance_mode,
               e.event_type_id, etr.name AS event_type_name, e.listed_from,
@@ -2790,7 +2857,7 @@ export async function handleAdminEventPreviewPage(
               start_date, end_date, timezone, starts_at,
               what_short, who_host, why_purpose, how_details, where_address,
               who_story, who_image_url, what_video_url, what_url,
-              what_url_enabled, what_url_type,
+              what_url_enabled, what_url_type, e.settings_json,
               e.h3_res9, e.h3_res7, price_cents, price_model, price_note, is_published,
               e.attendance_mode,
               e.event_type_id, etr.name AS event_type_name

@@ -559,7 +559,7 @@
       "bucket": "node",
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
-      "testCount": 69
+      "testCount": 73
     },
     {
       "file": "workers/oursharedevents/tests/attendee-name-encryption.spec.ts",
@@ -2050,7 +2050,7 @@
       "bucket": "node",
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
-      "testCount": 18
+      "testCount": 22
     },
     {
       "file": "workers/oursharedevents/tests/language-path-prefix.spec.ts",
@@ -2100,6 +2100,13 @@
       "needsReview": false,
       "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
       "testCount": 8
+    },
+    {
+      "file": "workers/oursharedevents/tests/link-out-listing.spec.ts",
+      "bucket": "workerd",
+      "needsReview": false,
+      "reason": "runtime marker(s): SELF.fetch",
+      "testCount": 9
     },
     {
       "file": "workers/oursharedevents/tests/list-landing-language-golden.spec.ts",
