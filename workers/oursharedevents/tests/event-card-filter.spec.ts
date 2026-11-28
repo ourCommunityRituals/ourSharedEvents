@@ -138,7 +138,9 @@ describe('OSE-1520 | one filter control, four or five chips', () => {
   test('/events offers exactly five chips, in the landing order of windows', () => {
     expect([...DISCOVERY_CHIPS]).toEqual(['all', 'weekend', 'week', 'month', 'past']);
     const bar = renderDiscoveryFilters({ when: 'all', q: '' }, 3);
-    const labels = [...bar.matchAll(/class="disc-chip[^"]*"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+    // The window chips only: the Format row (owner 2026-11-28) is its own nav.
+    const nav = bar.match(/data-testid="disc-chips">([^]*?)<\/nav>/)?.[1] ?? '';
+    const labels = [...nav.matchAll(/class="disc-chip[^"]*"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
     expect(labels).toEqual([
       'Everything',
       'This weekend',
