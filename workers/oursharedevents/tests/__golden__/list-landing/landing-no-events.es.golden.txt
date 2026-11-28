@@ -21,7 +21,7 @@
       .skip-link:focus { inset-inline-start: 1rem; top: 1rem; background: var(--accent); color: var(--on-accent); padding: 0.5rem 1rem; z-index: 10; }
       header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
       header > div { flex: 1 1 0; min-width: min-content; }
-      header nav { margin-inline: auto -0.5rem; white-space: nowrap; }
+      header nav { margin-inline: -0.5rem; white-space: nowrap; }
       .logo, nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
       .logo, [aria-current='page'] { font-weight: 700; color: var(--text); }
       .logo { font-size: 1.15rem; overflow-wrap: normal; }
