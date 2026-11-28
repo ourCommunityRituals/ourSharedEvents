@@ -22,6 +22,7 @@ import {
   renderAttendeeMap,
   attendeeMapAreas,
   townOf,
+  viewFor,
   MAX_MAP_AREAS,
   type AttendeeMapItem,
 } from '../src/lib/attendee-map';
@@ -858,5 +859,41 @@ describe('attendee map | the grade of 2026-11-17, at the edges', () => {
     expect(plain).toContain(
       '<a href="/events/e1" data-testid="amap-event">Event 1</a> &middot; <a href="/events/e2"'
     );
+  });
+});
+
+// @born-red landing map view | method: faults injected by hand into viewFor (src/lib/attendee-map.ts), one at a time: the whole frame returned, the square rule dropped, the 2:1 rule dropped, the clamp to the frame dropped, the first hexagon alone counted; each turned this block red | date: 2026-11-28
+describe('the landing map shows the part of the frame its hexagons fill (owner, 2026-11-28)', () => {
+  const box = (left: number, top: number, right: number, bottom: number) => ({
+    left,
+    top,
+    right,
+    bottom,
+  });
+
+  it('a cluster as tall as the frame is shown square, round its middle', () => {
+    // 100 units wide, 300 high: 24 units of room each side, then widened to square.
+    expect(viewFor([box(250, 30, 350, 330)])).toEqual({ x: 126, y: 6, w: 348, h: 348 });
+  });
+
+  it('a long, flat cluster is shown no more than twice as wide as it is high', () => {
+    // 500 by 40: 548 by 88 with room, then made 274 high, centred on the cluster.
+    expect(viewFor([box(50, 160, 550, 200)])).toEqual({ x: 26, y: 43, w: 548, h: 274 });
+  });
+
+  it('the view stays inside the frame', () => {
+    // A small cluster in the top left corner: square, pushed back to the edge.
+    expect(viewFor([box(0, 0, 40, 40)])).toEqual({ x: 0, y: 0, w: 88, h: 88 });
+    // A cluster that fills the frame keeps the whole frame.
+    expect(viewFor([box(0, 0, 600, 360)])).toEqual({ x: 0, y: 0, w: 600, h: 360 });
+  });
+
+  it('every hexagon counts, not only the first', () => {
+    expect(viewFor([box(400, 150, 450, 200), box(250, 150, 300, 200)])).toEqual({
+      x: 226,
+      y: 113,
+      w: 248,
+      h: 124,
+    });
   });
 });
