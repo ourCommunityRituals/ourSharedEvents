@@ -1,6 +1,14 @@
 import { env, SELF } from 'cloudflare:test';
 import { describe, test, expect } from 'vitest';
-import { injectTestSiteNotice, TEST_SITE_NOTICE_TESTID } from '../src/lib/test-site-notice';
+import {
+  clockScript,
+  injectTestSiteNotice,
+  inlineScriptAllowance,
+  testSiteNoticeMarkup,
+  utcStamp,
+  TEST_SITE_NOTICE_TESTID,
+  TEST_SITE_NOTICE_TIME_TESTID,
+} from '../src/lib/test-site-notice';
 import DISPLAY_HTML from '../src/templates/display.html';
 import PUBLIC_HTML from '../src/templates/public.html';
 
@@ -155,6 +163,135 @@ describe('injectTestSiteNotice', () => {
   test('the band carries no raw hex colour', async () => {
     const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
     expect(out).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});
+
+// Owner 2026-11-28: the text sits at the end side (right in a left-to-right
+// page) and the band's last line is the date and time, so a screenshot of a
+// staging page carries when it was taken. The server writes UTC; the browser
+// shows the visitor's local time and zone.
+describe('the band clock', () => {
+  const NOW = new Date('2026-11-28T18:51:42Z');
+  const csp = (scriptSrc: string) =>
+    `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'`;
+
+  test('the text is end-aligned (right in a left-to-right page), not centred', async () => {
+    const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
+    const style = out.match(/\.ose-test-notice\{[^}]*\}/)![0];
+    expect(style).toContain('text-align:end');
+    expect(style).toContain('align-items:flex-end');
+    expect(style).not.toContain('text-align:center');
+  });
+
+  test('the time is the last line of the band, a <time> with an ISO datetime and the UTC stamp', () => {
+    const out = testSiteNoticeMarkup('en', { now: NOW });
+    const band = out.match(/<div class="ose-test-notice"[^>]*>([\s\S]*?)<\/div>/)![1];
+    expect(band).toMatch(
+      new RegExp(
+        `<p><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}" datetime="2026-11-28T18:51:42.000Z">[^<]+</time></p>$`
+      )
+    );
+    expect(band.indexOf('<time')).toBeGreaterThan(band.indexOf('nothing here is an endorsement'));
+    expect(out).toContain(utcStamp('en', NOW));
+  });
+
+  test('the UTC stamp names UTC and the date, in the page language', () => {
+    const en = utcStamp('en', NOW);
+    expect(en).toContain('UTC');
+    expect(en).toContain('2026');
+    expect(en).toContain('Nov');
+    expect(en).toMatch(/6:51:42/);
+    const es = utcStamp('es', NOW);
+    expect(es).toContain('UTC');
+    expect(es).not.toContain('Nov ');
+  });
+
+  test.each([
+    ['no CSP at all', null, {}],
+    ['a nonce in script-src', csp("'self' 'nonce-abc123+/='"), { nonce: 'abc123+/=' }],
+    ['unsafe-inline only', csp("'self' 'unsafe-inline'"), {}],
+    ['no script-src or default-src', "style-src 'self'", {}],
+    [
+      'script-src-elem wins over script-src',
+      "script-src 'none'; script-src-elem 'nonce-n1'",
+      { nonce: 'n1' },
+    ],
+    ["script-src 'none'", csp("'none'"), null],
+    ["script-src 'self' with no nonce", csp("'self'"), null],
+    ["default-src 'self' only", "default-src 'self'", null],
+    [
+      'unsafe-inline next to a hash (the hash turns it off)',
+      csp("'unsafe-inline' 'sha256-AAAA'"),
+      null,
+    ],
+    ['two policies, one blocks', `${csp("'nonce-n1'")}, script-src 'none'`, null],
+    ['a nonce with quote characters is refused', csp(`'nonce-a"b'`), null],
+  ])('the CSP allowance with %s', (_name, header, want) => {
+    expect(inlineScriptAllowance(header as string | null)).toEqual(want);
+  });
+
+  test('a page with a script nonce gets the clock script carrying that nonce', async () => {
+    const res = html(PAGE, {
+      headers: {
+        'content-type': 'text/html',
+        'content-security-policy': csp("'self' 'nonce-Zm9v'"),
+      },
+    });
+    const out = await injectTestSiteNotice(res, { WORKER_ENV: 'staging' }).text();
+    expect(count(out, '<script nonce="Zm9v">')).toBe(1);
+    expect(out.indexOf('<script nonce="Zm9v">')).toBeGreaterThan(
+      out.indexOf(TEST_SITE_NOTICE_TIME_TESTID)
+    );
+  });
+
+  test("a script-src 'none' page gets no script, and keeps the UTC time", async () => {
+    const res = html(PAGE, {
+      headers: { 'content-type': 'text/html', 'content-security-policy': csp("'none'") },
+    });
+    const out = await injectTestSiteNotice(res, { WORKER_ENV: 'staging' }).text();
+    expect(out).not.toContain('<script');
+    expect(out).toContain(`data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"`);
+    expect(out).toMatch(/UTC<\/time>/);
+  });
+
+  test('the clock script reads only the browser clock: no network, no storage, no cookies', () => {
+    for (const lang of ['en', 'es', 'ar'] as const) {
+      const js = clockScript(lang);
+      expect(js).not.toMatch(
+        /fetch|XMLHttpRequest|sendBeacon|WebSocket|cookie|localStorage|sessionStorage|import\(|https?:/
+      );
+      expect(js).toContain('timeZoneName');
+      expect(js).toContain(TEST_SITE_NOTICE_TIME_TESTID);
+    }
+  });
+
+  test('the clock script shows local time with its zone and keeps it current', () => {
+    const el = {
+      textContent: '',
+      attrs: {} as Record<string, string>,
+      setAttribute(k: string, v: string) {
+        this.attrs[k] = v;
+      },
+    };
+    let ticker: (() => void) | undefined;
+    const fakeDocument = { querySelectorAll: () => [el] };
+    const run = new Function('document', 'setInterval', clockScript('en'));
+    run(fakeDocument, (fn: () => void, ms: number) => {
+      expect(ms).toBe(1000);
+      ticker = fn;
+    });
+    const want = new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZoneName: 'short',
+    }).format(new Date(el.attrs.datetime));
+    expect(el.textContent).toBe(want);
+    expect(el.attrs.datetime).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(ticker).toBeTypeOf('function');
   });
 });
 
