@@ -15,7 +15,7 @@
     "60406": 32,
     "60453": 31,
     "60620": 16,
-    "60643": 6,
+    "60643": 7,
     "60655": 0,
     "60805": 26,
     "Blue Island": 33,
@@ -27,8 +27,9 @@
     "49125": 5
   },
   "fixtures": {
-    "note": "Events on stg that are not stock but fall in a search, so the search reads stock + these. test-event-001 (CI fixture, Community Game Night, Beverly Arts Center) is placed in zip 60643 on stg.",
+    "note": "Events on stg that are not stock but fall in a search, so the search reads stock + these. test-event-001 (CI fixture, Community Game Night, Beverly Arts Center) is placed in zip 60643 on stg, so the 60643 zip search counts it too. The 2026-11-19 append wrote 6 there; every daily load from 2026-11-21 to 2026-11-28 read 7, so no node swapped and the appended rows never reached stg.",
     "counts": {
+      "60643": 1,
       "Auburn Gresham": 1,
       "Beverly": 1
     }
