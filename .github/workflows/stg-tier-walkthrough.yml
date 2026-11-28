@@ -1,0 +1,100 @@
+# The three basic flows on staging (stg.oursharedevents.com), every morning and
+# by hand with one click (Run workflow).
+#
+# Owner, 2026-11-28: "every morning I can come in and say, how do my 3 basic
+# flows look? And how does every page look? Especially the map on my
+# SharedReport." One flow per tier, each from nothing to the SharedReport and
+# back, with a screenshot of every step (scripts/walkthrough/):
+#
+#   Local    Meadowlark (circus school) practice account, Evergreen Park, a bronze
+#            sponsor, the free report (the map is the paid line, so it is locked)
+#   Anchor   Larkspur (tavern) practice account, Blue Island, a gold sponsor,
+#            the sponsor's Mid report with the map
+#   Premium  Lakeside (bocce) practice account, Oak Lawn, a title sponsor, the
+#            host's Premium report with the map
+#
+# Each run first opens yesterday's reference event of each tier: its map now
+# carries the overnight roll-up (the 03:00 UTC cron). Then it archives that
+# event (an event with scans is never deleted) and walks a new one from
+# nothing: create, sponsor (who says yes on its own page), poster and QR, five
+# phones scan (five is the count floor, so the report shows a number), the
+# short link, a registration, the SharedReport, check-in, the TV, the
+# organizer's live view, and the SharedReport again. The new event stays live
+# all day: it is the reference event the owner clicks through on staging (the
+# links are in the run summary).
+#
+# The morning page: the `tier-walkthrough` artifact, index.html. Every step is a
+# PASS/FAIL line in the log and a row in the run summary.
+#
+# Staging only. The script refuses every other host (scripts/lifecycle
+# assertTarget); production is never touched. Runs only from main, like the
+# stock load (CCR 2026-11-07 R-06): a dispatch from a branch skips the job, so a
+# branch's script never reaches stg with these secrets.
+#
+# Secrets (repo level, the ones the lifecycle job already uses): ADMIN_KEY,
+# CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET, OCR_CI_EDGE_TOKEN. No new secret.
+
+name: Tier walkthrough (stg)
+
+on:
+  # 10:40 UTC (04:40 or 05:40 in Chicago): after the 03:00 UTC roll-up that
+  # draws yesterday's map, and after the 09:23 UTC stock load, so the pictures
+  # are ready before the owner's morning.
+  schedule:
+    - cron: '40 10 * * *'
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: 'which flow to walk'
+        type: choice
+        options: [all, local, anchor, premium]
+        default: all
+
+permissions:
+  contents: read
+
+# One writer on stg at a time (CCR 2026-11-07 R-07), with the stock load, the
+# lifecycle job and the others: a second run waits and is never cancelled.
+concurrency:
+  group: stg-writer
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  walkthrough:
+    name: 'Walk the three tiers'
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install root dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the browser
+        run: bash scripts/ci/install-playwright-browsers.sh chromium
+
+      - name: 'Walk: from nothing to the SharedReport and back'
+        timeout-minutes: 25
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          OCR_CI_EDGE_TOKEN: ${{ secrets.OCR_CI_EDGE_TOKEN }}
+          WALKTHROUGH_TIER: ${{ inputs.tier || 'all' }}
+        run: node scripts/walkthrough/run.mjs
+
+      # Always, so a red run still leaves its pictures.
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: tier-walkthrough
+          path: walkthrough-out/
+          retention-days: 14
+          if-no-files-found: warn

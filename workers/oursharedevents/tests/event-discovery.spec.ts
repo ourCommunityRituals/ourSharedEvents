@@ -17,7 +17,14 @@ import {
   renderDiscoveryFilters,
   discoveryEmptyCopy,
   Q_MAX_LEN,
+  EVENTS_FILTERS_STYLE,
 } from '../src/lib/event-discovery';
+import {
+  AREA_FILTERS_STYLE,
+  FILTERS_TOGGLE_ID,
+  filtersChip,
+  filtersToggle,
+} from '../src/lib/area-filters-style';
 
 const NOW = new Date('2026-09-16T20:00:00Z'); // Wed Sep 16, 3pm Chicago
 const ev = (
@@ -110,6 +117,31 @@ describe('renderDiscoveryFilters', () => {
   });
   test('no Clear on the default view', () => {
     expect(renderDiscoveryFilters({ when: 'all', q: '' }, 5)).not.toContain('disc-clear');
+  });
+  // Owner 2026-11-28: the home page's Filters chip on /events, the same component.
+  test('the window chips fold behind the shared Filters chip on a phone', () => {
+    const bar = renderDiscoveryFilters({ when: 'all', q: '' }, 5);
+    // The very chip the home page renders, not a copy of it.
+    expect(bar).toContain(filtersChip('Filters'));
+    expect(bar).toContain(AREA_FILTERS_STYLE);
+    // The checkbox comes before the chip and the folded chips, so the ~ rules reach them.
+    const toggle = bar.indexOf(`id="${FILTERS_TOGGLE_ID}"`);
+    expect(toggle).toBeGreaterThan(-1);
+    expect(toggle).toBeLessThan(bar.indexOf('data-testid="area-filters-btn"'));
+    expect(bar).toMatch(/<nav class="disc-chips area-filters"[^>]*data-testid="disc-chips"/);
+    expect(toggle).toBeLessThan(bar.indexOf('data-testid="disc-chips"'));
+    // The search box stays in sight: it is never inside the fold.
+    expect(bar.indexOf('data-testid="disc-search"')).toBeLessThan(toggle);
+  });
+  test('Filters starts closed, and open when a filter is set so the choice stays in sight', () => {
+    const closed = renderDiscoveryFilters({ when: 'all', q: '' }, 5);
+    expect(closed).toContain(filtersToggle(false));
+    expect(renderDiscoveryFilters({ when: 'weekend', q: '' }, 2)).toContain(filtersToggle(true));
+    expect(renderDiscoveryFilters({ when: 'all', q: 'trivia' }, 2)).toContain(filtersToggle(true));
+  });
+  test('the /events chip style is tokens only and inside the inline budget', () => {
+    expect(EVENTS_FILTERS_STYLE).not.toMatch(/#[0-9a-f]{3,8}[;}\s)]/i);
+    expect(EVENTS_FILTERS_STYLE.length).toBeLessThan(400);
   });
   test('empty copy names the question', () => {
     expect(discoveryEmptyCopy({ when: 'today', q: '' })).toContain('Nothing on today');

@@ -451,6 +451,18 @@ describe('the search totals follow from the seed and the declared fixtures', () 
     for (const p of PLACES) expect(named.has(p.name), p.name).toBe(true);
     for (const n of nodes) for (const z of n.zips) expect(named.has(z), z).toBe(true);
   });
+
+  // CI's test-event-001 sits in zip 60643 on stg, so every search that holds
+  // 60643 counts it, the zip itself included. The 2026-11-19 append left the
+  // zip out; every daily load from 2026-11-21 read 7 where 6 was written, no
+  // node swapped, and the appended Wisconsin, Indiana and Michigan rows never
+  // reached the map.
+  test('every search that holds 60643 counts CI’s test-event-001', () => {
+    for (const q of Object.keys(T.searches)) {
+      if (!zipsOf(q).includes('60643')) continue;
+      expect(T.fixtures.counts[q] || 0, q).toBeGreaterThanOrEqual(1);
+    }
+  });
 });
 
 // CCR 2026-11-07 R-14: the test above reads each event's zip from its address,

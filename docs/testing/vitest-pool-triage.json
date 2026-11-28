@@ -559,7 +559,7 @@
       "bucket": "node",
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
-      "testCount": 69
+      "testCount": 73
     },
     {
       "file": "workers/oursharedevents/tests/attendee-name-encryption.spec.ts",
@@ -1273,7 +1273,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 17
+      "testCount": 20
     },
     {
       "file": "workers/oursharedevents/tests/event-form-addresses.spec.ts",
@@ -1288,6 +1288,20 @@
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
       "testCount": 5
+    },
+    {
+      "file": "workers/oursharedevents/tests/event-format-filter.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 9
+    },
+    {
+      "file": "workers/oursharedevents/tests/event-format.spec.ts",
+      "bucket": "node",
+      "needsReview": true,
+      "reason": "cloudflare:test imported for env only, no runtime marker",
+      "testCount": 8
     },
     {
       "file": "workers/oursharedevents/tests/event-list.spec.ts",
@@ -2086,6 +2100,13 @@
       "needsReview": false,
       "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
       "testCount": 8
+    },
+    {
+      "file": "workers/oursharedevents/tests/link-out-listing.spec.ts",
+      "bucket": "workerd",
+      "needsReview": false,
+      "reason": "runtime marker(s): SELF.fetch",
+      "testCount": 9
     },
     {
       "file": "workers/oursharedevents/tests/list-landing-language-golden.spec.ts",
@@ -4122,7 +4143,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 17
+      "testCount": 26
     },
     {
       "file": "workers/oursharedevents/tests/testid-pyramid.spec.ts",

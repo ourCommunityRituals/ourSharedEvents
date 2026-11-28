@@ -51,6 +51,8 @@ export const REPEAT_SOURCE_COLUMNS = [
   'settings_json',
   // OSE-2012: the repeat is held the way the source was.
   'attendance_mode',
+  // Owner 2026-11-28: a repeat keeps the source's format.
+  'event_format',
 ] as const;
 
 export type RepeatSource = Record<(typeof REPEAT_SOURCE_COLUMNS)[number], unknown>;
@@ -132,6 +134,7 @@ export function buildRepeatBody(
     'timezone',
     // OSE-2012: the create API requires it; the copy keeps the source's mode.
     'attendance_mode',
+    'event_format',
   ] as const) {
     const v = str(src[k]);
     // OSE-1658: artwork saved before the upload-only rule may be an outside

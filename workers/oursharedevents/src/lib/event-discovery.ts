@@ -42,6 +42,19 @@ import { normalizeZip, type PlacedEvent } from './zip-areas';
 import { fmt, fmtCount, msg, type MessageKey } from './i18n/catalog';
 import { DEFAULT_LANG, INTL_LOCALE, type Lang } from './i18n/languages';
 import { withLangPrefix } from './i18n/path-prefix';
+import {
+  EVENT_FORMATS,
+  eventFormatLabel,
+  eventFormatOf,
+  isEventFormat,
+  type EventFormat,
+} from './event-format';
+import {
+  AREA_FILTERS_STYLE,
+  FILTERS_TOGGLE_ID,
+  filtersChip,
+  filtersToggle,
+} from './area-filters-style';
 
 /**
  * The chips /events offers (OSE-1520: four or five, not eight). The other
@@ -67,6 +80,16 @@ const HOME_TZ = 'America/Chicago';
 export interface DiscoveryFilters {
   when: WhenOption;
   q: string;
+  /**
+   * `?format=` (owner 2026-11-28): one-time, weekly, league, workshop or class.
+   * Absent means every format. Allowlisted: anything else is dropped.
+   */
+  format?: EventFormat;
+}
+
+/** `&amp;format=…` for a link that keeps the chosen format, or nothing. */
+function formatParam(f: DiscoveryFilters): string {
+  return f.format ? `&amp;format=${f.format}` : '';
 }
 
 /** What a search box value resolved to: how the page names it, and its places. */
@@ -139,9 +162,13 @@ const WIDER: Partial<Record<WhenOption, WhenOption>> = {
   past: 'all',
 };
 
-/** /events, with a window and a search, in the page's language. */
-function eventsHref(lang: Lang, when: WhenOption | null): string {
-  return withLangPrefix(lang, when && when !== 'all' ? `/events?when=${when}` : '/events');
+/** /events, with a window (and a format, when one is chosen), in the page's language. */
+function eventsHref(lang: Lang, when: WhenOption | null, format?: EventFormat): string {
+  const params = [
+    ...(when && when !== 'all' ? [`when=${when}`] : []),
+    ...(format ? [`format=${format}`] : []),
+  ];
+  return withLangPrefix(lang, params.length ? `/events?${params.join('&amp;')}` : '/events');
 }
 
 /** The page heading follows the filter (OSE-1520). Plain text; the caller escapes. */
@@ -281,7 +308,8 @@ export function parseDiscoveryFilters(url: URL): DiscoveryFilters {
     .slice(0, Q_MAX_LEN)
     .join('')
     .trim();
-  return { when, q };
+  const rawFormat = url.searchParams.get('format');
+  return isEventFormat(rawFormat) ? { when, q, format: rawFormat } : { when, q };
 }
 
 /** YYYY-MM-DD of `now` in `tz` (falls back to HOME_TZ, then UTC). */
@@ -438,6 +466,8 @@ export function applyDiscoveryFilters(
   const needle = f.q.toLowerCase();
   return items.filter((e) => {
     if (!inWhenWindow(e, f.when, now)) return false;
+    // Owner 2026-11-28: the format is its own question; a place search keeps it.
+    if (f.format && eventFormatOf(e.event_format) !== f.format) return false;
     // A place or zip lists that place's events, by their map cell and address.
     if (inPlace) return inPlace(e as unknown as PlacedEvent);
 
@@ -457,6 +487,16 @@ export function applyDiscoveryFilters(
   });
 }
 
+/**
+ * What /events adds to the home page's Filters fold (area-filters-style.ts): the
+ * checkbox out of sight, and the chip's pressed look and focus ring, as the home
+ * page's chip has them. Tokens only. The fold itself is AREA_FILTERS_STYLE, so
+ * the two pages fold at the same width.
+ */
+const F = `#${FILTERS_TOGGLE_ID}`;
+const CHIP = `.area-filters-btn label`;
+export const EVENTS_FILTERS_STYLE = `<style>.toggle-radio{position:absolute;opacity:0;pointer-events:none}${F}:checked~${CHIP}{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}${F}:checked~${CHIP}::before{content:'\\2713';margin-inline-end:.35rem}${F}:focus-visible~${CHIP}{outline:3px solid var(--accent);outline-offset:2px}</style>`;
+
 /** Where the filter bar goes. Template opts in by carrying it. */
 export const EVENT_FILTERS_MARKER = '<!--OCR_EVENT_FILTERS-->';
 
@@ -473,6 +513,7 @@ export function renderDiscoveryFilters(
 ): string {
   const qEsc = escapeHtml(f.q);
   const qParam = f.q ? `&amp;q=${encodeURIComponent(f.q)}` : '';
+  const fParam = formatParam(f);
   // The chips, plus the active window when a link carries one that is not a chip.
   const shown: readonly WhenOption[] = (DISCOVERY_CHIPS as readonly string[]).includes(f.when)
     ? DISCOVERY_CHIPS
@@ -480,22 +521,40 @@ export function renderDiscoveryFilters(
   const chips = shown
     .map((w) => {
       const active = w === f.when;
-      return `<a class="disc-chip${active ? ' active' : ''}" href="${withLangPrefix(lang, `/events?when=${w}`)}${qParam}" data-testid="disc-when-${w}"${active ? ' aria-current="true"' : ''}>${whenText(lang, w, 'chip')}</a>`;
+      return `<a class="disc-chip${active ? ' active' : ''}" href="${withLangPrefix(lang, `/events?when=${w}`)}${qParam}${fParam}" data-testid="disc-when-${w}"${active ? ' aria-current="true"' : ''}>${whenText(lang, w, 'chip')}</a>`;
     })
     .join('');
+  // The Format chips (owner 2026-11-28): Any, then the five, as links that keep
+  // the window and the search. They sit in the same Filters fold as the window.
+  const formatChip = (v: EventFormat | null) => {
+    const active = (f.format ?? null) === v;
+    const href = `${withLangPrefix(lang, `/events?when=${f.when}`)}${qParam}${v ? `&amp;format=${v}` : ''}`;
+    const text = v ? eventFormatLabel(v, lang) : msg(lang, 'area.all');
+    return `<a class="disc-chip${active ? ' active' : ''}" href="${href}" data-testid="disc-format-${v ?? 'all'}"${active ? ' aria-current="true"' : ''}>${text}</a>`;
+  };
+  const formatChips = [formatChip(null), ...EVENT_FORMATS.map(formatChip)].join('');
   const clear =
-    f.q || f.when !== 'all'
+    f.q || f.when !== 'all' || f.format
       ? `<a class="disc-clear" href="${eventsHref(lang, null)}" data-testid="disc-clear">${msg(lang, 'disc.clear')}</a>`
       : '';
   const summary = escapeHtml(discoverySummaryText(f, resultCount, wrappedCount, lang));
   return `
         <form class="disc-search" method="get" action="${eventsHref(lang, null)}" role="search" data-testid="disc-search">
-          <input type="hidden" name="when" value="${escapeHtml(f.when)}" />
+          <input type="hidden" name="when" value="${escapeHtml(f.when)}" />${
+            f.format
+              ? `
+          <input type="hidden" name="format" value="${f.format}" />`
+              : ''
+          }
           <label class="sr-only" for="disc-q">${msg(lang, 'disc.searchLabel')}</label>
           <input id="disc-q" class="disc-q" type="search" name="q" value="${qEsc}" maxlength="${Q_MAX_LEN}" placeholder="${msg(lang, 'disc.searchPlaceholder')}" autocomplete="off" data-testid="disc-q" />
           <button type="submit" class="disc-go" data-testid="disc-go">${msg(lang, 'disc.search')}</button>
         </form>
-        <nav class="disc-chips" aria-label="${msg(lang, 'disc.when')}" data-testid="disc-chips">${chips}${clear}</nav>
+        ${EVENTS_FILTERS_STYLE}${AREA_FILTERS_STYLE}
+        ${filtersToggle(clear !== '')}
+        ${filtersChip(msg(lang, 'area.filters'))}
+        <nav class="disc-chips area-filters" aria-label="${msg(lang, 'disc.when')}" data-testid="disc-chips">${chips}${clear}</nav>
+        <nav class="disc-chips area-filters" aria-label="${msg(lang, 'format.label')}" data-testid="disc-format"><span class="disc-label">${msg(lang, 'format.label')}</span>${formatChips}</nav>
         <p class="disc-summary" data-testid="disc-summary">${summary}</p>`;
 }
 
@@ -514,7 +573,7 @@ export function discoveryEmptyCopy(f: DiscoveryFilters, lang: Lang = DEFAULT_LAN
   const empty = whenText(lang, f.when, 'empty');
   const wider = WIDER[f.when];
   if (!wider) return empty;
-  return `${empty} <a href="${eventsHref(lang, wider)}" data-testid="disc-empty-wider">${msg(lang, `disc.try.${wider}` as MessageKey)}</a>.`;
+  return `${empty} <a href="${eventsHref(lang, wider, f.format)}" data-testid="disc-empty-wider">${msg(lang, `disc.try.${wider}` as MessageKey)}</a>.`;
 }
 
 /** Where the page heading goes (inside the `<h2>`). */

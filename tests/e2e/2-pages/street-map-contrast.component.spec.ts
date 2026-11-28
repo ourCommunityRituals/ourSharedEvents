@@ -36,6 +36,13 @@
  *      square on a narrow screen (`data-tall`, OSE-2084: areas in the middle of
  *      the drawing, as staging's are) the halo is 1.5 px and both pass. The pin
  *      on the first fixture caught that change the day this was rebased.
+ *      Fixed 2026-11-28 (owner: "use the map space better"): the landing map
+ *      now shows only the part of the frame its areas fill (attendee-map.ts,
+ *      viewFor), so this fixture is drawn larger and its halo is 1 px or more at
+ *      320 px too. The pin is out. The fault counts below were taken on
+ *      2026-11-16, while the finding was still there, so the "whole-frame tests
+ *      at 320 px" they name no longer catch P1, P2, P4, R4 or R9; the fault tests
+ *      named beside them still do.
  * What passes: town names against their halo (5.5:1 or more), the number on a
  * solid dot (5.8:1 or more), area numbers against their halo (15:1).
  *
@@ -312,9 +319,10 @@ for (const width of WIDTHS) {
       expect(count(judged, 'area number'), 'three numbered areas').toBe(3);
 
       const halo = thinnestHalo(judged);
-      // 320 px is where the finding is: the test must be looking at it there.
-      if (width === 320) expect(halo, 'the halo at 320 px on the whole frame').toBeLessThan(1);
-      else expect(halo, `the halo at ${width} px`).toBeGreaterThanOrEqual(1);
+      // Finding 2 was here at 320 px until the landing map showed only the part
+      // of the frame its areas fill (owner, 2026-11-28, viewFor): the pin is out,
+      // and a halo under 1 px at any width turns this red again.
+      expect(halo, `the halo at ${width} px`).toBeGreaterThanOrEqual(1);
       expect(judged.failedKinds, judged.failures.join('\n')).toEqual(
         FINDINGS.landing(
           halo,

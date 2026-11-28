@@ -1,0 +1,37 @@
+info:
+  name: "Event format | sunny | update | the format changes to workshop"
+  type: http
+  seq: 20
+
+# Mock-layer twin: workers/oursharedevents/tests/event-format.spec.ts.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v2/admin/events/{{formatEventId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"event_format":"workshop"}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Event format: 200, and the answer says workshop', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(res.getBody().event_format).to.eql('workshop');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

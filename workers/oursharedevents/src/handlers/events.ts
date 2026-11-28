@@ -94,6 +94,7 @@ const INVALID_COVER = 'INVALID_COVER_IMAGE_URL';
 const INVALID_COVER_MESSAGE =
   'cover_image_url must be an uploaded file under /api/v2/uploads/ (upload it in Poster art), or null to clear';
 import { WHAT_URL_TYPES, isValidWhatUrlType } from '../lib/what-url-types';
+import { outboundLink } from '../lib/outbound-link';
 import { isEventTypeIdShape } from '../lib/event-type-catalog';
 import { readEventTypeCatalog } from '../lib/event-type-catalog-read';
 import { resolveAllowedMaxTier, type ClearanceEnv } from '../lib/template-clearance';
@@ -115,6 +116,12 @@ import {
   type AttendanceMode,
 } from '../lib/attendance-mode';
 import {
+  DEFAULT_EVENT_FORMAT,
+  INVALID_EVENT_FORMAT_MESSAGE,
+  isEventFormat,
+  type EventFormat,
+} from '../lib/event-format';
+import {
   INVALID_ZIP_CODE,
   INVALID_ZIP_CODE_MESSAGE,
   ZIP_NOT_STORED_ONLINE,
@@ -123,6 +130,17 @@ import {
   zipNotInTableWarning,
   type ZipWarning,
 } from '../lib/event-zip';
+
+/**
+ * The What card's link as written: https only (validateHttpsUrl), then cleaned
+ * for leaving (lib/outbound-link.ts). null, undefined and '' clear it.
+ */
+function cleanWhatLink(raw: unknown): { valid: boolean; url: string | null } {
+  const base = validateHttpsUrl(raw);
+  if (!base.valid || base.url === null) return base;
+  const clean = outboundLink(base.url);
+  return clean ? { valid: true, url: clean } : { valid: false, url: null };
+}
 
 // ─── Phase enrichment ──────────────────────────────────────────────────────────
 //
@@ -773,6 +791,17 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
   }
   const attendanceMode: AttendanceMode = body.attendance_mode;
 
+  // Owner 2026-11-28: how the event repeats over time. Optional at creation (a
+  // create that leaves it out is one-time, as every event was before 0129); a
+  // value that is not one of the five is refused, never stored.
+  let eventFormat: EventFormat = DEFAULT_EVENT_FORMAT;
+  if (body.event_format !== undefined && body.event_format !== null) {
+    if (!isEventFormat(body.event_format)) {
+      return errorResponse('INVALID_EVENT_FORMAT', INVALID_EVENT_FORMAT_MESSAGE, 400, rid);
+    }
+    eventFormat = body.event_format;
+  }
+
   const id = `evt_${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
   // A slug the caller chose is kept as is (and still answers 409 when taken).
   // A derived one starts from the title; a title with no letters or digits
@@ -842,7 +871,9 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
   // site, tickets, external RSVP, …). HTTPS-ONLY: it is a public outbound link the
   // visitor's own browser follows, so plain http:// is a mixed-content/downgrade
   // risk and is rejected (unlike the proxied media URLs). null clears it.
-  const whatLink = validateHttpsUrl(body.what_url);
+  // Owner 2026-11-28: no username or password, and tracking tags taken off
+  // (lib/outbound-link.ts), so the stored link is the one that leaves.
+  const whatLink = cleanWhatLink(body.what_url);
   if (!whatLink.valid) {
     return errorResponse(
       'INVALID_URL',
@@ -1042,9 +1073,9 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
                              what_url_enabled, what_url_type,
                              lat, lon, h3_res9, h3_res7, is_published, created_by,
                              event_type_id, settings_json, listed_from, data_class,
-                             attendance_mode,
+                             attendance_mode, event_format,
                              qr_verified, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
         .bind(
           id,
@@ -1087,6 +1118,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
           status === 'active' ? now : null,
           dataClass,
           attendanceMode,
+          eventFormat,
           // OSE-1425: live means verified, in the same write.
           status === 'active' ? 1 : 0,
           now,
@@ -1227,6 +1259,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
       timezone,
       place,
       attendance_mode: attendanceMode,
+      event_format: eventFormat,
       data_class: dataClass,
       // OSE-1425 — the lifecycle state the row was written in, so a caller sees
       // that a person's create is a draft whatever it asked for, and automation
@@ -1286,6 +1319,15 @@ export async function handleUpdateEvent(
       return errorResponse('INVALID_ATTENDANCE_MODE', INVALID_ATTENDANCE_MODE_MESSAGE, 400, rid);
     }
     modeWrite = body.attendance_mode;
+  }
+
+  // Owner 2026-11-28 — the format can change, and it cannot be cleared.
+  let formatWrite: EventFormat | null = null;
+  if ('event_format' in body) {
+    if (!isEventFormat(body.event_format)) {
+      return errorResponse('INVALID_EVENT_FORMAT', INVALID_EVENT_FORMAT_MESSAGE, 400, rid);
+    }
+    formatWrite = body.event_format;
   }
 
   // W1 (OSE-2095): the ZIP can be set, changed or cleared; malformed is refused
@@ -1583,6 +1625,10 @@ export async function handleUpdateEvent(
     sets.push('attendance_mode = ?');
     values.push(modeWrite);
   }
+  if (formatWrite !== null) {
+    sets.push('event_format = ?');
+    values.push(formatWrite);
+  }
   if (becomesOnline) {
     // No place at all: the point, both cells, the kind and the lookup stamp go
     // in this same statement. A column is SET once, so only what this PUT has
@@ -1663,7 +1709,7 @@ export async function handleUpdateEvent(
   // what_url — the public OUTBOUND link, HTTPS-ONLY (the visitor's browser
   // follows it; plain http:// is a downgrade risk). Same null-clears semantics.
   if ('what_url' in body) {
-    const check = validateHttpsUrl(body.what_url);
+    const check = cleanWhatLink(body.what_url);
     if (!check.valid) {
       return errorResponse(
         'INVALID_URL',
@@ -2052,6 +2098,7 @@ export async function handleUpdateEvent(
       ...(place !== undefined ? { place } : {}),
       ...(becomesOnline ? { place: 'no_place' as PlaceState } : {}),
       ...(modeWrite !== null ? { attendance_mode: modeWrite } : {}),
+      ...(formatWrite !== null ? { event_format: formatWrite } : {}),
       // A status write says the status it moved FROM (the one the guarded
       // UPDATE matched), so the admin's Undo returns there even when its own
       // panel was showing an older status.

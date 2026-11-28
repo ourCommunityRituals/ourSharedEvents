@@ -633,6 +633,7 @@ import {
   type SharedReportReadEnv,
 } from './handlers/shared-report-read';
 import { errorLabel } from './lib/error-label';
+import { linkOutSql } from './lib/event-settings';
 
 export type RouterEnv = PagesEnv &
   AdminEnv &
@@ -3215,14 +3216,31 @@ export async function route(
       legal_clearance_tier: number | null;
       start_date: string | null;
       end_date: string | null;
+      link_out: number | null;
     };
     let eventRow: FormEventRow | null = null;
     if (env.DB) {
       eventRow = await env.DB.prepare(
-        'SELECT status, legal_clearance_tier, start_date, end_date FROM events WHERE id = ?'
+        `SELECT status, legal_clearance_tier, start_date, end_date, ${linkOutSql()} AS link_out
+           FROM events WHERE id = ?`
       )
         .bind(eventId)
         .first<FormEventRow>();
+      // Link-out listing (owner 2026-11-28, lib/event-settings.ts): the host
+      // takes sign-ups on its own site, so OurSharedEvents takes in nothing for
+      // this event. Every form type is refused, before any flag or FORMS_DB read,
+      // so an old poster code or a hand-made request cannot store an answer.
+      if (eventRow && eventRow.link_out === 1) {
+        return Response.json(
+          {
+            ok: false,
+            status: 403,
+            code: 'LINK_OUT_LISTING',
+            error: "This event takes sign-ups on the host's own site",
+          },
+          { status: 403 }
+        );
+      }
       if (eventRow) {
         const { allowed, reason } = assertRenderable(parseEventState(eventRow.status), 'public');
         if (!allowed) {

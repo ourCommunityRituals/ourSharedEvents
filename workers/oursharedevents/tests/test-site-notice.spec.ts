@@ -1,6 +1,13 @@
 import { env, SELF } from 'cloudflare:test';
 import { describe, test, expect } from 'vitest';
-import { injectTestSiteNotice, TEST_SITE_NOTICE_TESTID } from '../src/lib/test-site-notice';
+import {
+  clockScript,
+  clockScriptTag,
+  injectTestSiteNotice,
+  testSiteNoticeMarkup,
+  TEST_SITE_NOTICE_TESTID,
+  TEST_SITE_NOTICE_TIME_TESTID,
+} from '../src/lib/test-site-notice';
 import DISPLAY_HTML from '../src/templates/display.html';
 import PUBLIC_HTML from '../src/templates/public.html';
 
@@ -155,6 +162,121 @@ describe('injectTestSiteNotice', () => {
   test('the band carries no raw hex colour', async () => {
     const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
     expect(out).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});
+
+// Owner 2026-11-28: the text sits at the end side (right in a left-to-right
+// page) and the band's last line is the date and time, so a screenshot of a
+// staging page carries when it was taken. The server writes a hidden empty line; the browser
+// shows the visitor's local time and zone.
+describe('the band clock', () => {
+  test('the text is end-aligned (right in a left-to-right page), not centred', async () => {
+    const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
+    const style = out.match(/\.ose-test-notice\{[^}]*\}/)![0];
+    expect(style).toContain('text-align:end');
+    expect(style).toContain('align-items:flex-end');
+    expect(style).not.toContain('text-align:center');
+  });
+
+  test('the last line of the band is an empty, hidden <time> the browser fills', () => {
+    const out = testSiteNoticeMarkup('en');
+    const band = out.match(/<div class="ose-test-notice"[^>]*>([\s\S]*?)<\/div>/)![1];
+    expect(band).toMatch(
+      new RegExp(`<p hidden><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"></time></p>$`)
+    );
+    expect(band.indexOf('<time')).toBeGreaterThan(band.indexOf('nothing here is an endorsement'));
+  });
+
+  // The Bruno same-page checks compare two reads byte for byte (nonces and the
+  // edge's own script taken out), so the server's band must not change by time.
+  test('two reads of a page give the same bytes', async () => {
+    const page = PAGE.replace(
+      '</body>',
+      '<script nonce="Zm9vYmFyYmF6cXV4MTIzNA==">x()</script></body>'
+    );
+    const a = await injectTestSiteNotice(html(page), { WORKER_ENV: 'staging' }).text();
+    await new Promise((r) => setTimeout(r, 5));
+    const b = await injectTestSiteNotice(html(page), { WORKER_ENV: 'staging' }).text();
+    expect(a).toBe(b);
+    expect(a).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:/);
+  });
+
+  const NONCE = 'Zm9vYmFyYmF6cXV4MTIzNA==';
+  const scripted = (nonce: string) =>
+    PAGE.replace('</body>', `<script nonce="${nonce}">init()</script></body>`);
+
+  test("a page with nonce'd scripts gets one clock script, with that nonce, just before </body>", async () => {
+    const out = await injectTestSiteNotice(html(scripted(NONCE)), { WORKER_ENV: 'staging' }).text();
+    const tag = `<script nonce="${NONCE}">(function(){`;
+    expect(count(out, tag)).toBe(1);
+    expect(out.indexOf(tag)).toBeGreaterThan(out.indexOf('init()'));
+    expect(out.indexOf(tag)).toBeLessThan(out.indexOf('</body>'));
+    expect(out.indexOf(tag)).toBeGreaterThan(out.indexOf(TEST_SITE_NOTICE_TIME_TESTID));
+  });
+
+  test("a page with no nonce'd script gets no clock script, and its time line stays hidden", async () => {
+    const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
+    expect(out).not.toContain('<script');
+    expect(out).toContain(
+      `<p hidden><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"></time></p>`
+    );
+  });
+
+  test.each([['a"b><x'], ['short'], ['has space here']])(
+    'a nonce that is not base64 (%s) is never copied',
+    async (bad) => {
+      const out = await injectTestSiteNotice(html(scripted(bad)), { WORKER_ENV: 'staging' }).text();
+      expect(count(out, '<script')).toBe(1);
+    }
+  );
+
+  test('clockScriptTag puts the nonce on the tag and the clock inside', () => {
+    expect(clockScriptTag('en', NONCE)).toBe(
+      `<script nonce="${NONCE}">${clockScript('en')}</script>`
+    );
+  });
+
+  test('the clock script reads only the browser clock: no network, no storage, no cookies', () => {
+    for (const lang of ['en', 'es', 'ar'] as const) {
+      const js = clockScript(lang);
+      expect(js).not.toMatch(
+        /fetch|XMLHttpRequest|sendBeacon|WebSocket|cookie|localStorage|sessionStorage|import\(|https?:/
+      );
+      expect(js).toContain('timeZoneName');
+      expect(js).toContain(TEST_SITE_NOTICE_TIME_TESTID);
+    }
+  });
+
+  test('the clock script shows local time with its zone and keeps it current', () => {
+    const el = {
+      textContent: '',
+      attrs: {} as Record<string, string>,
+      setAttribute(k: string, v: string) {
+        this.attrs[k] = v;
+      },
+    };
+    let ticker: (() => void) | undefined;
+    const parent = { hidden: true };
+    Object.assign(el, { parentNode: parent });
+    const fakeDocument = { querySelectorAll: () => [el] };
+    const run = new Function('document', 'setInterval', clockScript('en'));
+    run(fakeDocument, (fn: () => void, ms: number) => {
+      expect(ms).toBe(1000);
+      ticker = fn;
+    });
+    const want = new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZoneName: 'short',
+    }).format(new Date(el.attrs.datetime));
+    expect(el.textContent).toBe(want);
+    expect(el.attrs.datetime).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(parent.hidden).toBe(false);
+    expect(ticker).toBeTypeOf('function');
   });
 });
 

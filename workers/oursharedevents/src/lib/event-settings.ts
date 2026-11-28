@@ -140,6 +140,29 @@ export function usesPassport(settings: EventSettings): boolean {
   return settings.passport === true;
 }
 
+// Link-out listing (owner, 2026-11-28). `linkOut`: the event page points the
+// way and the host keeps the rest. The host's own link on the What card (the
+// 5Ws link, `events.what_url`) becomes the page's one call to action, and
+// OurSharedEvents takes nothing in for the event: no registration, check-in,
+// survey or email form answers for it (router.ts refuses the submit,
+// form-pages.ts sends the page back to the event). Any partner type can use it
+// (a library, a rec centre, a league that keeps its own sign-up); a class for
+// children, listed for their parents, is the case that needs it most, because
+// sign-up, children's names and payment then stay with the host.
+// Opt-in like passport: absent, unreadable or anything but a JSON `true` is off.
+export const LINK_OUT_KEY = 'linkOut';
+
+/** SQL boolean (on the events table, optional alias): the event is a link-out listing. */
+export function linkOutSql(alias = ''): string {
+  const col = alias ? `${alias}.settings_json` : 'settings_json';
+  return `(CASE WHEN json_valid(${col}) THEN json_type(${col}, '$.${LINK_OUT_KEY}') = 'true' ELSE 0 END)`;
+}
+
+/** Is this event a link-out listing? Absent or unreadable means no. */
+export function isLinkOut(settings: EventSettings): boolean {
+  return settings.linkOut === true;
+}
+
 /**
  * The settings a copy of an event starts with ("Repeat this event"). What the
  * organizer set up carries over. Two keys belong to one event and do not:
@@ -203,6 +226,8 @@ export type EventSettings = Partial<Record<EventSettingKey, boolean>> & {
   /** OSE-1900: the event chose to have sponsors. Absent means OFF (opt-in). */
   useSponsors?: boolean;
   passport?: boolean;
+  /** Link-out listing (owner 2026-11-28). Absent means OFF (opt-in). */
+  linkOut?: boolean;
   displayPanes?: DisplayPane[];
   displayDwellSeconds?: number;
   leagueLinks?: LeagueLinks;
@@ -216,6 +241,7 @@ export type EventSettingsPatch = Partial<Record<EventSettingKey, boolean>> & {
   /** OSE-1900: true or false only. There is no null: off is the stored `false`. */
   useSponsors?: boolean;
   passport?: boolean;
+  linkOut?: boolean;
   displayPanes?: DisplayPane[] | null;
   displayDwellSeconds?: number | null;
   leagueLinks?: Partial<Record<LeagueLinkKind, string | null>> | null;
@@ -285,6 +311,9 @@ export function parseEventSettings(raw: unknown): EventSettings {
     } else if (k === PASSPORT_KEY) {
       // Opt-in, like useSponsors: only a real boolean is kept.
       if (typeof v === 'boolean') out.passport = v;
+    } else if (k === LINK_OUT_KEY) {
+      // Opt-in, like passport: only a real boolean is kept.
+      if (typeof v === 'boolean') out.linkOut = v;
     } else if (k === 'displayPanes') {
       const panes = cleanPanes(v);
       if (panes) out.displayPanes = panes;
@@ -377,6 +406,10 @@ export function validateSettingsPatch(
       if (typeof v !== 'boolean')
         return { ok: false, error: `settings.${k} must be true or false` };
       out.passport = v;
+    } else if (k === LINK_OUT_KEY) {
+      if (typeof v !== 'boolean')
+        return { ok: false, error: `settings.${k} must be true or false` };
+      out.linkOut = v;
     } else if (k === 'displayPanes') {
       if (v === null) {
         out.displayPanes = null;

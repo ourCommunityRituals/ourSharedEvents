@@ -85,8 +85,20 @@ import type { StreetLayer } from './street-map.js';
 import { toPublicEvent } from './public-event-projection.js';
 import { fmt, msg } from './i18n/catalog.js';
 import { rowLabel } from './i18n/event-type-names.js';
-import { AREA_FILTERS_STYLE, FILTERS_TOGGLE_ID } from './area-filters-style.js';
+import {
+  AREA_FILTERS_STYLE,
+  FILTERS_TOGGLE_ID,
+  filtersChip,
+  filtersToggle,
+} from './area-filters-style.js';
 import { AREA_TABS_STYLE } from './area-tabs-style.js';
+import {
+  EVENT_FORMATS,
+  eventFormatClass,
+  eventFormatLabel,
+  eventFormatOf,
+  type EventFormat,
+} from './event-format.js';
 import { AREA_TABS_SCRIPT } from './area-tabs-script.js';
 import { ICON_SLIDER_SCRIPT, renderIconSlider } from './category-slider.js';
 import { areaPager } from './area-pager.js';
@@ -111,6 +123,8 @@ export interface LandingAreaItem {
   endDateISO?: unknown;
   /** Migration 0106: how the zoomed map marks the dot (lib/attendee-map). */
   place_kind?: unknown;
+  /** Migration 0129: one-time, weekly, league, workshop or class (the Format filter). */
+  event_format?: unknown;
 }
 
 // ── Configured defaults (named, not hardcoded at the call site) ─────────────────
@@ -409,6 +423,8 @@ export function renderLandingArea(
 
   const categoryMap = new Map<string, { code: string; label: string; order: number }>(); // by slug
   const modalities = new Set<string>();
+  // The formats listed (owner 2026-11-28): one-time, weekly, league, workshop, class.
+  const formats = new Set<EventFormat>();
   // How many listed events are over before dark (owner, 2026-11-18).
   let daylightCount = 0;
   let windowCount = 0;
@@ -434,7 +450,15 @@ export function renderLandingArea(
       });
       const modality = modalityOf(e);
       modalities.add(modality);
-      const classes = [...windows, category.slug, 'product-ose', `modality-${modality}`];
+      const format = eventFormatOf(e.event_format);
+      formats.add(format);
+      const classes = [
+        ...windows,
+        category.slug,
+        'product-ose',
+        `modality-${modality}`,
+        eventFormatClass(format),
+      ];
       // Home before dark: in person and over before sunset where it is held.
       const sun = modality === 'inperson' ? sunPlace(e) : null;
       if (sun && endsBeforeDark(e, ...sun)) {
@@ -513,6 +537,8 @@ export function renderLandingArea(
     defaultView,
     mapHtml,
     mixedModality: modalities.size > 1,
+    // Offered only when it can change what is shown, in the five's own order.
+    formats: formats.size > 1 ? EVENT_FORMATS.filter((f) => formats.has(f)) : [],
     // Offered only when it can change what is shown.
     mixedDaylight: daylightCount > 0 && daylightCount < live.length,
     emptyWindows: LANDING_WINDOWS.filter((w) => !filledWindows.has(`when-${w}`)),
@@ -604,6 +630,8 @@ function buildAreaMarkup(args: {
   mapHtml: string;
   /** Both online and in-person events are listed, so the Where choice can differ. */
   mixedModality: boolean;
+  /** The formats listed, when more than one is (owner 2026-11-28); else empty. */
+  formats: readonly EventFormat[];
   /** Some listed events end before dark and some do not, so the choice can differ. */
   mixedDaylight: boolean;
   /** Windows with no listed event: each gets a message instead of a blank list. */
@@ -616,6 +644,7 @@ function buildAreaMarkup(args: {
     defaultView,
     mapHtml,
     mixedModality,
+    formats,
     mixedDaylight,
     emptyWindows,
     lang,
@@ -638,6 +667,10 @@ function buildAreaMarkup(args: {
       radio('mod-online', 'mod', false) +
       radio('mod-inperson', 'mod', false)
     : '';
+  const fmtId = (f: EventFormat) => `fmt-${f.replace('_', '-')}`;
+  const fmtRadios = formats.length
+    ? radio('fmt-all', 'fmt', true) + formats.map((f) => radio(fmtId(f), 'fmt', false)).join('')
+    : '';
   const dayRadios = mixedDaylight
     ? radio('day-all', 'day', true) + radio('day-light', 'day', false)
     : '';
@@ -659,6 +692,10 @@ function buildAreaMarkup(args: {
     rules.push(chipRules('mod-all'));
     rules.push(chipRules('mod-online') + hide('mod-online', 'modality-online'));
     rules.push(chipRules('mod-inperson') + hide('mod-inperson', 'modality-inperson'));
+  }
+  if (formats.length) {
+    rules.push(chipRules('fmt-all'));
+    for (const f of formats) rules.push(chipRules(fmtId(f)) + hide(fmtId(f), eventFormatClass(f)));
   }
   if (mixedDaylight) {
     rules.push(chipRules('day-all'));
@@ -710,6 +747,9 @@ function buildAreaMarkup(args: {
   const modPills = mixedModality
     ? `<fieldset class="disc-chips" data-testid="toggle-modality"><legend class="disc-label">${msg(lang, 'area.where')}</legend>${pill('mod-all', msg(lang, 'area.all'))}${pill('mod-online', msg(lang, 'area.online'))}${pill('mod-inperson', msg(lang, 'area.inPerson'))}</fieldset>`
     : '';
+  const fmtPills = formats.length
+    ? `<fieldset class="disc-chips" data-testid="toggle-format"><legend class="disc-label">${msg(lang, 'format.label')}</legend>${pill('fmt-all', msg(lang, 'area.all'))}${formats.map((f) => pill(fmtId(f), eventFormatLabel(f, lang))).join('')}</fieldset>`
+    : '';
   const dayPills = mixedDaylight
     ? `<fieldset class="disc-chips" data-testid="toggle-daylight"><legend class="disc-label">${msg(lang, 'area.timeOfDay')}</legend>${pill('day-all', msg(lang, 'area.anyTime'))}${pill('day-light', msg(lang, 'area.beforeDark'))}</fieldset>`
     : '';
@@ -718,13 +758,13 @@ function buildAreaMarkup(args: {
   // so the map starts near the top (the grade of 2026-11-17; area-filters-style.ts).
   // The chip is a checkbox's label, beside List and Map; wider screens show the
   // groups and no chip.
-  const filtersChip = `<div class="disc-chips area-filters-btn"><label class="disc-chip" for="${FILTERS_TOGGLE_ID}" data-testid="area-filters-btn">${msg(lang, 'area.filters')}</label></div>`;
   const toggles = `<div class="toggles" data-testid="area-toggles">
           <fieldset class="disc-chips" data-testid="toggle-view"><legend class="sr-only">${msg(lang, 'area.view')}</legend>${pill('view-list', msg(lang, 'area.list'))}${pill('view-map', msg(lang, 'area.map'))}</fieldset>
-          ${filtersChip}
+          ${filtersChip(msg(lang, 'area.filters'))}
         </div>
         <div class="toggles area-filters" data-testid="area-filters" data-tabs="${escapeHtml(msg(lang, 'area.tabs'))}" data-tabs-on="${escapeHtml(msg(lang, 'area.tabsOn'))}">
           ${tab('when', msg(lang, 'disc.when'), `<fieldset class="disc-chips" data-testid="toggle-window"><legend class="sr-only">${msg(lang, 'disc.when')}</legend>${LANDING_WINDOWS.map((w) => pill(`win-${w}`, discoveryChipLabel(w, lang))).join('')}</fieldset>`)}
+          ${fmtPills ? tab('format', msg(lang, 'format.label'), fmtPills) : ''}
           ${modPills || dayPills ? tab('where', msg(lang, 'area.where'), `${modPills}${dayPills}`) : ''}
           ${nearPanel(lang)}
         </div>`;
@@ -749,8 +789,7 @@ function buildAreaMarkup(args: {
           ${areaPager(lang)}
         </div>`;
 
-  const filtersToggle = `<input type="checkbox" id="${FILTERS_TOGGLE_ID}" class="toggle-radio" />`;
-  return `${viewRadios}${filtersToggle}${winRadios}${typeRadios}${modRadios}${dayRadios}
+  return `${viewRadios}${filtersToggle()}${winRadios}${typeRadios}${fmtRadios}${modRadios}${dayRadios}
         ${winStyle}${typeStyle}${AREA_FILTERS_STYLE}${AREA_TABS_STYLE}
         ${typeSlider}
         ${toggles}

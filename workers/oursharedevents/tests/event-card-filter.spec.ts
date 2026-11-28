@@ -138,7 +138,9 @@ describe('OSE-1520 | one filter control, four or five chips', () => {
   test('/events offers exactly five chips, in the landing order of windows', () => {
     expect([...DISCOVERY_CHIPS]).toEqual(['all', 'weekend', 'week', 'month', 'past']);
     const bar = renderDiscoveryFilters({ when: 'all', q: '' }, 3);
-    const labels = [...bar.matchAll(/class="disc-chip[^"]*"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+    // The window chips only: the Format row (owner 2026-11-28) is its own nav.
+    const nav = bar.match(/data-testid="disc-chips">([^]*?)<\/nav>/)?.[1] ?? '';
+    const labels = [...nav.matchAll(/class="disc-chip[^"]*"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
     expect(labels).toEqual([
       'Everything',
       'This weekend',
@@ -151,7 +153,9 @@ describe('OSE-1520 | one filter control, four or five chips', () => {
   test('a link to a window that is not a chip still shows as the active choice (six, never silently none)', () => {
     const bar = renderDiscoveryFilters({ when: 'today', q: '' }, 1);
     expect(bar).toMatch(/disc-when-today"[^>]*aria-current="true"/);
-    expect((bar.match(/class="disc-chip[ "]/g) ?? []).length).toBe(6);
+    // Count the window chips only; the Filters chip that folds them is not a window.
+    const nav = bar.match(/data-testid="disc-chips">([^]*?)<\/nav>/)?.[1] ?? '';
+    expect((nav.match(/class="disc-chip[ "]/g) ?? []).length).toBe(6);
   });
 
   test('the landing offers the same labels for the same windows (weekend, 7 days, month, 90 days)', () => {
