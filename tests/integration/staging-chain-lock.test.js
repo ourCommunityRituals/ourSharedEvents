@@ -189,6 +189,11 @@ describe('a newer main push replaces an older waiting one', () => {
     expect(sup.permissions?.actions).toBe('read');
   });
 
+  test('no answer (empty output) is not "superseded": the chain runs', () => {
+    const g = TRIGGERS['push to main'];
+    expect(Boolean(evaluate(t1.if, g, { supersede: { outputs: { superseded: '' } } }))).toBe(true);
+  });
+
   test('T1 waits for the supersede answer', () => {
     expect([].concat(t1.needs)).toContain('supersede');
   });

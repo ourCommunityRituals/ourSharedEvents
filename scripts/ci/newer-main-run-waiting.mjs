@@ -46,8 +46,8 @@ export function decide({ EVENT_NAME, REF, runs, runId, runNumber }) {
     : { superseded: false, reason: 'no newer push to main is waiting' };
 }
 
-async function main() {
-  const env = process.env;
+/** Exported so the fail-safe can be tested with a fake fetch and env. */
+export async function main({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const out = (k, v) => env.GITHUB_OUTPUT && appendFileSync(env.GITHUB_OUTPUT, `${k}=${v}\n`);
   const summary = (t) => env.GITHUB_STEP_SUMMARY && appendFileSync(env.GITHUB_STEP_SUMMARY, `${t}\n`);
   const base = { EVENT_NAME: env.EVENT_NAME, REF: env.REF, runId: env.GITHUB_RUN_ID, runNumber: env.GITHUB_RUN_NUMBER };
@@ -61,9 +61,11 @@ async function main() {
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
       };
-      const self = await (await fetch(`${api}/actions/runs/${base.runId}`, { headers })).json();
+      const selfRes = await fetchImpl(`${api}/actions/runs/${base.runId}`, { headers });
+      if (!selfRes.ok) throw new Error(`read this run: HTTP ${selfRes.status}`);
+      const self = await selfRes.json();
       if (!self.workflow_id) throw new Error('could not read this run');
-      const res = await fetch(
+      const res = await fetchImpl(
         `${api}/actions/workflows/${self.workflow_id}/runs?branch=main&event=push&per_page=50`,
         { headers }
       );
@@ -82,8 +84,9 @@ async function main() {
   if (result.superseded) {
     const link = result.newer.html_url || `run ${result.newer.id}`;
     console.log(`::notice::T1–T4 skipped for this commit: a newer push to main is waiting (${link}) and will deploy and test a main that contains it.`);
-    summary(`### Staging chain skipped for this commit\n\nA newer push to main is waiting: ${link}. It deploys and tests a main that contains this commit, so this commit gets no staging check of its own.`);
+    summary(`### Staging chain skipped for this commit\n\nA newer push to main is waiting: ${link}. It deploys and tests a main that contains this commit, so this commit gets no staging check of its own. Done evidence for this commit is the newer run's T1–T4, not this run.`);
   }
+  return result;
 }
 
 const isMain = process.argv[1]?.endsWith('newer-main-run-waiting.mjs');

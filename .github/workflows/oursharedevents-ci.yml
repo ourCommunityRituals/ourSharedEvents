@@ -211,6 +211,10 @@ jobs:
   supersede:
     name: 'Newer main push waiting?'
     timeout-minutes: 3
+    # Accepted risk: T1 needs this job on every trigger, so if the job itself fails
+    # (checkout, runner, timeout) T1 skips, as it already does when S0 or T0 fail on
+    # the same steps; the reconciler then goes red. The script's own errors never fail
+    # the job: they answer "not superseded". No continue-on-error (ci-integrity ratchet).
     runs-on: ubuntu-24.04
     permissions:
       actions: read

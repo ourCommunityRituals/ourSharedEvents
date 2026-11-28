@@ -6,9 +6,10 @@
  */
 let newerMainRunWaiting;
 let decide;
+let main;
 
 beforeAll(async () => {
-  ({ newerMainRunWaiting, decide } = await import('../../../scripts/ci/newer-main-run-waiting.mjs'));
+  ({ newerMainRunWaiting, decide, main } = await import('../../../scripts/ci/newer-main-run-waiting.mjs'));
 });
 
 const run = (over) => ({
@@ -67,5 +68,74 @@ describe('decide', () => {
 
   test('push to main with nothing newer waiting: run the chain', () => {
     expect(decide({ ...env, runs: [run({ status: 'in_progress' })], ...self }).superseded).toBe(false);
+  });
+});
+
+describe('main: fail-safe, any error means not superseded', () => {
+  const { mkdtempSync, readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { tmpdir } = require('node:os');
+
+  const envFor = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'supersede-'));
+    return {
+      EVENT_NAME: 'push',
+      REF: 'refs/heads/main',
+      GITHUB_RUN_ID: '400',
+      GITHUB_RUN_NUMBER: '40',
+      GITHUB_REPOSITORY: 'o/r',
+      GH_TOKEN: 't',
+      GITHUB_OUTPUT: join(dir, 'out'),
+      GITHUB_STEP_SUMMARY: join(dir, 'summary'),
+    };
+  };
+  const outputOf = (env) => readFileSync(env.GITHUB_OUTPUT, 'utf8');
+  const json = (body, ok = true, status = 200) => ({ ok, status, json: async () => body });
+  let log;
+  beforeEach(() => {
+    log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => log.mockRestore());
+
+  test('fetch rejects: superseded=false', async () => {
+    const env = envFor();
+    const r = await main({ env, fetchImpl: async () => { throw new Error('network down'); } });
+    expect(r.superseded).toBe(false);
+    expect(outputOf(env)).toContain('superseded=false');
+  });
+
+  test('reading this run is not ok: superseded=false', async () => {
+    const env = envFor();
+    const r = await main({ env, fetchImpl: async () => json({ workflow_id: 7 }, false, 403) });
+    expect(r.superseded).toBe(false);
+    expect(outputOf(env)).toContain('superseded=false');
+  });
+
+  test('listing runs is not ok: superseded=false', async () => {
+    const env = envFor();
+    let n = 0;
+    const fetchImpl = async () => (n++ === 0 ? json({ workflow_id: 7 }) : json({}, false, 500));
+    const r = await main({ env, fetchImpl });
+    expect(r.superseded).toBe(false);
+    expect(outputOf(env)).toContain('superseded=false');
+  });
+
+  test('a newer push to main is waiting: superseded=true, and the summary names the Done evidence', async () => {
+    const env = envFor();
+    let n = 0;
+    const fetchImpl = async () =>
+      n++ === 0 ? json({ workflow_id: 7 }) : json({ workflow_runs: [run({ id: 401, run_number: 41 })] });
+    const r = await main({ env, fetchImpl });
+    expect(r.superseded).toBe(true);
+    expect(outputOf(env)).toContain('superseded=true');
+    expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain("Done evidence for this commit is the newer run's T1–T4");
+  });
+
+  test('not a push to main: never calls the API', async () => {
+    const env = { ...envFor(), EVENT_NAME: 'push', REF: 'refs/tags/v1.0.0' };
+    const fetchImpl = vi.fn();
+    const r = await main({ env, fetchImpl });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(r.superseded).toBe(false);
   });
 });
