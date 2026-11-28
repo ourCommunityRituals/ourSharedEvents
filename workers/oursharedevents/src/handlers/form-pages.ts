@@ -1021,6 +1021,9 @@ export async function handleFormPage(
             withLangPrefix(pathLang ?? DEFAULT_LANG, STALE_FORWARD_PATH)
           );
         }
+        if (typeof row.title === 'string' && row.title.length > 0) {
+          canonicalTitle = row.title;
+        }
         // Link-out listing (owner 2026-11-28): the host signs people up on its
         // own site, so no OurSharedEvents form exists for this event. A printed
         // or saved form link lands on the event page, where the host's link is.
@@ -1032,9 +1035,6 @@ export async function handleFormPage(
               'Cache-Control': 'no-store',
             },
           });
-        }
-        if (typeof row.title === 'string' && row.title.length > 0) {
-          canonicalTitle = row.title;
         }
       }
     } catch {
