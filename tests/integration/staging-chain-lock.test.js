@@ -30,11 +30,14 @@ const LOCK = 'ose-staging-chain';
  * ==, !=, &&, ||, !, string literals, startsWith() and format(), whose
  * JavaScript readings match GitHub's for these values.
  */
-function evaluateBody(body, github) {
+// `needs` defaults to a run where no newer main push is waiting (supersede says '').
+const NOT_SUPERSEDED = { supersede: { outputs: { superseded: '' } } };
+function evaluateBody(body, github, needs = NOT_SUPERSEDED) {
   const startsWith = (s, p) => String(s ?? '').startsWith(String(p));
   const format = (f, ...a) => f.replace(/\{(\d+)\}/g, (_, i) => String(a[Number(i)]));
-  return new Function('github', 'startsWith', 'format', `return (${body});`)(
+  return new Function('github', 'needs', 'startsWith', 'format', `return (${body});`)(
     github,
+    needs,
     startsWith,
     format
   );
@@ -42,12 +45,12 @@ function evaluateBody(body, github) {
 
 // A value that is one `${{ }}` keeps its type; text with `${{ }}` inside is interpolated;
 // a bare `if:` condition is an expression without the braces.
-function evaluate(value, github) {
+function evaluate(value, github, needs) {
   const text = String(value).trim();
   const whole = text.match(/^\$\{\{([\s\S]*)\}\}$/);
-  if (whole && !whole[1].includes('${{')) return evaluateBody(whole[1], github);
-  if (!text.includes('${{')) return evaluateBody(text, github);
-  return text.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, body) => String(evaluateBody(body, github)));
+  if (whole && !whole[1].includes('${{')) return evaluateBody(whole[1], github, needs);
+  if (!text.includes('${{')) return evaluateBody(text, github, needs);
+  return text.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, body) => String(evaluateBody(body, github, needs)));
 }
 
 function ctx({ event, ref = 'refs/heads/main', headRef = '', pr, inputs = {} }) {
@@ -158,8 +161,57 @@ describe('one staging chain at a time', () => {
     const branches = String(ci.jobs['deploy-staging'].if)
       .split('\n')
       .map((l) => l.trim())
-      .filter(Boolean);
+      .filter((l) => l.startsWith('(github.'));
     expect(branches).toHaveLength(5);
+  });
+});
+
+/**
+ * A newer push to main replaces an older one that is still waiting for the lock.
+ *
+ * On 2026-11-28, 43 pushes to main each ran T1–T4 (~26 min) in turn behind the lock,
+ * so a merge waited ~74 min for ~26 min of work (run 46183380751). When a newer push
+ * to main is already waiting, the older one skips T1–T4: the newer run deploys and
+ * tests a main that contains it, which AGENTS.md accepts for Done. A run that is
+ * already running is never touched, and tags, the nightly, dispatches and PRs never
+ * skip. `scripts/ci/newer-main-run-waiting.mjs` decides; T1 reads its answer.
+ */
+describe('a newer main push replaces an older waiting one', () => {
+  const SUPERSEDED = { supersede: { outputs: { superseded: 'true' } } };
+  const t1 = ci.jobs['deploy-staging'];
+  const sup = ci.jobs.supersede;
+
+  test('the supersede job exists, runs on every trigger and asks the script', () => {
+    expect(sup).toBeDefined();
+    expect(sup.if).toBeUndefined(); // a skipped need would skip T1 on every trigger
+    expect(JSON.stringify(sup.steps)).toContain('scripts/ci/newer-main-run-waiting.mjs');
+    expect(sup.outputs?.superseded).toMatch(/steps\.\w+\.outputs\.superseded/);
+    expect(sup.permissions?.actions).toBe('read');
+  });
+
+  test('T1 waits for the supersede answer', () => {
+    expect([].concat(t1.needs)).toContain('supersede');
+  });
+
+  test('push to main: T1 is skipped when a newer push is waiting, and runs when not', () => {
+    const g = TRIGGERS['push to main'];
+    expect(Boolean(evaluate(t1.if, g, SUPERSEDED))).toBe(false);
+    expect(Boolean(evaluate(t1.if, g))).toBe(true);
+  });
+
+  test.each(
+    Object.keys(TRIGGERS).filter(
+      (k) => k !== 'push to main' && Boolean(evaluate(ci.jobs['deploy-staging'].if, TRIGGERS[k]))
+    )
+  )('%s deploys even if the answer were "superseded"', (name) => {
+    expect(Boolean(evaluate(t1.if, TRIGGERS[name], SUPERSEDED))).toBe(true);
+  });
+
+  test('the reconciler is told, so an honest skip is not called a hole', () => {
+    const rec = ci.jobs['gate-execution-reconciler'];
+    expect([].concat(rec.needs)).toContain('supersede');
+    const step = rec.steps.find((s) => String(s.run || '').includes('assert-gate-execution.mjs'));
+    expect(String(step.env?.SUPERSEDED)).toContain('needs.supersede.outputs.superseded');
   });
 });
 

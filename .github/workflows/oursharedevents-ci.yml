@@ -200,6 +200,44 @@ permissions:
 
 jobs:
   # ============================================================================
+  # Supersede: is a newer push to main already waiting for the staging lock?
+  # ============================================================================
+  # Runs on every trigger (a skipped need would skip T1 everywhere) and answers
+  # `superseded=true` only for a push to main with a newer push to main waiting.
+  # T1 then skips, and T2–T4 cascade: the newer run deploys and tests a main that
+  # contains this commit (AGENTS.md: "a later main SHA containing it"). A running
+  # run is never touched; tags, nightly, dispatch and PRs never skip. On any error
+  # the answer is false and the chain runs. Gate: tests/integration/staging-chain-lock.test.js.
+  supersede:
+    name: 'Newer main push waiting?'
+    timeout-minutes: 3
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      superseded: ${{ steps.check.outputs.superseded }}
+      newer_run: ${{ steps.check.outputs.newer_run }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci/newer-main-run-waiting.mjs
+          sparse-checkout-cone-mode: false
+      # No setup-node: the script has no dependencies and the runner's own Node has fetch.
+      - name: Check for a newer waiting push to main
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: node scripts/ci/newer-main-run-waiting.mjs
+
+  # ============================================================================
   # S0: SECURITY — CodeQL SAST + SBOM (runs before test pyramid)
   # ============================================================================
   security:
@@ -1181,7 +1219,7 @@ jobs:
     # .ocr-hub-ref — ADR-008) and @ocr/flags via ci-stage-ocr-workspace.sh,
     # already proven on ubuntu by S0 + the T0 gate. No SBOM step here (that lives in S0).
     runs-on: ubuntu-24.04
-    needs: [security, gate, gate-tests]
+    needs: [supersede, security, gate, gate-tests]
     # Opt-in full-pipeline-on-PR: a PR whose HEAD branch is named `full-pipeline/*`
     # runs T1 Deploy→Staging (and therefore the whole T2 Contract → T3 E2E Smoke
     # → T4 Functional fail-fast chain, which cascade on deploy-staging success).
@@ -1191,12 +1229,16 @@ jobs:
     # OSE-1217: production tag/dispatch also starts here, so production is gated
     # by a green staging chain on the SAME SHA rather than a previously-recorded
     # staging run or only S0/T0.
+    # A push to main skips T1 (and so T2–T4) only when the supersede job saw a newer
+    # push to main waiting for the lock; the first line can never skip any other trigger.
     if: |
+      !(github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.supersede.outputs.superseded == 'true') && (
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
       (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_staging == 'true') ||
       (github.event_name == 'workflow_dispatch' && github.event.inputs.deploy_production == 'PRODUCTION') ||
       (github.event_name == 'pull_request' && startsWith(github.head_ref, 'full-pipeline/'))
+      )
     environment:
       name: staging
       url: ${{ env.STG_BASE_URL }}
@@ -3566,6 +3608,7 @@ jobs:
     # gate-tests is here so a red T0 test shard explains the skipped local-vetting
     # and staging tiers; it is an upstream signal, not an expected gate.
     needs:
+      - supersede
       - security
       - gate
       - gate-tests
@@ -3601,6 +3644,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           INPUT_DEPLOY_STAGING: ${{ github.event.inputs.deploy_staging }}
           INPUT_RUN_FUNCTIONAL: ${{ github.event.inputs.run_functional }}
+          SUPERSEDED: ${{ needs.supersede.outputs.superseded }}
           RESULTS_JSON: ${{ toJSON(needs) }}
         run: node scripts/assert-gate-execution.mjs
 
