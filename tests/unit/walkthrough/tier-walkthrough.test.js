@@ -150,6 +150,13 @@ describe('the morning page and the run summary', () => {
     expect(md).not.toContain('javascript:');
   });
 
+  test('a table cell escapes backslashes before pipes, so a note cannot break the row', () => {
+    const r = W.createResults({ startedAt: 'x', base: 'y' });
+    const e = r.tier({ ...W.TIERS[0], label: 'a\\|b' });
+    W.stepOk(e, 's', true);
+    expect(W.summaryMarkdown(r)).toContain('| a\\\\\\|b | PASS |');
+  });
+
   test('a tier passes only when every step passed', () => {
     const r = W.createResults({ startedAt: 'x', base: 'y' });
     const e = r.tier(W.TIERS[0]);

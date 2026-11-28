@@ -235,7 +235,7 @@ export function galleryHtml(results) {
 
 /** The run summary for the Actions page: one row per tier, then the failed steps. */
 export function summaryMarkdown(results) {
-  const cell = (v) => String(v).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  const cell = (v) => String(v).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
   const lines = [
     '## Tier walkthrough',
     '',
