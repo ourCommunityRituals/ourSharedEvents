@@ -77,6 +77,7 @@ export const tr: Record<MessageKey, string> = {
   'series.next': 'Sonraki: {date}',
   'session.ofCount': 'Oturum {n} / {count}',
   'session.number': 'Oturum {n}',
+  'series.skipped': 'Bu hafta oturum yok. Seri devam ediyor.',
   'countdown.now': 'Şimdi başlıyor',
   'countdown.today': 'Bugün başlıyor',
   'countdown.tomorrow': 'Yarın başlıyor',

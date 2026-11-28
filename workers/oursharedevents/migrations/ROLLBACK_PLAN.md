@@ -7,7 +7,7 @@
 This document covers all migrations applied to both D1 databases bound to
 the OSE Worker:
 
-- `DB` — main / anonymous public surface (highest migration: 0130; the entries below do not cover every migration after 0083, see the note at 0104)
+- `DB` — main / anonymous public surface (highest migration: 0131; the entries below do not cover every migration after 0083, see the note at 0104)
 - `FORMS_DB` — identified-user surface (13 migrations: 0001–0013)
 
 > **Three structural restructures land in the 0062–0067 window — read their reverse
@@ -110,6 +110,14 @@ so roll the Worker back first (`docs/runbooks/ROLLBACK.md`).
 #### B.1 — `DB` (main database)
 
 ```sql
+-- 0131: events.skipped_at (skip one date of a series, OSE-2252). Additive:
+-- one nullable TEXT column. No row is rewritten. THE ROLLBACK IS: revert the
+-- Worker and LEAVE THE COLUMN. The older Worker does not read it, so a skipped
+-- date shows in the listings again until it is archived by hand.
+--
+-- Surgical reverse, only if the column itself must go:
+ALTER TABLE events DROP COLUMN skipped_at;
+
 -- 0130: events.run_position and event_series.run_length ("Session 2 of
 -- 6", OSE-2250). Additive: two nullable INTEGER columns, each with a CHECK of
 -- 1 to 999. No row is rewritten. THE ROLLBACK IS: revert the Worker and LEAVE

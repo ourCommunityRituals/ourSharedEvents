@@ -35,7 +35,7 @@
  *   Derived from the templates, so it can never claim an id the app does not
  *   emit. Dynamically-built ids (`data-testid="row-' + id + '"`) are excluded
  *   on purpose: t() would accept one while nothing ever renders it.
- * Generated 2026-11-28 — 868 ids.
+ * Generated 2026-11-28 — 870 ids.
  */
 (function (root, factory) {
   const api = factory();
@@ -43,7 +43,7 @@
   root.OCR_TESTID = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const TESTID = Object.freeze({
-    // admin.html — 639 ids
+    // admin.html — 641 ids
     ADMIN: Object.freeze([
       'add-poster-deployment-toggle',
       'add-sponsor-toggle',
@@ -354,6 +354,8 @@
       'series-sessions',
       'series-sessions-save',
       'series-sessions-set',
+      'series-skip',
+      'series-skip-note',
       'series-suggestion-list',
       'series-suggestions',
       'series-summary',

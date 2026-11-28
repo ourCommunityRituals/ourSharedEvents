@@ -77,6 +77,7 @@ export const id: Record<MessageKey, string> = {
   'series.next': 'Berikutnya: {date}',
   'session.ofCount': 'Sesi {n} dari {count}',
   'session.number': 'Sesi {n}',
+  'series.skipped': 'Tidak ada sesi minggu ini. Serinya tetap berlanjut.',
   'countdown.now': 'Mulai sekarang',
   'countdown.today': 'Mulai hari ini',
   'countdown.tomorrow': 'Mulai besok',

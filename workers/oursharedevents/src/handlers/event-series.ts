@@ -93,6 +93,8 @@ interface EventRef {
   series_id: string | null;
   /** OSE-2250: held to the series' count on attach. */
   run_position?: number | null;
+  /** OSE-2252: set when this date of its series is skipped. */
+  skipped_at?: string | null;
 }
 
 function requestId(): string {
@@ -128,7 +130,7 @@ async function readBody<T>(
 
 async function eventRef(db: D1Database, id: string): Promise<EventRef | null> {
   return db
-    .prepare(`SELECT id, brand_id, series_id, run_position FROM events WHERE id = ?`)
+    .prepare(`SELECT id, brand_id, series_id, run_position, skipped_at FROM events WHERE id = ?`)
     .bind(id)
     .first<EventRef>();
 }
@@ -248,6 +250,7 @@ export async function handleGetEventSeries(
     return reply(request, 200, {
       event_id: event.id,
       series: own ? projectSeries(own) : null,
+      skipped: own ? event.skipped_at != null : false,
       suggestions: (pending.results ?? []).map(projectSeries),
     });
   });
@@ -377,6 +380,42 @@ export async function handleSetSeriesSessionCount(
     const now = await seriesInBrand(db, series.id, reach);
     if (!now) return noSeries(request);
     return reply(request, 200, { series: projectSeries(now) });
+  });
+}
+
+/**
+ * POST / DELETE …/series/skip (OSE-2252): skip this one date of its series, or
+ * bring it back. Writes `events.skipped_at` on this event and nothing else: the
+ * series and every other date on it stay as they are. A skipped date leaves
+ * the listings, the map, the series' "Next:" date and the SharedReport trend;
+ * its own page still opens and says there is no session that week.
+ * Only a date on a confirmed series of the caller's brand can be skipped.
+ */
+export async function handleSkipSeriesDate(
+  request: Request,
+  env: EventSeriesEnv,
+  eventId: string,
+  skip: boolean
+): Promise<Response> {
+  const db = env.DB;
+  if (!db) return noDb(request);
+  return guarded(request, 'handleSkipSeriesDate', async () => {
+    const event = await eventRef(db, eventId);
+    if (!event) return noEvent(request, eventId);
+    if (!event.series_id) return noSeries(request);
+    const reach = await reachOf(request, env, event.brand_id);
+    const series = await seriesInBrand(db, event.series_id, reach);
+    if (!series || series.state !== 'confirmed') return noSeries(request);
+    const at = skip ? new Date().toISOString() : null;
+    await db
+      .prepare(`UPDATE events SET skipped_at = ? WHERE id = ? AND brand_id = ? AND series_id = ?`)
+      .bind(at, event.id, reach.brandId, series.id)
+      .run();
+    return reply(request, 200, {
+      event_id: event.id,
+      skipped: skip,
+      series: projectSeries(series),
+    });
   });
 }
 

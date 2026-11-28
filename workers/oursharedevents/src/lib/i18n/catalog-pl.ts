@@ -88,6 +88,7 @@ export const pl: Record<MessageKey, string> = {
   'series.next': 'Następne: {date}',
   'session.ofCount': 'Spotkanie {n} z {count}',
   'session.number': 'Spotkanie {n}',
+  'series.skipped': 'W tym tygodniu nie ma spotkania. Cykl trwa dalej.',
   'countdown.now': 'Zaczyna się teraz',
   'countdown.today': 'Zaczyna się dzisiaj',
   'countdown.tomorrow': 'Zaczyna się jutro',

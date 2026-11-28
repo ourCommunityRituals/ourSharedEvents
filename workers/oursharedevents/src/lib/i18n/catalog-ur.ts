@@ -77,6 +77,7 @@ export const ur: Record<MessageKey, string> = {
   'series.next': 'اگلا: {date}',
   'session.ofCount': 'سیشن {n} از {count}',
   'session.number': 'سیشن {n}',
+  'series.skipped': 'اس ہفتے کوئی سیشن نہیں۔ سلسلہ جاری ہے۔',
   'countdown.now': 'ابھی شروع',
   'countdown.today': 'آج شروع',
   'countdown.tomorrow': 'کل شروع',

@@ -1,0 +1,30 @@
+info:
+  name: "Skip a date | page | the skipped date's page says no session"
+  type: http
+  seq: 31
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-skip.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/events/{{skipDate2Id}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const html = String(res.getBody() || '');
+        test('Skip a date page: No session this week', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(html).to.include('data-testid="event-skipped"');
+          expect(html).to.include('No session this week');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

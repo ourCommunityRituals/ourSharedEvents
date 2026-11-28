@@ -945,6 +945,7 @@ export async function buildSharedReport(db: D1Database, eventId: string): Promis
     if (series) {
       trendSeriesId = series.id;
       trendSeriesName = series.series_name;
+      // OSE-2252: a skipped date held no session, so it is not an instance.
       // OSE-1784: each instance is that event's own one scan figure, the sum
       // of its published poster rows, the same derivation as scans
       // above (it was the scan_aggregates grain). An instance with no published
@@ -956,6 +957,7 @@ export async function buildSharedReport(db: D1Database, eventId: string): Promis
             WHERE series_id = ?
               AND brand_id = ?
               AND start_date IS NOT NULL
+              AND skipped_at IS NULL
             ORDER BY start_date ASC`
         )
         .bind(event.series_id, event.brand_id)

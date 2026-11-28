@@ -77,6 +77,7 @@ export const tl: Record<MessageKey, string> = {
   'series.next': 'Susunod: {date}',
   'session.ofCount': 'Sesyon {n} ng {count}',
   'session.number': 'Sesyon {n}',
+  'series.skipped': 'Walang sesyon ngayong linggo. Tuloy ang serye.',
   'countdown.now': 'Magsisimula na',
   'countdown.today': 'Magsisimula ngayong araw',
   'countdown.tomorrow': 'Magsisimula bukas',

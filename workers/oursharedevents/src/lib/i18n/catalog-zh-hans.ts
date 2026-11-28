@@ -77,6 +77,7 @@ export const zh_hans: Record<MessageKey, string> = {
   'series.next': '下一场：{date}',
   'session.ofCount': '第 {n} 节，共 {count} 节',
   'session.number': '第 {n} 节',
+  'series.skipped': '本周暂停一次。系列活动照常继续。',
   'countdown.now': '马上开始',
   'countdown.today': '今天开始',
   'countdown.tomorrow': '明天开始',

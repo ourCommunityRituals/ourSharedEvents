@@ -77,6 +77,7 @@ export const uk: Record<MessageKey, string> = {
   'series.next': 'Наступне: {date}',
   'session.ofCount': 'Заняття {n} з {count}',
   'session.number': 'Заняття {n}',
+  'series.skipped': 'Цього тижня заняття немає. Серія триває.',
   'countdown.now': 'Починається зараз',
   'countdown.today': 'Починається сьогодні',
   'countdown.tomorrow': 'Починається завтра',
