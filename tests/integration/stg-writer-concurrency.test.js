@@ -34,6 +34,8 @@ describe('one writer on stg at a time', () => {
     'staging-rollback-drill.yml',
     // OSE-2009: the example fair, loaded or removed by hand.
     'stg-example-fair.yml',
+    // Owner 2026-11-28: the daily tier walkthrough (three flows, screenshots).
+    'stg-tier-walkthrough.yml',
   ])(
     '%s is in the stg-writer group, queued first in first out, never cancelled by the next',
     (file) => {

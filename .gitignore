@@ -64,6 +64,7 @@ coverage/
 stock-out/
 # The nightly event lifecycle job's state between its steps (scripts/lifecycle/run.mjs).
 lifecycle-out/
+walkthrough-out/
 
 # Test reports
 newman-reports/
