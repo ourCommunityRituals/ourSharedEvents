@@ -36,6 +36,7 @@ export const pl: Record<MessageKey, string> = {
   'menu.label': 'Menu',
   'choices.heading': 'Jak chcesz wziąć udział?',
   'choices.registerNote': 'Prosi o imię i adres e-mail.',
+  'linkOut.note': 'Zapisy odbywają się na stronie organizatora. Tutaj nic nie zbieramy.',
   'choices.checkinLabel': 'Policz mnie, anonimowo',
   'choices.checkinNote': 'Liczymy, nigdy nie podajemy nazwisk.',
   'what.donation': 'Przekaż darowiznę →',

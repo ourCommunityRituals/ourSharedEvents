@@ -524,9 +524,19 @@ for (const screen of ELEVEN_AREA_SCREENS) {
     expect(m.sideways, 'the page does not scroll sideways').toBe(false);
     // Each hexagon is in the page twice, as a link and plain: one of the two shows.
     expect(m.cells, 'eleven hexagons on show').toBe(11);
-    expect(round(m.map.width / m.map.height), 'the map keeps its whole frame').toBe(
-      round(600 / 360)
-    );
+    // The map shows the part of the frame its areas fill (owner, 2026-11-28,
+    // viewFor): the box takes the shape of that view, never squashed, square at
+    // most and twice as wide as high at least.
+    const view = await page
+      .getByTestId('amap-svg')
+      .evaluate(
+        (svg) =>
+          (svg as SVGSVGElement).viewBox.baseVal.width /
+          (svg as SVGSVGElement).viewBox.baseVal.height
+      );
+    expect(round(m.map.width / m.map.height), 'the map box has its view’s shape').toBe(round(view));
+    expect(view, 'the view is no taller than square').toBeGreaterThanOrEqual(1);
+    expect(view, 'the view is at most twice as wide as high').toBeLessThanOrEqual(2);
     expect(m.areas.length, 'hexagon links on show').toBe(screen.links ? 11 : 0);
     for (const a of m.areas) {
       expect(round(a.width), `area ${a.n}: link width`).toBeGreaterThanOrEqual(TARGET_PX);

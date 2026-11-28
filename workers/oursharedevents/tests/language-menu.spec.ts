@@ -17,6 +17,8 @@
 import { describe, it, expect } from 'vitest';
 import { LANGUAGE_MENU_CSS, renderLanguageMenu } from '../src/lib/i18n/language-menu';
 import { LANGUAGES } from '../src/lib/i18n/languages';
+import PUBLIC_HTML from '../src/templates/public.html';
+import LANDING_HTML from '../src/templates/landing.html';
 import {
   renderPreEventHtml,
   renderEventLiveHtml,
@@ -159,8 +161,50 @@ describe('LANGUAGE_MENU_CSS', () => {
     expect(LANGUAGE_MENU_CSS).toMatch(/\.ose-langmenu-list \{[^}]*gap: 0\.75rem/);
   });
 
+  // Owner, 2026-11-28: the phone menu and its Language list were too tall.
+  it('lays the phone Language list out in two columns, 8 px apart, so every language fits one screen', () => {
+    const rule =
+      LANGUAGE_MENU_CSS.match(/\.ose-langmenu-sub > \.ose-langmenu-list \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(rule).toMatch(/gap: 0\.5rem/);
+  });
+
+  it('sizes the phone menu panel to what it holds, never past the screen', () => {
+    const rule = LANGUAGE_MENU_CSS.match(/^\s*\.ose-langmenu-panel \{[^}]*\}/m)?.[0] ?? '';
+    expect(rule).toMatch(/width: max-content/);
+    expect(rule).toMatch(/max-width: calc\(100vw - 2rem\)/);
+    expect(rule).toMatch(/max-height: calc\(100dvh - 5rem\)/);
+    expect(rule).toMatch(/overflow-y: auto/);
+  });
+
   it('takes every color from a token', () => {
     expect(LANGUAGE_MENU_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+  });
+});
+
+// ── The phone header on /events and the landing and map (owner, 2026-11-28) ──
+// Menu button, name and Events/Map share one short row. The name's flex basis
+// is its full width, so a long translation moves Events/Map to a second row
+// before the name would break; the name breaks only when a row of its own is
+// too narrow (320 px at 200% text).
+
+describe('phone header', () => {
+  const css = (html: string) => html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+
+  it('/events keeps the header on one short row', () => {
+    const s = css(PUBLIC_HTML as unknown as string);
+    expect(s).toMatch(
+      /header \{[^}]*padding: 0\.5rem clamp\(0\.75rem, 4vw, 2rem\);[^}]*gap: 0 0\.5rem;/
+    );
+    expect(s).toMatch(/header h1 \{ flex: auto; min-width: 0; overflow-wrap: anywhere;/);
+    expect(s).toMatch(/header nav a \{[^}]*padding: 0 0\.5rem;/);
+  });
+
+  it('the landing and /map keep the header on one short row', () => {
+    const s = css(LANDING_HTML as unknown as string);
+    expect(s).toMatch(/header \{[^}]*gap: 0 0\.5rem; padding: 0\.5rem 0\.75rem;/);
+    expect(s).toMatch(/header > div \{ flex: auto; min-width: 0; \}/);
+    expect(s).toMatch(/header nav \{ margin-inline: -0\.5rem; \}/);
   });
 });
 

@@ -26,6 +26,7 @@ export const pt: Record<MessageKey, string> = {
   'menu.label': 'Menu principal',
   'choices.heading': 'Como você quer participar?',
   'choices.registerNote': 'Pede seu nome e e-mail.',
+  'linkOut.note': 'A inscrição é feita no site do organizador. Aqui não coletamos nada.',
   'choices.checkinLabel': 'Me conte, anônimo',
   'choices.checkinNote': 'Contado, nunca nomeado.',
   'what.donation': 'Doar →',

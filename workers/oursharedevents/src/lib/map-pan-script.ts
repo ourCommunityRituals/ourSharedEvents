@@ -64,7 +64,11 @@ const SCRIPT = String.raw`(function () {
   var ctl = fig && fig.querySelector('.amap-ctl');
   if (!svg || !ctl || !svg.getScreenCTM || !svg.createSVGPoint || !window.requestAnimationFrame) return;
   ctl.hidden = false;
-  var W = 600, H = 360, MAX = 4, k = 1, cx = W / 2, cy = H / 2, queued = false, here = null, you = null;
+  // The view the server drew (the landing map shows only the part of the frame
+  // its hexagons fill, attendee-map.ts viewFor): zoom stays inside it.
+  var vb = svg.viewBox && svg.viewBox.baseVal;
+  var FW = 600, FH = 360, VX = vb ? vb.x : 0, VY = vb ? vb.y : 0, W = vb && vb.width ? vb.width : FW, H = vb && vb.height ? vb.height : FH;
+  var MAX = 4, k = 1, cx = VX + W / 2, cy = VY + H / 2, queued = false, here = null, you = null;
   var X0 = +svg.getAttribute('data-x0'), Y0 = +svg.getAttribute('data-y0');
   var S = +svg.getAttribute('data-scale'), MPU = +svg.getAttribute('data-mpu');
   var NS = 'http://www.w3.org/2000/svg';
@@ -121,7 +125,7 @@ const SCRIPT = String.raw`(function () {
     var s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180);
     return [((lng + 180) / 360 - X0) * S, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) - Y0) * S];
   }
-  function inFrame(p) { return p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H; }
+  function inFrame(p) { return p[0] >= 0 && p[0] <= FW && p[1] >= 0 && p[1] <= FH; }
   function mark() {
     if (!here) return;
     var p = proj(here[0], here[1]), u = unitPx(), r = [18, 9, 3.5];
@@ -150,8 +154,8 @@ const SCRIPT = String.raw`(function () {
   function apply() {
     k = Math.max(1, Math.min(MAX, k));
     var vw = W / k, vh = H / k;
-    cx = Math.max(vw / 2, Math.min(W - vw / 2, cx));
-    cy = Math.max(vh / 2, Math.min(H - vh / 2, cy));
+    cx = Math.max(VX + vw / 2, Math.min(VX + W - vw / 2, cx));
+    cy = Math.max(VY + vh / 2, Math.min(VY + H - vh / 2, cy));
     svg.setAttribute('viewBox', [cx - vw / 2, cy - vh / 2, vw, vh].map(function (v) { return +v.toFixed(2); }).join(' '));
     if (k >= 2) fig.setAttribute('data-k', ''); else fig.removeAttribute('data-k');
     svg.style.touchAction = k > 1 ? 'none' : 'pan-y';

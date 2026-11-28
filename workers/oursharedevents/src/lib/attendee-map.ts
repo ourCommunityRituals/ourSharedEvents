@@ -504,11 +504,14 @@ function svgFor(
   const span = (vs: number[]) => Math.max(...vs) - Math.min(...vs);
   const boxes = rings.map(({ a, ring, mid }) => {
     const xs = ring.map((p) => p[0]);
+    const ys = ring.map((p) => p[1]);
     const half = shortName(a).length * NAME_HALF_UNITS;
     return {
       left: Math.min(...xs, mid[0] - half),
       right: Math.max(...xs, mid[0] + half),
-      least: Math.min(span(xs), span(ring.map((p) => p[1]))),
+      top: Math.min(...ys),
+      bottom: Math.max(...ys, shortName(a) ? mid[1] + NAME_BOTTOM_UNITS : -Infinity),
+      least: Math.min(span(xs), span(ys)),
     };
   });
   const side = (W - H) / 2;
@@ -527,6 +530,13 @@ function svgFor(
     atLeast(least, tallFloor) &&
     boxes.every((b) => atLeast(b.left, side) && atLeast(W - side, b.right));
   const step = STEP_UNITS.findIndex((units) => atLeast(least, units));
+  // The part of the frame the map shows: the hexagons and their names with a
+  // little room, not the empty frame round them (owner, 2026-11-28: "use the
+  // map space better so there is not so much dead space"). The limits above are
+  // counted on the whole frame, and a view inside it only draws every hexagon
+  // larger on screen, so they still hold. The taller box keeps the whole frame:
+  // it cuts the middle square out of it, which a narrower view would not hold.
+  const view = tall ? { x: 0, y: 0, w: W, h: H } : viewFor(boxes);
   const links = !zoomHref ? null : large || tall ? 0 : step >= 0 ? ((step + 1) as 1 | 2 | 3) : null;
 
   const max = Math.max(...areas.map((a) => a.events.length), 1);
@@ -578,9 +588,43 @@ function svgFor(
   // The street map under the hexagons, its names over them (lib/street-labels.ts).
   const [under, names] = splitStreetLayer(streets ?? '');
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"${cut} role="${role}" aria-labelledby="amap-caption" data-testid="amap-svg"${streets ? frameAttrs(frame) : ''}>${under}${shapes}${names}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${[view.x, view.y, view.w, view.h].map((v) => +v.toFixed(1)).join(' ')}"${cut} role="${role}" aria-labelledby="amap-caption" data-testid="amap-svg"${streets ? frameAttrs(frame) : ''}>${under}${shapes}${names}</svg>`,
     tall,
     links,
+  };
+}
+
+/** Room left round the hexagons and their names, in frame units. */
+const VIEW_PAD = 24;
+/** The view is at most this many times as wide as it is tall, and never taller than wide. */
+const VIEW_MAX_ASPECT = 2;
+
+/**
+ * The view of the landing map: the box round every hexagon and name, with
+ * VIEW_PAD to spare, widened to between square and VIEW_MAX_ASPECT wide, centred
+ * on the hexagons and kept inside the frame. `frameForCells` fits the cells to
+ * the 600 by 360 frame, so a cluster that is taller than the frame's shape left
+ * empty sides, and a long, flat one empty bands above and below (staging
+ * phone, 2026-11-28). The street layer is drawn for the whole frame, so a view
+ * inside it still has streets to its edges. Exported for the test.
+ */
+export function viewFor(
+  boxes: readonly { left: number; right: number; top: number; bottom: number }[]
+): { x: number; y: number; w: number; h: number } {
+  const left = Math.min(...boxes.map((b) => b.left)) - VIEW_PAD;
+  const right = Math.max(...boxes.map((b) => b.right)) + VIEW_PAD;
+  const top = Math.min(...boxes.map((b) => b.top)) - VIEW_PAD;
+  const bottom = Math.max(...boxes.map((b) => b.bottom)) + VIEW_PAD;
+  let w = Math.min(W, right - left);
+  let h = Math.min(H, bottom - top);
+  if (w < h) w = Math.min(W, h);
+  if (w > h * VIEW_MAX_ASPECT) h = Math.min(H, w / VIEW_MAX_ASPECT);
+  const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
+  return {
+    x: clamp((left + right) / 2 - w / 2, W - w),
+    y: clamp((top + bottom) / 2 - h / 2, H - h),
+    w,
+    h,
   };
 }
 
