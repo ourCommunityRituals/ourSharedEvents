@@ -2,8 +2,8 @@ import { env, SELF } from 'cloudflare:test';
 import { describe, test, expect } from 'vitest';
 import {
   clockScript,
+  clockScriptTag,
   injectTestSiteNotice,
-  inlineScriptAllowance,
   testSiteNoticeMarkup,
   utcStamp,
   TEST_SITE_NOTICE_TESTID,
@@ -172,9 +172,6 @@ describe('injectTestSiteNotice', () => {
 // shows the visitor's local time and zone.
 describe('the band clock', () => {
   const NOW = new Date('2026-11-28T18:51:42Z');
-  const csp = (scriptSrc: string) =>
-    `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'`;
-
   test('the text is end-aligned (right in a left-to-right page), not centred', async () => {
     const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
     const style = out.match(/\.ose-test-notice\{[^}]*\}/)![0];
@@ -206,52 +203,38 @@ describe('the band clock', () => {
     expect(es).not.toContain('Nov ');
   });
 
-  test.each([
-    ['no CSP at all', null, {}],
-    ['a nonce in script-src', csp("'self' 'nonce-abc123+/='"), { nonce: 'abc123+/=' }],
-    ['unsafe-inline only', csp("'self' 'unsafe-inline'"), {}],
-    ['no script-src or default-src', "style-src 'self'", {}],
-    [
-      'script-src-elem wins over script-src',
-      "script-src 'none'; script-src-elem 'nonce-n1'",
-      { nonce: 'n1' },
-    ],
-    ["script-src 'none'", csp("'none'"), null],
-    ["script-src 'self' with no nonce", csp("'self'"), null],
-    ["default-src 'self' only", "default-src 'self'", null],
-    [
-      'unsafe-inline next to a hash (the hash turns it off)',
-      csp("'unsafe-inline' 'sha256-AAAA'"),
-      null,
-    ],
-    ['two policies, one blocks', `${csp("'nonce-n1'")}, script-src 'none'`, null],
-    ['a nonce with quote characters is refused', csp(`'nonce-a"b'`), null],
-  ])('the CSP allowance with %s', (_name, header, want) => {
-    expect(inlineScriptAllowance(header as string | null)).toEqual(want);
+  const NONCE = 'Zm9vYmFyYmF6cXV4MTIzNA==';
+  const scripted = (nonce: string) =>
+    PAGE.replace('</body>', `<script nonce="${nonce}">init()</script></body>`);
+
+  test("a page with nonce'd scripts gets one clock script, with that nonce, just before </body>", async () => {
+    const out = await injectTestSiteNotice(html(scripted(NONCE)), { WORKER_ENV: 'staging' }).text();
+    const tag = `<script nonce="${NONCE}">(function(){`;
+    expect(count(out, tag)).toBe(1);
+    expect(out.indexOf(tag)).toBeGreaterThan(out.indexOf('init()'));
+    expect(out.indexOf(tag)).toBeLessThan(out.indexOf('</body>'));
+    expect(out.indexOf(tag)).toBeGreaterThan(out.indexOf(TEST_SITE_NOTICE_TIME_TESTID));
   });
 
-  test('a page with a script nonce gets the clock script carrying that nonce', async () => {
-    const res = html(PAGE, {
-      headers: {
-        'content-type': 'text/html',
-        'content-security-policy': csp("'self' 'nonce-Zm9v'"),
-      },
-    });
-    const out = await injectTestSiteNotice(res, { WORKER_ENV: 'staging' }).text();
-    expect(count(out, '<script nonce="Zm9v">')).toBe(1);
-    expect(out.indexOf('<script nonce="Zm9v">')).toBeGreaterThan(
-      out.indexOf(TEST_SITE_NOTICE_TIME_TESTID)
-    );
-  });
-
-  test("a script-src 'none' page gets no script, and keeps the UTC time", async () => {
-    const res = html(PAGE, {
-      headers: { 'content-type': 'text/html', 'content-security-policy': csp("'none'") },
-    });
-    const out = await injectTestSiteNotice(res, { WORKER_ENV: 'staging' }).text();
+  test("a page with no nonce'd script gets no clock script, and keeps the UTC time", async () => {
+    const out = await injectTestSiteNotice(html(), { WORKER_ENV: 'staging' }).text();
     expect(out).not.toContain('<script');
     expect(out).toContain(`data-testid="${TEST_SITE_NOTICE_TIME_TESTID}"`);
     expect(out).toMatch(/UTC<\/time>/);
+  });
+
+  test.each([['a"b><x'], ['short'], ['has space here']])(
+    'a nonce that is not base64 (%s) is never copied',
+    async (bad) => {
+      const out = await injectTestSiteNotice(html(scripted(bad)), { WORKER_ENV: 'staging' }).text();
+      expect(count(out, '<script')).toBe(1);
+    }
+  );
+
+  test('clockScriptTag puts the nonce on the tag and the clock inside', () => {
+    expect(clockScriptTag('en', NONCE)).toBe(
+      `<script nonce="${NONCE}">${clockScript('en')}</script>`
+    );
   });
 
   test('the clock script reads only the browser clock: no network, no storage, no cookies', () => {

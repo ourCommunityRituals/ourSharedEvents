@@ -38,10 +38,11 @@
  * leaves the browser and no outside service is used: the time zone is never
  * sent to the server (AGENTS.md invariant 3, place not person).
  *
- * The script obeys the page's own Content-Security-Policy: it carries the
- * page's nonce when script-src has one, runs bare where inline scripts are
- * allowed, and is left out where they are not (a `script-src 'none'` page).
- * Those pages keep the UTC time.
+ * The script obeys the page's own Content-Security-Policy without reading the
+ * header: it goes in just before `</body>` and carries the nonce of the page's
+ * own scripts (`<script nonce>`). A page with no nonce'd script (a
+ * `script-src 'none'` page, for one) gets no clock script and keeps the UTC
+ * time.
  */
 
 import { msg } from './i18n/catalog';
@@ -96,59 +97,24 @@ export function clockScript(lang: Lang): string {
   );
 }
 
-/**
- * What the page's CSP lets an inline script do. `{}`: allowed with no nonce.
- * `{ nonce }`: allowed with that nonce. `null`: not allowed, so leave it out.
- * Each policy in the header is read (a comma joins several); the effective
- * directive is script-src-elem, then script-src, then default-src.
- */
-export function inlineScriptAllowance(csp: string | null): { nonce?: string } | null {
-  if (!csp || !csp.trim()) return {};
-  const nonces = new Set<string>();
-  for (const policy of csp.split(',')) {
-    const directives = new Map<string, string[]>();
-    for (const part of policy.split(';')) {
-      const [name, ...values] = part.trim().split(/\s+/);
-      if (name && !directives.has(name.toLowerCase())) directives.set(name.toLowerCase(), values);
-    }
-    const sources =
-      directives.get('script-src-elem') ??
-      directives.get('script-src') ??
-      directives.get('default-src');
-    if (!sources) continue;
-    const nonce = sources
-      .map((v) => /^'nonce-([A-Za-z0-9+/_=-]+)'$/.exec(v)?.[1])
-      .find((v) => v !== undefined);
-    if (nonce) {
-      nonces.add(nonce);
-      continue;
-    }
-    const hasHash = sources.some((v) => /^'sha(256|384|512)-/i.test(v));
-    if (!hasHash && sources.some((v) => v.toLowerCase() === "'unsafe-inline'")) continue;
-    return null;
-  }
-  if (nonces.size > 1) return null;
-  const [nonce] = [...nonces];
-  return nonce ? { nonce } : {};
+/** A nonce as a CSP nonce may be spelled (base64 or base64url); anything else is not copied. */
+const NONCE_RE = /^[A-Za-z0-9+/_=-]{8,200}$/;
+
+/** The clock script tag, carrying the page's own script nonce. */
+export function clockScriptTag(lang: Lang, nonce: string): string {
+  return `<script nonce="${nonce}">${clockScript(lang)}</script>`;
 }
 
-export function testSiteNoticeMarkup(
-  lang: Lang = DEFAULT_LANG,
-  opts: { now?: Date; script?: { nonce?: string } | null } = {}
-): string {
+export function testSiteNoticeMarkup(lang: Lang = DEFAULT_LANG, opts: { now?: Date } = {}): string {
   const now = opts.now ?? new Date();
   const detail = `<p>${msg(lang, 'testSite.listings')}</p>`;
   const time =
     `<p><time data-testid="${TEST_SITE_NOTICE_TIME_TESTID}" datetime="${now.toISOString()}">` +
     `${utcStamp(lang, now)}</time></p>`;
-  const script =
-    opts.script === null || opts.script === undefined
-      ? ''
-      : `<script${opts.script.nonce ? ` nonce="${opts.script.nonce}"` : ''}>${clockScript(lang)}</script>`;
   return (
     `<style>${STYLE}</style>` +
     `<div class="ose-test-notice" role="note" data-testid="${TEST_SITE_NOTICE_TESTID}" data-wizard-keep>` +
-    `<p><strong>${msg(lang, 'testSite.headline')}</strong></p>${detail}${time}</div>${script}`
+    `<p><strong>${msg(lang, 'testSite.headline')}</strong></p>${detail}${time}</div>`
   );
 }
 
@@ -171,7 +137,7 @@ export function injectTestSiteNotice(res: Response, env: { WORKER_ENV?: string }
   const encoding = (res.headers.get('content-encoding') || '').trim().toLowerCase();
   if (encoding !== '' && encoding !== 'identity') return res;
   let lang: Lang = DEFAULT_LANG;
-  const script = inlineScriptAllowance(res.headers.get('content-security-policy'));
+  let nonce: string | null = null;
   return new HTMLRewriter()
     .on('html', {
       element(el) {
@@ -179,9 +145,18 @@ export function injectTestSiteNotice(res: Response, env: { WORKER_ENV?: string }
         if (isLang(tag)) lang = tag;
       },
     })
+    .on('script[nonce]', {
+      element(el) {
+        const n = (el.getAttribute('nonce') || '').trim();
+        if (!nonce && NONCE_RE.test(n)) nonce = n;
+      },
+    })
     .on('body', {
       element(el) {
-        el.prepend(testSiteNoticeMarkup(lang, { script }), { html: true });
+        el.prepend(testSiteNoticeMarkup(lang), { html: true });
+        el.onEndTag((end) => {
+          if (nonce) end.before(clockScriptTag(lang, nonce), { html: true });
+        });
       },
     })
     .transform(res);
