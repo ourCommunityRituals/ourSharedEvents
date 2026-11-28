@@ -304,7 +304,7 @@ See `archive/gas/README.md` for detailed restoration instructions.
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) - Current Worker-only architecture
 - [MIGRATION_EPICS.md](./MIGRATION_EPICS.md) - Full migration story map
-- [archive/gas/README.md](../archive/gas/README.md) - GAS restoration guide
+- [ARCHIVE.md](../ARCHIVE.md) - where the GAS restoration guide sits in git history
 
 ---
 
