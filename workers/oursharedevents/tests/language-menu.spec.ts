@@ -183,9 +183,10 @@ describe('LANGUAGE_MENU_CSS', () => {
 });
 
 // ── The phone header on /events and the landing and map (owner, 2026-11-28) ──
-// Menu button, name and Events/Map share one short row; the name keeps its
-// whole word (min-content), so a long translation moves Events/Map to a
-// second row before the name would break.
+// Menu button, name and Events/Map share one short row. The name's flex basis
+// is its full width, so a long translation moves Events/Map to a second row
+// before the name would break; the name breaks only when a row of its own is
+// too narrow (320 px at 200% text).
 
 describe('phone header', () => {
   const css = (html: string) => html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
@@ -195,16 +196,15 @@ describe('phone header', () => {
     expect(s).toMatch(
       /header \{[^}]*padding: 0\.5rem clamp\(0\.75rem, 4vw, 2rem\);[^}]*gap: 0 0\.5rem;/
     );
-    expect(s).toMatch(/header h1 \{ flex: 1 1 0; min-width: min-content; overflow-wrap: normal;/);
+    expect(s).toMatch(/header h1 \{ flex: auto; min-width: 0; overflow-wrap: anywhere;/);
     expect(s).toMatch(/header nav a \{[^}]*padding: 0 0\.5rem;/);
   });
 
   it('the landing and /map keep the header on one short row', () => {
     const s = css(LANDING_HTML as unknown as string);
     expect(s).toMatch(/header \{[^}]*gap: 0 0\.5rem; padding: 0\.5rem 0\.75rem;/);
-    expect(s).toMatch(/header > div \{ flex: 1 1 0; min-width: min-content; \}/);
-    expect(s).toMatch(/header nav \{ margin-inline: -0\.5rem; white-space: nowrap; \}/);
-    expect(s).toMatch(/\.logo \{[^}]*overflow-wrap: normal;/);
+    expect(s).toMatch(/header > div \{ flex: auto; min-width: 0; \}/);
+    expect(s).toMatch(/header nav \{ margin-inline: -0\.5rem; \}/);
   });
 });
 
