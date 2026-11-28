@@ -20,6 +20,7 @@
  */
 
 import { errorLabel } from './error-label';
+import { outboundLink } from './outbound-link';
 
 export interface ShortlinksEnv {
   DB?: D1Database;
@@ -76,7 +77,10 @@ export function isValidHttpsTarget(url: unknown): url is string {
   } catch {
     return false;
   }
-  return parsed.protocol === 'https:';
+  // Owner 2026-11-28: a host-entered target is held to the same rule as the
+  // What link (lib/outbound-link.ts): no private or local host, no odd port,
+  // no credentials, no control characters, no punycode.
+  return parsed.protocol === 'https:' && outboundLink(url) !== null;
 }
 
 export interface CreateShortlinkOptions {

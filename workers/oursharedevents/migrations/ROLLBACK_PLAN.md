@@ -7,7 +7,7 @@
 This document covers all migrations applied to both D1 databases bound to
 the OSE Worker:
 
-- `DB` — main / anonymous public surface (highest migration: 0128; the entries below do not cover every migration after 0083, see the note at 0104)
+- `DB` — main / anonymous public surface (highest migration: 0129; the entries below do not cover every migration after 0083, see the note at 0104)
 - `FORMS_DB` — identified-user surface (13 migrations: 0001–0013)
 
 > **Three structural restructures land in the 0062–0067 window — read their reverse
@@ -118,6 +118,16 @@ so roll the Worker back first (`docs/runbooks/ROLLBACK.md`).
 --
 -- Surgical reverse, only if the table itself must go (every link is lost):
 DROP TABLE IF EXISTS event_partners;
+
+-- 0129: brand_vetting (which capabilities the platform vetted a brand for,
+-- today link-out; owner 2026-11-28). Additive: one table, no index. THE
+-- ROLLBACK IS: revert the Worker and LEAVE THE TABLE. The older Worker never
+-- reads it, and it never refused a link-out write for want of vetting, so a
+-- rollback reopens link-out to every brand: turn link-out off on events first
+-- if that matters. Rows hold no person: a brand id, a capability, a tier, when.
+--
+-- Surgical reverse, only if the table itself must go (every vetting is lost):
+DROP TABLE IF EXISTS brand_vetting;
 
 -- 0127: event_type_bucket, event_type_registry.bucket_code, 25 new types, the
 -- licensed_gathering template, plain display names for 17 types (event type
