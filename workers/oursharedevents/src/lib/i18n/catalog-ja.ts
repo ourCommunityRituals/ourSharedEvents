@@ -73,6 +73,8 @@ export const ja: Record<MessageKey, string> = {
   'format.league': 'リーグ',
   'format.workshop': 'ワークショップ',
   'format.class': '教室',
+  'series.partOf': '{name}の一部',
+  'series.next': '次回: {date}',
   'countdown.now': 'まもなく開始',
   'countdown.today': '今日開始',
   'countdown.tomorrow': '明日開始',

@@ -73,6 +73,8 @@ export const fa: Record<MessageKey, string> = {
   'format.league': 'لیگ',
   'format.workshop': 'کارگاه',
   'format.class': 'کلاس',
+  'series.partOf': 'بخشی از {name}',
+  'series.next': 'بعدی: {date}',
   'countdown.now': 'همین حالا شروع می‌شود',
   'countdown.today': 'امروز شروع می‌شود',
   'countdown.tomorrow': 'فردا شروع می‌شود',

@@ -73,6 +73,8 @@ export const zh_hant: Record<MessageKey, string> = {
   'format.league': '聯賽',
   'format.workshop': '工作坊',
   'format.class': '課程',
+  'series.partOf': '{name} 系列之一',
+  'series.next': '下一場：{date}',
   'countdown.now': '即將開始',
   'countdown.today': '今天開始',
   'countdown.tomorrow': '明天開始',

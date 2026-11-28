@@ -116,6 +116,7 @@ import {
   type DataProviderCtx,
 } from '../lib/data-provider.js';
 import { enrichWithPhase, eventPhaseOf } from '../lib/event-enrich.js';
+import { fetchPublicSeriesOf, type PublicSeries } from '../lib/public-series';
 import { attendanceModeLabel, attendanceModeOf, withoutLinkOnly } from '../lib/attendance-mode';
 import { archivedBeforeStart } from '../lib/archived-before-start.js';
 import { flooredRatePct, roundForPublish } from '../lib/count-floor.js';
@@ -1252,6 +1253,28 @@ function renderSuggestionItems(
 }
 
 /**
+ * OSE-2251: one line under the date, "Part of Thursday Trivia · Next: Thu,
+ * Dec 5", when the event sits on a confirmed series (lib/public-series). The
+ * name is the organizer's, escaped; the next date links to its own public page.
+ * Nothing renders without a series, and no count or person is ever in it.
+ */
+export function renderSeriesLine(
+  series: PublicSeries | null | undefined,
+  testId: string,
+  lang: Lang = DEFAULT_LANG
+): string {
+  if (!series || !series.name) return '';
+  const name = `<strong>${isolateTyped(lang, esc(series.name))}</strong>`;
+  const next = series.next;
+  const nextDate = next ? formatHumanDate(next.start_date, lang) : '';
+  const nextHtml =
+    next && nextDate
+      ? ` · <a data-testid="${testId}-next" href="${withLangPrefix(lang, `/events/${esc(next.id)}`)}">${esc(fmt(lang, 'series.next', { date: nextDate }))}</a>`
+      : '';
+  return `<p class="ose-meta" data-testid="${testId}">${fmt(lang, 'series.partOf', { name })}${nextHtml}</p>`;
+}
+
+/**
  * OSE-1518: a curated few other events at this venue, as a quiet aside below
  * the deeper detail (the recap has had the same since OSE-657). Nothing renders
  * when there are none: no empty heading.
@@ -1476,6 +1499,8 @@ export function renderPreEventHtml(
     pageQuery?: string;
     /** OSE-1998: the fair's stall list, when it has a stall in use. */
     stallsHref?: string;
+    /** OSE-2251: the confirmed series the event sits on, and its next date. */
+    series?: PublicSeries | null;
   }
 ): string {
   const nonce = opts?.nonce ?? '';
@@ -1574,6 +1599,7 @@ ${SPONSOR_LIST_CSS}
       <h1 id="event-title" data-testid="event-title">${isolateTyped(lang, title)}</h1>
       ${renderEventTypeMeta(row, 'event-type', lang)}
       ${startHuman ? `<p class="ose-meta" data-testid="event-when">${esc(startHuman)}${countdown.html}</p>${countdown.script}` : ''}
+      ${preview ? '' : renderSeriesLine(opts?.series, 'event-series', lang)}
       ${renderTrustLine(row, 'event-trust', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners', lang) : ''}
     </header>
     ${social ? renderSponsorStrip('pre-sponsor-strip', social.sponsors, msg(lang, 'sponsors.supportedBy'), lang) : ''}
@@ -1708,6 +1734,8 @@ export function renderEventLiveHtml(
     pageQuery?: string;
     /** OSE-1998: the fair's stall list, when it has a stall in use. */
     stallsHref?: string;
+    /** OSE-2251: the confirmed series the event sits on, and its next date. */
+    series?: PublicSeries | null;
   }
 ): string {
   const nonce = opts?.nonce ?? '';
@@ -1800,6 +1828,7 @@ ${SPONSOR_LIST_CSS}
       <h1 id="event-title" data-testid="event-title-live">${isolateTyped(lang, title)}</h1>
       ${renderEventTypeMeta(row, 'event-type-live', lang)}
       ${liveWhen ? `<p class="ose-meta" data-testid="event-when-live">${esc(liveWhen)}</p>` : ''}
+      ${renderSeriesLine(opts?.series, 'event-series-live', lang)}
       ${renderTrustLine(row, 'event-trust-live', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners-live', lang) : ''}
     </header>
     ${social ? renderSponsorStrip('live-sponsor-strip', social.sponsors, msg(lang, 'sponsors.supportedBy'), lang) : ''}
@@ -1974,6 +2003,8 @@ export function renderPostEventHtml(
     pageQuery?: string;
     /** OSE-1998: the fair's stall list, when it has a stall in use. */
     stallsHref?: string;
+    /** OSE-2251: the confirmed series the event sits on, and its next date. */
+    series?: PublicSeries | null;
   }
 ): string {
   const nonce = opts?.nonce ?? '';
@@ -2099,6 +2130,7 @@ ${SPONSOR_LIST_CSS}
     <h1 id="event-title-post" data-testid="event-title-post">${isolateTyped(lang, title)}</h1>
     ${renderEventTypeMeta(row, 'event-type-post', lang)}
     <p class="ose-when" data-testid="event-when-post">${whenLine}${venueDisplay ? ` &middot; ${venueDisplay}` : ''}</p>
+    ${renderSeriesLine(opts?.series, 'event-series-post', lang)}
     ${
       // OSE-1513: sponsors sit by the title on every phase. Still spend-blind
       // here (names/links only, no tier/spend).
@@ -2590,10 +2622,13 @@ export async function handlePublicEventPage(
   // (OSE-1518) in parallel; both fail open, so the page always renders.
   // OSE-1998: the stall list opens only for a live event with a stall in use
   // (handlers/booth-list-page.ts), so the link is offered under that same rule.
-  const [social, nextEvents, hasStalls] = await Promise.all([
+  // OSE-2251: the confirmed series and its next date, for the "Part of" line;
+  // fails to null like the rest.
+  const [social, nextEvents, hasStalls, series] = await Promise.all([
     fetchEventPageSocialData(env, row.id),
     nextEventsAtVenue(env, row),
     status === 'active' ? hasPublicBooths(env.DB, row.id, row.brand_id) : Promise.resolve(false),
+    fetchPublicSeriesOf(env.DB, row.id),
   ]);
   const stallsHref = hasStalls ? boothListPath(row.id) : undefined;
 
@@ -2606,6 +2641,7 @@ export async function handlePublicEventPage(
       nextEvents,
       pageQuery,
       stallsHref,
+      series,
     });
   } else if (phase === 'event') {
     body = renderEventLiveHtml(row, shareUrl, social, {
@@ -2615,6 +2651,7 @@ export async function handlePublicEventPage(
       nextEvents,
       pageQuery,
       stallsHref,
+      series,
     });
   } else {
     // post_event: real recap + return loop (OSE-245 ose-client-ready package).
@@ -2628,6 +2665,7 @@ export async function handlePublicEventPage(
       lang,
       pageQuery,
       stallsHref,
+      series,
     });
   }
 

@@ -73,6 +73,8 @@ export const uk: Record<MessageKey, string> = {
   'format.league': 'Ліга',
   'format.workshop': 'Майстер-клас',
   'format.class': 'Заняття',
+  'series.partOf': 'Частина серії {name}',
+  'series.next': 'Наступне: {date}',
   'countdown.now': 'Починається зараз',
   'countdown.today': 'Починається сьогодні',
   'countdown.tomorrow': 'Починається завтра',

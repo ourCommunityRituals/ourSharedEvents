@@ -73,6 +73,8 @@ export const vi: Record<MessageKey, string> = {
   'format.league': 'Giải đấu',
   'format.workshop': 'Hội thảo',
   'format.class': 'Lớp học',
+  'series.partOf': 'Thuộc {name}',
+  'series.next': 'Tiếp theo: {date}',
   'countdown.now': 'Bắt đầu ngay',
   'countdown.today': 'Bắt đầu hôm nay',
   'countdown.tomorrow': 'Bắt đầu ngày mai',

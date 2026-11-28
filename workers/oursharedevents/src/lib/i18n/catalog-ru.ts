@@ -73,6 +73,8 @@ export const ru: Record<MessageKey, string> = {
   'format.league': 'Лига',
   'format.workshop': 'Мастер-класс',
   'format.class': 'Занятия',
+  'series.partOf': 'Часть серии {name}',
+  'series.next': 'Следующее: {date}',
   'countdown.now': 'Начинается сейчас',
   'countdown.today': 'Начинается сегодня',
   'countdown.tomorrow': 'Начинается завтра',

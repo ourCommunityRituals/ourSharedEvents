@@ -73,6 +73,8 @@ export const zh_hans: Record<MessageKey, string> = {
   'format.league': '联赛',
   'format.workshop': '工作坊',
   'format.class': '课程',
+  'series.partOf': '{name} 系列之一',
+  'series.next': '下一场：{date}',
   'countdown.now': '马上开始',
   'countdown.today': '今天开始',
   'countdown.tomorrow': '明天开始',

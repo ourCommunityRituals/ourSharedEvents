@@ -94,6 +94,8 @@ export const ar: Record<MessageKey, string> = {
   'format.league': 'دوري',
   'format.workshop': 'ورشة عمل',
   'format.class': 'دروس',
+  'series.partOf': 'جزء من {name}',
+  'series.next': 'القادم: {date}',
   'countdown.now': 'تبدأ الآن',
   'countdown.today': 'تبدأ اليوم',
   'countdown.tomorrow': 'تبدأ غدًا',

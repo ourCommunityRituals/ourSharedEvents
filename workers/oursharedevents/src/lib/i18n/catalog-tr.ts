@@ -73,6 +73,8 @@ export const tr: Record<MessageKey, string> = {
   'format.league': 'Lig',
   'format.workshop': 'Atölye',
   'format.class': 'Kurs',
+  'series.partOf': '{name} serisinin parçası',
+  'series.next': 'Sonraki: {date}',
   'countdown.now': 'Şimdi başlıyor',
   'countdown.today': 'Bugün başlıyor',
   'countdown.tomorrow': 'Yarın başlıyor',

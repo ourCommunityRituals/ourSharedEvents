@@ -73,6 +73,8 @@ export const ur: Record<MessageKey, string> = {
   'format.league': 'لیگ',
   'format.workshop': 'ورکشاپ',
   'format.class': 'کلاس',
+  'series.partOf': '{name} کا حصہ',
+  'series.next': 'اگلا: {date}',
   'countdown.now': 'ابھی شروع',
   'countdown.today': 'آج شروع',
   'countdown.tomorrow': 'کل شروع',

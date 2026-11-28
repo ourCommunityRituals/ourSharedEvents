@@ -73,6 +73,8 @@ export const ko: Record<MessageKey, string> = {
   'format.league': '리그',
   'format.workshop': '워크숍',
   'format.class': '수업',
+  'series.partOf': '{name}의 일부',
+  'series.next': '다음: {date}',
   'countdown.now': '곧 시작',
   'countdown.today': '오늘 시작',
   'countdown.tomorrow': '내일 시작',

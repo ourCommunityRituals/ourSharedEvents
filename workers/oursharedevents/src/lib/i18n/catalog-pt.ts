@@ -73,6 +73,8 @@ export const pt: Record<MessageKey, string> = {
   'format.league': 'Liga',
   'format.workshop': 'Oficina',
   'format.class': 'Aula',
+  'series.partOf': 'Parte de {name}',
+  'series.next': 'Próximo: {date}',
   'countdown.now': 'Começa agora',
   'countdown.today': 'Começa hoje',
   'countdown.tomorrow': 'Começa amanhã',
