@@ -106,8 +106,17 @@
       .events-toolbar input[type='checkbox'] {
         margin: 0;
       }
-      table.events-table .col-internal-id { display: none; }
-      table.events-table.show-internal-ids .col-internal-id { display: table-cell; }
+      .events-table .col-internal-id { display: none; }
+      .events-table.show-internal-ids .col-internal-id { display: inline; }
+      .event-card .badge { vertical-align: middle; }
+      /* OSE-668: brand-group nodes in the events list. */
+      .brand-group-header { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; border-radius: var(--radius-sm); cursor: pointer; background: var(--surface-hover); font-weight: 600; }
+      .brand-group-header:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .brand-group-caret { display: inline-block; width: 1rem; color: var(--text-muted); }
+      .brand-count-pill { display: inline-block; margin-left: 0.5rem; font-size: 0.75rem; font-weight: 600; padding: 0.05rem 0.5rem; border-radius: 10px; background: var(--accent); color: var(--on-accent); }
+      .events-table [hidden] { display: none; }
+      .events-table .view-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+      .event-card.selected { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
       /* Lifecycle filters on the events list. Chips are real buttons with a
          44px target (WCAG 2.5.5); aria-pressed carries the active state so a
          screen reader hears "Drafts, pressed", not just a colour change. */
@@ -151,21 +160,6 @@
       .events-load-more {
         display: block;
         margin: 0.75rem auto 0;
-      }
-      .event-preview-link {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        color: var(--accent);
-        font-weight: 600;
-        text-decoration: none;
-      }
-      .event-preview-link:hover {
-        text-decoration: underline;
-      }
-      .event-preview-link:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
       }
       .events-count {
         font-size: 0.85rem;
@@ -819,80 +813,6 @@
         header h1 .phase-badge {
           margin-left: 0;
         }
-        /* Events table → card layout. Each <tr> becomes a vertical card;
-         each <td> shows its label via the data-label attribute the
-         renderer now writes. Hide the <thead> entirely. */
-        /* OSE-668: brand-group nodes in the events tree. */
-        tr.brand-group-header {
-          cursor: pointer;
-          background: var(--surface-hover);
-          font-weight: 600;
-        }
-        tr.brand-group-header td {
-          padding: 0.5rem 0.75rem;
-        }
-        tr.brand-group-header:hover {
-          background: var(--surface-hover);
-        }
-        tr.brand-group-header:focus-visible {
-          outline: 2px solid var(--accent);
-          outline-offset: -2px;
-        }
-        .brand-group-caret {
-          display: inline-block;
-          width: 1rem;
-          color: var(--text-muted);
-        }
-        .brand-count-pill {
-          display: inline-block;
-          margin-left: 0.5rem;
-          font-size: 0.75rem;
-          font-weight: 600;
-          padding: 0.05rem 0.5rem;
-          border-radius: 10px;
-          background: var(--accent);
-          color: var(--on-accent);
-        }
-        table.events-table tr[hidden] {
-          display: none;
-        }
-        table.events-table {
-          display: block;
-          box-shadow: none;
-        }
-        table.events-table thead {
-          display: none;
-        }
-        table.events-table tbody {
-          display: block;
-        }
-        table.events-table tr {
-          display: block;
-          border: 1px solid var(--border);
-          border-radius: 8px;
-          padding: 0.75rem 1rem;
-          margin-bottom: 0.75rem;
-          background: var(--surface);
-        }
-        table.events-table td {
-          display: block;
-          padding: 0.35rem 0;
-          border: none;
-          text-align: left;
-          word-break: break-word;
-        }
-        table.events-table td::before {
-          content: attr(data-label) ': ';
-          font-weight: 600;
-          color: var(--text-muted);
-          margin-right: 0.5rem;
-        }
-        table.events-table td.col-internal-id {
-          display: none;
-        }
-        table.events-table.show-internal-ids td.col-internal-id {
-          display: block;
-        }
         /* Sponsors table — same treatment. */
         #sponsors-list table {
           display: block;
@@ -1433,6 +1353,7 @@
       @media (max-width: 399px) {
         .wizard-progress-step .step-label { display: none; }
       }
+      /*OCR_ADMIN_CARD_CSS*/
     </style>
   </head>
   <body class="chooser-active">
@@ -1589,10 +1510,10 @@
               window.selectEvent(argOf(el, 'event-id'), argOf(el, 'event-name'), Number(argOf(el, 'event-phase')));
             }
             // The row highlight used to ride along in the same inline handler.
-            document.querySelectorAll('tr.selected').forEach(function (r) {
+            document.querySelectorAll('.event-card.selected').forEach(function (r) {
               r.classList.remove('selected');
             });
-            el.classList.add('selected');
+            (el.closest('.event-card') || el).classList.add('selected');
           },
           'brand-toggle': function (el) {
             if (window.toggleBrandGroup) window.toggleBrandGroup(argOf(el, 'brand-group'), el);
@@ -9785,7 +9706,7 @@
         headerEl.setAttribute('aria-expanded', String(next));
         const caret = headerEl.querySelector('.brand-group-caret');
         if (caret) caret.textContent = next ? '▾' : '▸';
-        document.querySelectorAll('tr[data-brand-row]').forEach(function (r) {
+        document.querySelectorAll('[data-brand-row]').forEach(function (r) {
           if (r.getAttribute('data-brand-row') === brand) r.hidden = !next;
         });
       };
@@ -9923,19 +9844,30 @@
             var when = iso ? esc(new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + 'T12:00:00' : iso).toLocaleDateString()) : '—';
             var unlisted = e.status === 'active' && Number(e.is_published) === 0 ? ' <span class="muted-sm" title="Published, but kept off the public map and list">(unlisted)</span>' : '';
             // OSE-1355: only not-yet-public events preview (draft/ready); a published one has its real page.
-            var preview = e.status === 'draft' || e.status === 'ready' ? '<a class="event-preview-link" data-testid="event-preview-link" href="/api/v2/admin/events/' + safeId + '/preview" target="_blank" rel="noopener">Preview</a>' : '';
+            var preview = e.status === 'draft' || e.status === 'ready' ? '<a class="cta cta-secondary event-preview-link" data-testid="event-preview-link" href="/api/v2/admin/events/' + safeId + '/preview" target="_blank" rel="noopener">Preview</a>' : '';
             // A live event gets its live view in the same spot (counts only, admin-only).
-            if (e.status === 'active') preview = '<a class="event-preview-link" data-testid="event-live-link" href="/api/v2/admin/events/' + safeId + '/live" target="_blank" rel="noopener">Live view</a>';
+            if (e.status === 'active') preview = '<a class="cta cta-secondary event-preview-link" data-testid="event-live-link" href="/api/v2/admin/events/' + safeId + '/live" target="_blank" rel="noopener">Live view</a>';
+            // Owner 2026-11-29: the same card as /events and the map. Picture,
+            // name, when and where, then the card's buttons (.amap-acts):
+            // Manage across the top, Preview or Live view beside it. A tap
+            // anywhere on the card still opens it; the button is the keyboard
+            // and screen-reader way in.
+            var nameAttr = safeName.replace(/"/g, '&quot;');
+            var sel = `data-action="event-select" data-event-id="${safeId}" data-event-name="${nameAttr}" data-event-phase="${safePhase}"`;
+            var where = e.venue ? ' &middot; <span data-testid="event-venue">' + esc(e.venue) + '</span>' : '<span data-testid="event-venue" hidden></span>';
+            var typeHidden = typeLabel === '—' ? ' hidden' : '';
             return `
-          <tr data-action="event-select" data-event-id="${safeId}" data-event-name="${safeName.replace(/"/g, '&quot;')}" data-event-phase="${safePhase}" role="button" class="clickable-row" tabindex="0" data-testid="event-row-${safeId}" data-brand-row="${safeBrand}" data-phase="${safePhase}" data-status="${st}">
-            <td class="col-internal-id" data-label="ID" data-testid="event-id">${safeId}</td>
-            <td data-label="Name" data-testid="event-name">${safeName}</td>
-            <td data-label="Date" data-testid="event-date">${when}</td>
-            <td data-label="Venue" data-testid="event-venue">${esc(e.venue || '—')}</td>
-            <td data-label="Status"><span class="badge ${st}" data-testid="event-status">${stLabel}</span>${unlisted}</td>
-            <td data-label="Event type"><span data-testid="event-type">${safeTypeLabel}</span></td>
-            <td data-label="Preview" data-testid="event-preview">${preview}</td>
-          </tr>
+          <article ${sel} class="event-card clickable-row" role="listitem" data-testid="event-row-${safeId}" data-brand-row="${safeBrand}" data-phase="${safePhase}" data-status="${st}">
+            <span class="event-thumb-box" aria-hidden="true"></span>
+            <div class="event-info">
+              <h3 data-testid="event-name">${safeName}</h3>
+              <p class="meta"><span data-testid="event-date">${when}</span>${where}</p>
+              <p class="meta"><span class="badge ${st}" data-testid="event-status">${stLabel}</span>${unlisted}<span data-testid="event-type"${typeHidden}> &middot; ${safeTypeLabel}</span> <span class="col-internal-id" data-testid="event-id">${safeId}</span></p>
+            </div>
+            <div class="amap-acts" data-testid="event-preview">
+              <button type="button" class="cta" ${sel} data-testid="event-manage-${safeId}" aria-label="Manage ${nameAttr}">Manage</button>${preview}
+            </div>
+          </article>
         `;
           };
 
@@ -9956,7 +9888,7 @@
               const safeBrand = esc(b);
               const evs = byBrand[b];
               const header = multiBrand
-                ? `<tr class="brand-group-header" data-testid="brand-group-${safeBrand}" data-brand-group="${safeBrand}" tabindex="0" role="button" aria-expanded="true" data-action="brand-toggle"><td colspan="7"><span class="brand-group-caret" aria-hidden="true">▾</span> <span class="brand-group-name">${safeBrand}</span> <span class="brand-count-pill" data-testid="brand-count-${safeBrand}">${evs.length}</span></td></tr>`
+                ? `<div class="brand-group-header" data-testid="brand-group-${safeBrand}" data-brand-group="${safeBrand}" tabindex="0" role="button" aria-expanded="true" data-action="brand-toggle"><span class="brand-group-caret" aria-hidden="true">▾</span> <span class="brand-group-name">${safeBrand}</span> <span class="brand-count-pill" data-testid="brand-count-${safeBrand}">${evs.length}</span></div>`
                 : '';
               return header + evs.map(rowFor).join('');
             })
@@ -9970,13 +9902,12 @@
             '<label><input type="checkbox" id="show-internal-ids" data-testid="show-internal-ids-toggle" /> Show internal IDs</label>' +
             '<span class="events-count" data-testid="events-count">' + countLine + '</span>' +
           '</div>' +
-          '<table class="events-table" data-testid="events-table">' +
-            '<thead><tr><th class="col-internal-id" data-testid="events-col-id">ID</th><th data-testid="events-col-name">Name</th><th data-testid="events-col-date">Date</th><th data-testid="events-col-venue">Venue</th><th data-testid="events-col-status">Status</th><th data-testid="events-col-type">Event type</th><th data-testid="events-col-preview">Preview</th></tr></thead>' +
-            '<tbody data-testid="events-tbody">' + rows + '</tbody>' +
-          '</table>' +
+          '<div class="events-table" data-testid="events-table">' +
+            '<div class="view-list" role="list" data-testid="events-tbody">' + rows + '</div>' +
+          '</div>' +
           (hasMore ? '<button type="button" class="btn btn-secondary copy-btn events-load-more" data-action="events-load-more" data-testid="events-load-more">Show more</button>' : '');
           var toggle = document.getElementById('show-internal-ids');
-          var tbl = container.querySelector('table.events-table');
+          var tbl = container.querySelector('.events-table');
           if (toggle && tbl) {
             toggle.addEventListener('change', function () {
               if (toggle.checked) {

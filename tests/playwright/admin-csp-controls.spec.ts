@@ -141,7 +141,7 @@ test.describe('OSE-1239 admin controls fire under the nonce CSP', () => {
     // is already confirmed present (waitForEventInAdminList above), so this wait
     // is only for client fetch+render — never a cold DB write. Wait for the row
     // to attach, THEN snapshot the count deterministically.
-    const rows = page.locator('[data-testid="events-tbody"] tr[data-action="event-select"]');
+    const rows = page.locator('[data-testid="events-tbody"] article[data-action="event-select"]');
     await expect(rows.first(), 'no selectable event rows rendered').toBeVisible({ timeout: 15000 });
     expect(await rows.count()).toBeGreaterThan(0);
 
@@ -161,7 +161,7 @@ test.describe('OSE-1239 admin controls fire under the nonce CSP', () => {
     expect(after, 'poster link never re-scoped — the row click did nothing').toBe(
       notLive ? `/api/v2/admin/events/${clickedId}/poster-preview` : `/events/${clickedId}/poster`
     );
-    await expect(page.locator('tr.selected')).toHaveCount(1);
+    await expect(page.locator('.event-card.selected')).toHaveCount(1);
     expect(csp).toEqual([]);
   });
 
@@ -200,7 +200,9 @@ test.describe('OSE-1239 admin controls fire under the nonce CSP', () => {
     await page.waitForTimeout(2000);
     await page.click('[data-testid="admin-path-advanced"]');
     await page.waitForTimeout(1000);
-    const seededRow = page.locator('[data-testid="events-tbody"] tr[data-action="event-select"]');
+    const seededRow = page.locator(
+      '[data-testid="events-tbody"] article[data-action="event-select"]'
+    );
     await expect(seededRow.first(), 'no selectable event rows rendered').toBeVisible({
       timeout: 15000,
     });
@@ -271,7 +273,7 @@ test.describe('OSE-1239 admin controls fire under the nonce CSP', () => {
     const nearRow = page.locator(`[data-testid="event-row-${near}"]`);
     await expect(nearRow).toBeVisible({ timeout: 15000 });
     const order = await page.$$eval(
-      '[data-testid="events-tbody"] tr[data-action="event-select"]',
+      '[data-testid="events-tbody"] article[data-action="event-select"]',
       (rows) => rows.map((r) => r.getAttribute('data-event-id'))
     );
     const iNear = order.indexOf(near);
@@ -313,7 +315,7 @@ test.describe('OSE-1239 admin controls fire under the nonce CSP', () => {
       new MutationObserver(() => {
         const count = document.querySelector('[data-testid="events-count"]');
         if (!count || !/Draft/.test(count.textContent || '')) return;
-        const rows = document.querySelectorAll('[data-testid="events-tbody"] tr[data-status]');
+        const rows = document.querySelectorAll('[data-testid="events-tbody"] article[data-status]');
         rows.forEach((r) => {
           if (r.getAttribute('data-status') !== 'draft') w.__mislabelled += 1;
         });
@@ -330,7 +332,7 @@ test.describe('OSE-1239 admin controls fire under the nonce CSP', () => {
     // Wait until the held response has had its chance to (wrongly) render.
     await page.waitForTimeout(4500);
     const statuses = await page.$$eval(
-      '[data-testid="events-tbody"] tr[data-action="event-select"]',
+      '[data-testid="events-tbody"] article[data-action="event-select"]',
       (rows) => rows.map((r) => r.getAttribute('data-status'))
     );
     expect(statuses.length).toBeGreaterThan(0);
