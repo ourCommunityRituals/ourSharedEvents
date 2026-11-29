@@ -106,7 +106,8 @@ describe('QA-1: Migration idempotency', () => {
     // + 1 (fixture_lineups — migration 0126, leagues slice 2; no index) = 63.
     // + 1 (event_type_bucket — migration 0127, event type buckets) = 64.
     // + 1 (event_partners — migration 0128, partner links) = 65.
-    expect(names).toHaveLength(65);
+    // + 1 (brand_vetting — migration 0130, link-out vetting) = 66.
+    expect(names).toHaveLength(66);
   });
 
   test('indexes remain at exactly 90 after idempotent re-run', async () => {

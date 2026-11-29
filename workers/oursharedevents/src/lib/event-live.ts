@@ -33,6 +33,7 @@
  * for EVENT_LIVE, the dates.
  */
 import { eventLiveSql } from '../domain/event-state';
+import { linkOutSql } from './event-settings';
 
 /** The status of a Published event, listed or unlisted. */
 export const EVENT_PUBLISHED_STATUS = 'active';
@@ -45,10 +46,21 @@ export const EVENT_ON_ITS_DATES = `(COALESCE(e.end_date, e.start_date) IS NULL
 export const EVENT_PUBLISHED = `EXISTS (SELECT 1 FROM events e
    WHERE e.id = ? AND ${eventLiveSql('e')})`;
 
-/** The event is Published and on its dates. One bound parameter: the event id. */
+/**
+ * The event is Published and on its dates, and it is not a link-out listing.
+ * One bound parameter: the event id.
+ *
+ * Link-out (owner, 2026-11-28; lib/event-settings.ts): the host keeps sign-up
+ * on its own site and OurSharedEvents takes nothing in for the event. So no
+ * vote set opens, no vote pass or Online Pick pass is minted and no vote is
+ * counted on it, and no vote path ever sets the anonymous cookie for it. Every
+ * vote path reads this one fragment, so the rule lands once. `IS NOT 1`, not
+ * `NOT`, because the fragment is NULL when the settings carry no linkOut key.
+ */
 export const EVENT_LIVE = `EXISTS (SELECT 1 FROM events e
    WHERE e.id = ? AND ${eventLiveSql('e')}
-     AND ${EVENT_ON_ITS_DATES})`;
+     AND ${EVENT_ON_ITS_DATES}
+     AND ${linkOutSql('e')} IS NOT 1)`;
 
 /** Is the event live now (EVENT_LIVE)? */
 export async function eventIsLive(db: D1Database, eventId: string): Promise<boolean> {
