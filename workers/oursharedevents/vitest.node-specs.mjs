@@ -270,6 +270,8 @@ export const NODE_SPECS = [
   'tests/language-menu-close.spec.ts',
   'tests/language-permutations.spec.ts',
   'tests/i18n-no-english-left.spec.ts',
+  // OSE-2257 — a league's public page in every language (pure render, jsdom)
+  'tests/competition-page-language.spec.ts',
   'tests/i18n-polish-arabic.spec.ts',
   'tests/i18n-layer-mutants.spec.ts',
   'tests/language-switch-single.spec.ts',

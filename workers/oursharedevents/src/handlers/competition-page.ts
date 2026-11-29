@@ -24,6 +24,7 @@ import {
   type PageFixture,
   type PageNight,
 } from '../lib/competition-page-render';
+import { DEFAULT_LANG, type Lang } from '../lib/i18n/languages';
 
 export interface CompetitionPageEnv {
   DB?: D1Database;
@@ -92,7 +93,9 @@ async function readNights(
 export async function handleCompetitionPage(
   request: Request,
   env: CompetitionPageEnv,
-  rawId: string
+  rawId: string,
+  /** From the path (`/es/competitions/<id>`, OSE-2257); read and forgotten. */
+  lang: Lang = DEFAULT_LANG
 ): Promise<Response> {
   if (!env.DB) return unavailable();
   if (!/^cmp_[0-9a-f]{32}$/.test(rawId)) return competitionNotFound();
@@ -144,6 +147,8 @@ export async function handleCompetitionPage(
         tab: new URL(request.url).searchParams.get('tab'),
         round: new URL(request.url).searchParams.get('round'),
         page: new URL(request.url).searchParams.get('page'),
+        lang,
+        id: c.id,
       })
     );
     // Short and private: a score can be entered at any minute of a league night.
