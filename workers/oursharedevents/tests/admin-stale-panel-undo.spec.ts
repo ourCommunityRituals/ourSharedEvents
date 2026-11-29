@@ -62,7 +62,8 @@ async function mount(listed: string) {
     const method = (init?.method ?? 'GET').toUpperCase();
     const path = String(url);
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
-    if (method === 'GET' && path === '/api/v2/admin/events') {
+    // The list now asks ?mine=1&sort=upcoming by default (owner, 2026-11-28).
+    if (method === 'GET' && path.split('?')[0] === '/api/v2/admin/events') {
       return reply(200, {
         ok: true,
         items: [{ id: ID, name: 'Stale panel night', status: server.status, brand_id: 'root' }],
