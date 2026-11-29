@@ -15,7 +15,7 @@
  * NEVER WHO. Nothing here takes or returns a name. A seat is "Referee 3".
  */
 
-export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
+export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // pragma: allowlist secret (the code alphabet, not a secret)
 export const CODE_LENGTH = 12;
 /** The most seats one competition may have, taken-back seats included. */
 export const SEAT_MAX = 99;
