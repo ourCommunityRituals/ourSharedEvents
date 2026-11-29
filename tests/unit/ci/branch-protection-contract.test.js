@@ -47,6 +47,8 @@ const PIPELINE_WORKFLOWS = ['oursharedevents-ci.yml', 'inv22-cross-repo-gate.yml
 const ALLOWED_UNREQUIRED = {
   'oursharedevents-ci.yml#gate-tests-sub':
     'T0 test sections. Their verdict is the required aggregate "T0 Gate (tests)" (needs gate-tests-sub, fails on any non-success).',
+  'oursharedevents-ci.yml#supersede':
+    'Newer main push waiting? only answers a question for a push to main. On a pull request it always answers false and asserts nothing; T1 still waits on it, and the reconciler checks the answer.',
   'oursharedevents-ci.yml#summary':
     'Pipeline Summary only renders the board and the table; it asserts nothing. The reconciler is the enforcement anchor.',
 };

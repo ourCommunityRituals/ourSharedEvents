@@ -47,7 +47,7 @@ const EXECUTED = new Set(['success', 'failure']);
 const UPSTREAM_SIGNALS = ['gate-tests'];
 
 /** The set of job keys expected to EXECUTE for this trigger. */
-export function expectedGates({ eventName, ref, headRef, inputs } = {}) {
+export function expectedGates({ eventName, ref, headRef, inputs, superseded } = {}) {
   const inp = inputs || {};
   const set = new Set(['security', 'gate']); // always
   // Local vetting (T2/T3 on the PR's own code) runs on every pull request, never on a push.
@@ -58,7 +58,10 @@ export function expectedGates({ eventName, ref, headRef, inputs } = {}) {
     eventName === 'pull_request' && String(headRef || '').startsWith('full-pipeline/');
   const dispatchDeploy = eventName === 'workflow_dispatch' && String(inp.deploy_staging) === 'true';
 
-  const stagingLane = onMain || fullPipelinePr || dispatchDeploy;
+  // A push to main whose T1–T4 a newer waiting push to main covers (the supersede job,
+  // scripts/ci/newer-main-run-waiting.mjs) expects no staging tiers of its own.
+  const supersededMain = onMain && (superseded === true || String(superseded) === 'true');
+  const stagingLane = (onMain && !supersededMain) || fullPipelinePr || dispatchDeploy;
   if (stagingLane) {
     set.add('deploy-staging');
     set.add('contract-staging');
@@ -156,6 +159,7 @@ function main() {
       deploy_staging: process.env.INPUT_DEPLOY_STAGING,
       run_functional: process.env.INPUT_RUN_FUNCTIONAL,
     },
+    superseded: process.env.SUPERSEDED,
   });
   const { violation, executed, missing, explainedByFailure } = findViolations(expected, results);
 
