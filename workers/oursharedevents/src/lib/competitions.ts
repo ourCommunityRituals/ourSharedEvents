@@ -267,9 +267,9 @@ export const STAGE_COLUMNS = [
   'kind',
   'sort',
   'created_at',
-  'bracket', // 0131, so it comes last
+  'bracket', // 0133, so it comes last
 ] as const;
-/** A knockout stage's seed list (migration 0131): a seed number and an entry id, never a person. */
+/** A knockout stage's seed list (migration 0133): a seed number and an entry id, never a person. */
 export const BRACKET_SEED_COLUMNS = ['stage_id', 'seed', 'entry_id'] as const;
 export const ENTRY_COLUMNS = [
   'id',
@@ -294,7 +294,7 @@ export const FIXTURE_COLUMNS = [
   'status',
   'created_at',
   'updated_at',
-  'bracket_game', // 0131, so it comes last: r<round>g<index> of a knockout game, else null
+  'bracket_game', // 0133, so it comes last: r<round>g<index> of a knockout game, else null
 ] as const;
 export const RESULT_COLUMNS = [
   'fixture_id',
@@ -384,7 +384,7 @@ export interface FixtureRow {
   status: 'scheduled' | 'played' | 'postponed';
   created_at: string;
   updated_at: string;
-  /** Migration 0131: r<round>g<index> of a knockout game, else null (a round-robin match). */
+  /** Migration 0133: r<round>g<index> of a knockout game, else null (a round-robin match). */
   bracket_game?: string | null;
 }
 
@@ -1206,7 +1206,7 @@ export function projectFixture(
   };
 }
 
-// ─── Brackets (OSE-530, migration 0131) ─────────────────────────────────────────
+// ─── Brackets (OSE-530, migration 0133) ─────────────────────────────────────────
 
 /** Which bracket a knockout stage is. One of each per competition. */
 export const BRACKET_NAMES = ['gold', 'silver', 'main'] as const;

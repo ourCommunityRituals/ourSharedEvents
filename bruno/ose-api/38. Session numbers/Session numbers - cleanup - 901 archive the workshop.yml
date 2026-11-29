@@ -1,0 +1,37 @@
+info:
+  name: "Session numbers | cleanup | archive the workshop"
+  type: http
+  seq: 901
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/session-number.spec.ts.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v2/admin/events/{{sessionEventId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"status":"archived"}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Session numbers cleanup: the anchor is archived (a series anchor is never deleted)', function () {
+          expect(res.getStatus()).to.be.below(300);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

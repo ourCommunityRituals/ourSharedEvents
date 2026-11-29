@@ -207,7 +207,7 @@ export type FixtureWithResult = FixtureRow & {
   evidence_key: string | null;
 };
 
-/** The round-robin matches only: a knockout game (migration 0131) never counts in the table. */
+/** The round-robin matches only: a knockout game (migration 0133) never counts in the table. */
 export function roundRobinOnly<T extends { bracket_game?: string | null }>(
   fixtures: readonly T[]
 ): T[] {
@@ -677,7 +677,7 @@ export function handleGenerateSchedule(request: Request, env: CompetitionsEnv, i
       const teams = (await readEntries(db, c.id)).filter((e) => e.is_active === 1);
       if (teams.length < 2)
         return fail(request, 409, 'TOO_FEW_ENTRIES', 'A round robin needs at least two teams');
-      // Knockout games (migration 0131) are not the round robin's: never made
+      // Knockout games (migration 0133) are not the round robin's: never made
       // again here, and their scores lock no round of it.
       const fixtures = roundRobinOnly(await readFixtures(db, c.id));
       const locked = new Set(fixtures.filter((f) => f.state !== null).map((f) => f.round));
