@@ -286,6 +286,22 @@ describe('4. links keep the language', () => {
   });
 });
 
+describe('the prefix takes a well-formed id only (security review, PR 1639)', () => {
+  it('matches cmp_ and 32 hex, nothing else', async () => {
+    const { matchLanguagePage } = await import('../src/lib/i18n/path-prefix');
+    expect(matchLanguagePage(`/competitions/${ID}`)).toEqual({ kind: 'competition', id: ID });
+    for (const p of [
+      `/competitions/a'"<`,
+      '/competitions/nope',
+      `/competitions/${ID}/x`,
+      `/competitions/${ID.toUpperCase()}`,
+      `/competitions/cmp_${'a'.repeat(31)}`,
+    ]) {
+      expect(matchLanguagePage(p), p).toBeNull();
+    }
+  });
+});
+
 describe('5. privacy does not change with the language', () => {
   for (const lang of LANGUAGES) {
     it(`${lang}: a team label in markup shape is escaped on every tab`, () => {

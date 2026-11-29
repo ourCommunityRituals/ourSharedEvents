@@ -60,8 +60,9 @@ const EVENT_PAGE = /^\/events\/([A-Za-z0-9_-]{1,128})$/;
 const EVENT_PAGE_NAMED = /^\/events\/([A-Za-z0-9_-]{1,128})\/([a-z0-9-]{1,100})$/;
 const SHARE_LINK = /^\/e\/([^/]{1,40})$/;
 const SPONSOR_CARD = /^\/sponsors\/([A-Za-z0-9_-]{1,128})$/;
-// The same shape as the router's own: the handler checks the id itself.
-const COMPETITION_PAGE = /^\/competitions\/([^/]{1,200})$/;
+// Only a well-formed competition id: anything else is the ordinary 404, and
+// nothing a visitor typed is written back into a page (security review, PR 1639).
+const COMPETITION_PAGE = /^\/competitions\/(cmp_[0-9a-f]{32})$/;
 // The same shape as the router's own form route: /events/<id>/<screen>.
 const EVENT_FORM = /^\/events\/([A-Za-z0-9_-]{1,128})\/(register|checkin|survey|updates)$/;
 

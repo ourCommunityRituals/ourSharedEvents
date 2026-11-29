@@ -984,7 +984,7 @@ export async function route(
       // keeps its own public read limit, so a prefix is no second allowance.
       return handleSponsorCardPage(request, env, page.id, langPrefix.lang);
     }
-    if (page?.kind === 'competition') {
+    if (page?.kind === 'competition' && method === 'GET') {
       // OSE-2257: the same league page as /competitions/<id>, in the path's
       // language, in the same rate-limit scope, so a prefix is no second allowance.
       if (await isPublicReadLimited(request, env, 'competition-page')) {
