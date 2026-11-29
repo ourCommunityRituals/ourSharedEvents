@@ -917,3 +917,65 @@ describe('confirming a suggestion asks for a name (OSE-2041)', () => {
     expect(confirmed.every((r) => !/auto-detected/i.test(String(r.series_name)))).toBe(true);
   });
 });
+
+// OSE-2249: "Weekly" on the create form offers a series. The form lists the
+// brand's confirmed series from GET /api/v2/admin/series, then starts or joins
+// one through the routes above right after the create.
+describe('GET /api/v2/admin/series: the series a new event can join', () => {
+  test('lists the caller brand’s confirmed series, by name, as projected', async () => {
+    await call('POST', seriesPath(A1), A, DECLARE);
+    await call('POST', seriesPath(B1), B, { ...DECLARE, name: 'Brand B night' });
+    await seedPending('srs-ser-pending', A2);
+    const res = await call('GET', '/api/v2/admin/series', A);
+    expect(res.status).toBe(200);
+    expect(res.json.brand_id).toBe(BRAND_A);
+    expect(res.json.series.map((s: Json) => s.name)).toEqual(['The daily room']);
+    expect(res.json.series[0]).toMatchObject({ state: 'confirmed', cadence: 'weekly' });
+    expect(bannedKeysIn(res.json)).toEqual([]);
+  });
+
+  test('another brand’s series never shows, and its name is not in the body', async () => {
+    await call('POST', seriesPath(B1), B, { ...DECLARE, name: 'Brand B night' });
+    const res = await call('GET', '/api/v2/admin/series', A);
+    expect(res.status).toBe(200);
+    expect(res.json.series).toEqual([]);
+    expect(JSON.stringify(res.json)).not.toContain('Brand B night');
+  });
+
+  test('a pending or rejected series is not offered', async () => {
+    await seedPending('srs-ser-pending', A2);
+    const res = await call('GET', '/api/v2/admin/series', A);
+    expect(res.json.series).toEqual([]);
+  });
+
+  test('a caller with no brand gets an empty list, never the table', async () => {
+    await call('POST', seriesPath(A1), A, DECLARE);
+    const res = await call('GET', '/api/v2/admin/series', asEmail('nobody-ser@example.test'));
+    expect([200, 401, 403]).toContain(res.status);
+    if (res.status === 200) expect(res.json.series).toEqual([]);
+    expect(JSON.stringify(res.json)).not.toContain('The daily room');
+  });
+
+  test('a Weekly create then joins its brand’s series; another brand’s series is refused', async () => {
+    const made = await call('POST', seriesPath(A1), A, DECLARE);
+    const seriesId = made.json.series.id as string;
+    const foreign = await call('POST', seriesPath(B1), B, { ...DECLARE, name: 'Brand B night' });
+    const created = await call('POST', '/api/v2/admin/events', A, {
+      title: 'Weekly fixture evt-ser-new',
+      attendance_mode: 'online',
+      event_format: 'weekly',
+    });
+    expect(created.status).toBe(201);
+    const id = created.json.id as string;
+    try {
+      const cross = await call('PUT', seriesPath(id), A, { series_id: foreign.json.series.id });
+      expect(cross.status).toBe(404);
+      expect(await seriesIdOf(id)).toBeNull();
+      const join = await call('PUT', seriesPath(id), A, { series_id: seriesId });
+      expect(join.status).toBe(200);
+      expect(await seriesIdOf(id)).toBe(seriesId);
+    } finally {
+      await tenv.DB.prepare(`UPDATE events SET series_id = NULL WHERE id = ?`).bind(id).run();
+    }
+  });
+});

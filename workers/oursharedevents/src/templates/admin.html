@@ -1705,6 +1705,13 @@
         };
 
         var CHANGES = {
+          // OSE-2249: Weekly shows the series choice; the pick shows the name field.
+          'event-format': function (el) {
+            if (window.createSeriesShow) window.createSeriesShow(el.getAttribute('data-prefix'));
+          },
+          'series-pick': function (el) {
+            if (window.createSeriesPickChanged) window.createSeriesPickChanged(el.getAttribute('data-prefix'));
+          },
           'series-cadence': function (el) {
             var shows = window.seriesCadenceFields ? window.seriesCadenceFields(el.value) : { day: true, hour: true };
             document.getElementById('series-day-field').hidden = !shows.day;
@@ -2094,7 +2101,7 @@
                    "One-time"; it feeds the Format filter on the home page and /events. -->
               <div>
               <label for="wizard-event-format">How often?</label>
-              <select id="wizard-event-format" data-testid="wizard-event-format">
+              <select id="wizard-event-format" data-testid="wizard-event-format" data-change="event-format" data-prefix="wizard">
                 <option value="one_time" selected>One-time</option>
                 <option value="weekly">Weekly</option>
                 <option value="league">League</option>
@@ -2102,6 +2109,20 @@
                 <option value="class">Class</option>
               </select>
               </div>
+            <!-- OSE-2249: a Weekly event offers its series: start one, or join one the
+                 brand already has. Shown only when "How often?" is Weekly. -->
+            <div id="wizard-series-field" data-testid="wizard-series-field" hidden>
+              <label for="wizard-series-pick">Series</label>
+              <select id="wizard-series-pick" data-testid="wizard-series-pick" data-change="series-pick" data-prefix="wizard" aria-describedby="wizard-series-note">
+                <option value="new" selected>Start a new series</option>
+                <option value="">No series</option>
+              </select>
+              <div id="wizard-series-name-field" data-testid="wizard-series-name-field">
+                <label for="wizard-series-name">Series name</label>
+                <input type="text" id="wizard-series-name" data-testid="wizard-series-name" maxlength="80" autocomplete="off" placeholder="Same as the event name" />
+              </div>
+              <p class="muted-sm" id="wizard-series-note">A series links this date with the others, so the page can say when the next one is. It keeps a name and a schedule, never who came.</p>
+            </div>
               <div id="wizard-event-address-field">
               <label for="wizard-event-address">Street address (optional)</label>
               <input
@@ -2988,6 +3009,13 @@
             try {
               if (res.ok && data.ok) {
                 wiz.createdId = String(data.id);
+                // OSE-2249: a Weekly event's series, started or joined now. A
+                // failure is said on this screen; the event is saved.
+                var wizSeriesPlan = window.createSeriesPlan
+                  ? window.createSeriesPlan(Object.assign(window.createSeriesValues('wizard'), { title: body.title, date: dateVal, time: timeVal }))
+                  : null;
+                var wizSeriesFail = wizSeriesPlan ? await window.createSeriesApply(wiz.createdId, wizSeriesPlan) : '';
+                if (wizSeriesFail) setMsg(wizSeriesFail, 'error');
                 // Remember the new event so leaving the wizard re-selects it
                 // (id-only, #1) — same convention as the dashboard form.
                 try { sessionStorage.setItem(window.SELECTED_EVENT_KEY, wiz.createdId); } catch (e) {}
@@ -4429,13 +4457,27 @@
                  "One-time"; it feeds the Format filter on the home page and /events. -->
             <div>
               <label for="create-event-format">How often?</label>
-              <select id="create-event-format" name="event_format" data-testid="create-event-format">
+              <select id="create-event-format" name="event_format" data-testid="create-event-format" data-change="event-format" data-prefix="create">
                 <option value="one_time" selected>One-time</option>
                 <option value="weekly">Weekly</option>
                 <option value="league">League</option>
                 <option value="workshop">Workshop</option>
                 <option value="class">Class</option>
               </select>
+            </div>
+            <!-- OSE-2249: a Weekly event offers its series: start one, or join one the
+                 brand already has. Shown only when "How often?" is Weekly. -->
+            <div id="create-series-field" data-testid="create-series-field" hidden>
+              <label for="create-series-pick">Series</label>
+              <select id="create-series-pick" data-testid="create-series-pick" data-change="series-pick" data-prefix="create" aria-describedby="create-series-note">
+                <option value="new" selected>Start a new series</option>
+                <option value="">No series</option>
+              </select>
+              <div id="create-series-name-field" data-testid="create-series-name-field">
+                <label for="create-series-name">Series name</label>
+                <input type="text" id="create-series-name" data-testid="create-series-name" maxlength="80" autocomplete="off" placeholder="Same as the event name" />
+              </div>
+              <p class="muted-sm" id="create-series-note">A series links this date with the others, so the page can say when the next one is. It keeps a name and a schedule, never who came.</p>
             </div>
             <div>
               <label for="create-venue">Venue</label>
@@ -10415,6 +10457,91 @@
         if (s.cadence === 'monthly') return day ? 'Monthly, on a ' + day + at : 'Monthly' + at;
         return '';
       };
+      /**
+       * OSE-2249: the series write that follows a create, from the form's
+       * values, or null when there is none. Joining sends only the series id
+       * (the server checks it is the brand's own, confirmed series). Starting
+       * one names it (the event's name when left blank) and, when the date and
+       * time say when, makes it weekly on that day and hour; otherwise its
+       * dates are as announced.
+       */
+      window.createSeriesPlan = function (f) {
+        if (!f || f.format !== 'weekly' || !f.pick) return null;
+        if (f.pick !== 'new') return { method: 'PUT', body: { series_id: String(f.pick) } };
+        var name = String(f.name || '').trim() || String(f.title || '').trim();
+        name = name.slice(0, 80);
+        var date = /^\d{4}-\d{2}-\d{2}$/.test(String(f.date || '')) ? new Date(String(f.date) + 'T12:00:00Z') : null;
+        var hour = /^\d{2}:\d{2}/.test(String(f.time || '')) ? Number(String(f.time).slice(0, 2)) : -1;
+        if (date && !isNaN(date.getTime()) && hour >= 0 && hour <= 23) {
+          return { method: 'POST', body: { name: name, cadence: 'weekly', day_of_week: date.getUTCDay(), hour_of_day: hour } };
+        }
+        return { method: 'POST', body: { name: name, cadence: 'as-announced' } };
+      };
+      /** OSE-2249: the form's series values, read before the form is cleared. */
+      window.createSeriesValues = function (prefix) {
+        var v = function (id) { var el = document.getElementById(prefix + '-' + id); return el ? String(el.value || '') : ''; };
+        var box = document.getElementById(prefix + '-series-field');
+        return {
+          format: v('event-format'),
+          pick: box && !box.hidden ? v('series-pick') : '',
+          name: v('series-name'),
+        };
+      };
+      /** OSE-2249: show the series choice when "How often?" is Weekly. */
+      window.createSeriesShow = function (prefix) {
+        var fmt = document.getElementById(prefix + '-event-format');
+        var box = document.getElementById(prefix + '-series-field');
+        if (!fmt || !box) return;
+        box.hidden = fmt.value !== 'weekly';
+        if (!box.hidden) window.createSeriesLoad(prefix);
+        window.createSeriesPickChanged(prefix);
+      };
+      window.createSeriesPickChanged = function (prefix) {
+        var sel = document.getElementById(prefix + '-series-pick');
+        var nameField = document.getElementById(prefix + '-series-name-field');
+        if (sel && nameField) nameField.hidden = sel.value !== 'new';
+      };
+      /** OSE-2249: fill the pick with the brand's confirmed series, once. Names go in as text. */
+      window.createSeriesLoad = async function (prefix) {
+        var sel = document.getElementById(prefix + '-series-pick');
+        if (!sel || sel.getAttribute('data-loaded') === '1') return;
+        sel.setAttribute('data-loaded', '1');
+        try {
+          var res = await fetch('/api/v2/admin/series');
+          var body = await res.json();
+          if (!res.ok || !body || !body.ok || !Array.isArray(body.series)) throw new Error('no list');
+          body.series.forEach(function (s) {
+            var o = document.createElement('option');
+            o.value = String(s.id);
+            o.textContent = 'Join ' + String(s.name || 'a series');
+            sel.appendChild(o);
+          });
+        } catch (x) {
+          sel.removeAttribute('data-loaded');
+        }
+      };
+      /**
+       * OSE-2249: after a create, start or join the series through the same
+       * audited series routes the Series card uses. Answers '' when there was
+       * nothing to do or it worked, else what went wrong: the event is saved
+       * either way, and the Series card can try again.
+       */
+      window.createSeriesApply = async function (eventId, plan) {
+        if (!plan || !eventId) return '';
+        try {
+          var res = await fetch('/api/v2/admin/events/' + encodeURIComponent(eventId) + '/series', {
+            method: plan.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(plan.body),
+          });
+          var data = null;
+          try { data = await res.json(); } catch (x) { data = null; }
+          if (res.ok && data && data.ok) return '';
+          return 'The event is saved, but the series was not set (' + String((data && (data.error || data.code)) || res.status) + '). Open the Series card to try again.';
+        } catch (err) {
+          return 'The event is saved, but the series was not set. Open the Series card to try again.';
+        }
+      };
       /** OSE-2019: which of day and hour a cadence states (the server's rule, lib/event-series.ts). */
       window.seriesCadenceFields = function (cadence) {
         if (cadence === 'as-announced') return { day: false, hour: false };
@@ -11335,6 +11462,15 @@
           const data = await res.json();
 
           if (res.ok && data.ok) {
+            // OSE-2249: a Weekly event's series, started or joined after the
+            // create. A failure is a warning: the event itself is saved.
+            const seriesPlan = window.createSeriesPlan
+              ? window.createSeriesPlan(Object.assign(window.createSeriesValues('create'), { title: title, date: dateVal, time: timeVal }))
+              : null;
+            const seriesFail = seriesPlan ? await window.createSeriesApply(data.id, seriesPlan) : '';
+            if (seriesFail) {
+              data.warnings = (Array.isArray(data.warnings) ? data.warnings : []).concat([{ code: 'SERIES_NOT_SET', message: seriesFail }]);
+            }
             // OSE-R-005: bar owners don't need to see (or copy) internal event
             // IDs. Stash the id in a dataset attribute for support/test access
             // while the visible toast stays in plain English.

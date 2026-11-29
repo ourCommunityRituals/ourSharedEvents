@@ -7,6 +7,7 @@
  *   DELETE /api/v2/admin/events/:id/series          detach it
  *   POST   /api/v2/admin/events/:id/series/confirm  accept a detector suggestion
  *   POST   /api/v2/admin/events/:id/series/reject   turn one down
+ *   GET    /api/v2/admin/series                     the confirmed series a new event can join (OSE-2249)
  *
  * THE ANCHOR IS AN EVENT. `event_series.venue_id` has always held an event id
  * (migration 0033), so a series needs no venue: an online programme declares
@@ -30,8 +31,12 @@
  * tests/event-series.spec.ts.
  */
 
-import { type AdminEnv } from '../auth/admin';
-import { PUBLIC_BRAND_ID, type AdminBrandScopeEnv } from '../lib/admin-brand-scope';
+import { extractAdminActor, isDevOpenAdmin, type AdminEnv } from '../auth/admin';
+import {
+  PUBLIC_BRAND_ID,
+  resolveAdminBrandScopeAsync,
+  type AdminBrandScopeEnv,
+} from '../lib/admin-brand-scope';
 import { resolveOwnerRule } from '../lib/admin-owner-scope';
 import { corsHeaders } from '../lib/cors';
 import { errorLabel } from '../lib/error-label';
@@ -413,5 +418,55 @@ export async function handleRejectEventSeries(
       .run();
     const saved = await seriesInBrand(db, series.id, reach);
     return reply(request, 200, { series: projectSeries(saved ?? series) });
+  });
+}
+
+/** The most series the create form's list offers. */
+export const BRAND_SERIES_LIST_MAX = 100;
+
+/**
+ * GET /api/v2/admin/series (OSE-2249): the confirmed series a NEW event can
+ * join, for the create form's "Weekly" choice. There is no event in the path
+ * yet, so the brand is the one a create from this caller lands in, resolved
+ * exactly as handleCreateEvent resolves it: the caller's first brand, or
+ * 'root' for a caller whose scope is every brand. A caller with no brand gets
+ * an empty list. Inside the public brand a caller held to their own rows sees
+ * only series anchored on events they created.
+ *
+ * Names and schedules only: projectSeries, never a row spread; no count.
+ */
+export async function handleListBrandSeries(
+  request: Request,
+  env: EventSeriesEnv
+): Promise<Response> {
+  const db = env.DB;
+  if (!db) return noDb(request);
+  return guarded(request, 'handleListBrandSeries', async () => {
+    const actor = extractAdminActor(request, env);
+    const scope =
+      actor !== null
+        ? await resolveAdminBrandScopeAsync(actor, env)
+        : isDevOpenAdmin(env)
+          ? ({ mode: 'all' } as const)
+          : ({ mode: 'deny' } as const);
+    if (scope.mode === 'deny') return reply(request, 200, { brand_id: null, series: [] });
+    const brandId = scope.mode === 'scoped' ? scope.brandIds[0] : 'root';
+    const reach = await reachOf(request, env, brandId);
+    const mine = creatorClause(reach, 'anchor.created_by');
+    const rows = await db
+      .prepare(
+        `SELECT ${SERIES_SELECT}
+           FROM event_series es
+           JOIN events anchor ON anchor.id = es.venue_id
+          WHERE es.state = 'confirmed' AND anchor.brand_id = ?${mine.sql}
+          ORDER BY es.series_name COLLATE NOCASE, es.id
+          LIMIT ${BRAND_SERIES_LIST_MAX}`
+      )
+      .bind(reach.brandId, ...mine.binds)
+      .all<SeriesRow>();
+    return reply(request, 200, {
+      brand_id: reach.brandId,
+      series: (rows.results ?? []).map(projectSeries),
+    });
   });
 }

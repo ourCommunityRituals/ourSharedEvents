@@ -203,7 +203,9 @@ test.describe('event series: one brand, no person (OSE ADR-029)', () => {
     const fields = text.match(/PUBLIC_SERIES_FIELDS\s*=\s*\[([^\]]*)\]/);
     expect(fields, 'PUBLIC_SERIES_FIELDS not found').toBeTruthy();
     const names = [...(fields as RegExpMatchArray)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-    expect(names).toEqual(['id', 'name', 'cadence', 'day_of_week', 'hour_of_day']);
+    // `next` (OSE-2251, owner 2026-11-28): the next live date on the same series,
+    // three fields of another public event of the same brand. Not a count.
+    expect(names).toEqual(['id', 'name', 'cadence', 'day_of_week', 'hour_of_day', 'next']);
     // No third read of event_series in this file, outside those two statements.
     expect((text.match(/FROM\s+event_series|JOIN\s+event_series/gi) ?? []).length).toBe(2);
   });

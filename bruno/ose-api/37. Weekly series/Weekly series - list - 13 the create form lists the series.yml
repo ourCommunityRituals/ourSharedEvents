@@ -1,0 +1,37 @@
+info:
+  name: "Weekly series | list | the create form is offered the series"
+  type: http
+  seq: 13
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-weekly-and-next.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/admin/series"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Weekly series list: 200, the new series is offered, by name and schedule only', function () {
+          expect(res.getStatus()).to.eql(200);
+          const s = (b.series || []).find(function (x) { return x.id === bru.getVar('weeklySeriesId'); });
+          expect(s, 'the series is listed').to.be.an('object');
+          expect(s.name).to.eql('Weekly series walk');
+          expect(JSON.stringify(b)).to.not.match(/anon_id|email|ip_hash/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

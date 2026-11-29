@@ -74,6 +74,8 @@ export const bn: Record<MessageKey, string> = {
   'format.league': 'লিগ',
   'format.workshop': 'কর্মশালা',
   'format.class': 'ক্লাস',
+  'series.partOf': '{name}-এর অংশ',
+  'series.next': 'পরবর্তী: {date}',
   'countdown.now': 'এখনই শুরু',
   'countdown.today': 'আজ শুরু',
   'countdown.tomorrow': 'কাল শুরু',

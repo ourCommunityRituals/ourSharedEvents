@@ -75,6 +75,8 @@ export const id: Record<MessageKey, string> = {
   'format.league': 'Liga',
   'format.workshop': 'Lokakarya',
   'format.class': 'Kelas',
+  'series.partOf': 'Bagian dari {name}',
+  'series.next': 'Berikutnya: {date}',
   'countdown.now': 'Mulai sekarang',
   'countdown.today': 'Mulai hari ini',
   'countdown.tomorrow': 'Mulai besok',
