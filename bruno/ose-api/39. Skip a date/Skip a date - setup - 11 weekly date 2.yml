@@ -1,0 +1,39 @@
+info:
+  name: "Skip a date | setup | weekly date 2"
+  type: http
+  seq: 11
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-skip.spec.ts.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/events"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"attendance_mode":"in_person","location":"Skip Fixture Hall","title":"Skip a date walk 2 (staging, synthetic)","status":"active","event_type_id":"etr-rec-bocce","is_published":false,"data_class":"synthetic","start_date":"2099-03-11","start_time":"18:00","timezone":"America/Chicago","event_format":"weekly"}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Skip a date setup: date 2 is created', function () {
+          expect(res.getStatus()).to.eql(201);
+        });
+        bru.setVar('skipDate2Id', b.id || 'missing-skip-date-2');
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

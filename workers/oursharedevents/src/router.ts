@@ -108,10 +108,14 @@
  *   PUT    /api/v2/admin/events/:id → update event (auth required)
  *   DELETE /api/v2/admin/events/:id → hard-delete event, scan-guarded (auth, OSE-982)
  *   POST   /api/v2/admin/events/:id/repeat → draft copy of a finished event, new date, nothing about who took part (auth, rate-limited, audited, OSE-1531)
+ *   GET    /api/v2/admin/series → the confirmed series a new event can join, in the brand a create lands in (auth, OSE-2249)
  *   GET    /api/v2/admin/events/:id/series → the event's series and the brand's pending suggestions (auth, OSE ADR-029)
  *   POST   /api/v2/admin/events/:id/series → declare a series anchored on this event: name, cadence, day, hour; `event_ids` join it (auth, audited)
  *   PUT    /api/v2/admin/events/:id/series → attach this event to a confirmed series of its brand (auth, audited)
  *   DELETE /api/v2/admin/events/:id/series → detach this event from its series (auth, audited)
+ *   PUT    /api/v2/admin/events/:id/series/sessions → set or clear how many sessions the event's series has (auth, audited, OSE-2250)
+ *   POST   /api/v2/admin/events/:id/series/skip → skip this one date of its series; the series goes on (auth, audited, OSE-2252)
+ *   DELETE /api/v2/admin/events/:id/series/skip → bring a skipped date back (auth, audited, OSE-2252)
  *   POST   /api/v2/admin/events/:id/series/confirm → accept a detector suggestion (auth, audited)
  *   POST   /api/v2/admin/events/:id/series/reject  → turn a detector suggestion down (auth, audited)
  *   GET    /api/v2/admin/events/:id/booths → the event's booths, in use first, then by sort and number (auth, OSE-1998, OSE ADR-034)
@@ -147,6 +151,8 @@
  *   PUT    /api/v2/admin/events/:id/layouts → save a layout from a .md skin file {markdown} (auth, audited, OSE-2232)
  *   GET    /api/v2/admin/addons?brand_id= → a brand's paid add-ons (platform only, OSE-2232)
  *   PUT    /api/v2/admin/addons → turn a brand's add-on on or off {brand_id, addon, on} (platform only, audited, OSE-2232)
+ *   GET    /api/v2/admin/vetting?brand_id= → what a brand is vetted for (platform only, owner 2026-11-28)
+ *   PUT    /api/v2/admin/vetting → vet a brand for a capability or revoke it {brand_id, capability, tier, on} (platform only, audited)
  *   GET    /api/v2/admin/events/:id/poster-bundle  → poster bundle for draft/ready/live, no-store (auth)
  *
  *   Competitions: leagues, seasons and their matches (leagues phase 1, OSE-525/526/527/529):
@@ -369,6 +375,9 @@ import {
   handleDeclareEventSeries,
   handleDetachEventSeries,
   handleGetEventSeries,
+  handleListBrandSeries,
+  handleSetSeriesSessionCount,
+  handleSkipSeriesDate,
   handleRejectEventSeries,
 } from './handlers/event-series';
 import {
@@ -409,6 +418,7 @@ import {
 import { handleAdminEventLivePage } from './handlers/live-monitor';
 import { handleAdminVoteScreenPage } from './handlers/vote-screen';
 import { handleAdminAddons } from './handlers/brand-addons';
+import { handleAdminVetting } from './handlers/brand-vetting';
 import { handleAdminLayouts } from './handlers/layouts';
 import {
   handlePublicPage,
@@ -1349,6 +1359,28 @@ export async function route(
     return res;
   }
 
+  // GET/PUT /api/v2/admin/vetting — owner 2026-11-28. Which capabilities the
+  // company has vetted a brand for (today 'link_out'). Platform only; a refusal
+  // is audited here, and each change is audited with what changed by the handler.
+  if (pathname === '/api/v2/admin/vetting' && (method === 'GET' || method === 'PUT')) {
+    const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
+    const deny = await requireAdmin(request, env, reqId);
+    if (deny) {
+      if (method === 'PUT') _audit(reqId, 'BRAND_VETTING_SET', 'denied', 'platform', pathname);
+      return deny;
+    }
+    const offPlatform = await _platformOnly(reqId);
+    if (offPlatform) {
+      if (method === 'PUT') _audit(reqId, 'BRAND_VETTING_SET', 'denied', 'platform', pathname);
+      return offPlatform;
+    }
+    const res = await handleAdminVetting(request, env, _actor, reqId);
+    if (method === 'PUT' && res.status !== 200) {
+      _audit(reqId, 'BRAND_VETTING_SET', _auditOutcome(res), 'platform', pathname);
+    }
+    return res;
+  }
+
   // POST /api/v2/admin/events/backfill-h3-cells — OSE-489 one-shot H3 backfill
   if (pathname === '/api/v2/admin/events/backfill-h3-cells' && method === 'POST') {
     const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
@@ -1706,6 +1738,16 @@ export async function route(
     return response;
   }
 
+  // GET /api/v2/admin/series — OSE-2249: the series the create form's Weekly
+  // choice offers. No object in the path: the handler resolves the brand from
+  // the verified actor, as a create does. A read, so not audited.
+  if (pathname === '/api/v2/admin/series' && method === 'GET') {
+    const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
+    const deny = await requireAdmin(request, env, reqId);
+    if (deny) return deny;
+    return handleListBrandSeries(request, env);
+  }
+
   // /api/v2/admin/events/:id/series — a series an organizer declares (OSE ADR-029).
   // The event in the path is brand-scoped by guardAdminObjectScope above; the
   // handler holds every id in the body to that event's brand. Each write is
@@ -1738,6 +1780,52 @@ export async function route(
           ? await handleAttachEventSeries(request, env, seriesEventId)
           : await handleDetachEventSeries(request, env, seriesEventId);
     if (action) _audit(reqId, action, _auditOutcome(response), 'event', seriesEventId);
+    return response;
+  }
+
+  // PUT /api/v2/admin/events/:id/series/sessions — OSE-2250: how many sessions
+  // the event's own series has. The event is brand-scoped by
+  // guardAdminObjectScope; the handler reads the series through it. Audited.
+  const seriesSessionsMatch = pathname.match(
+    /^\/api\/v2\/admin\/events\/([^/]+)\/series\/sessions$/
+  );
+  if (seriesSessionsMatch && method === 'PUT') {
+    const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
+    const authRes = await requireAdmin(request, env, reqId);
+    if (authRes) {
+      _audit(reqId, 'SET_SERIES_SESSION_COUNT', 'denied', 'event', seriesSessionsMatch[1]);
+      return authRes;
+    }
+    const response = await handleSetSeriesSessionCount(request, env, seriesSessionsMatch[1]);
+    _audit(
+      reqId,
+      'SET_SERIES_SESSION_COUNT',
+      _auditOutcome(response),
+      'event',
+      seriesSessionsMatch[1]
+    );
+    return response;
+  }
+
+  // POST / DELETE /api/v2/admin/events/:id/series/skip — OSE-2252: skip one
+  // date of a series, or bring it back. The event is brand-scoped by
+  // guardAdminObjectScope; the handler reads the series through it. Audited.
+  const seriesSkipMatch = pathname.match(/^\/api\/v2\/admin\/events\/([^/]+)\/series\/skip$/);
+  if (seriesSkipMatch && (method === 'POST' || method === 'DELETE')) {
+    const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
+    const action = method === 'POST' ? 'SKIP_SERIES_DATE' : 'UNSKIP_SERIES_DATE';
+    const authRes = await requireAdmin(request, env, reqId);
+    if (authRes) {
+      _audit(reqId, action, 'denied', 'event', seriesSkipMatch[1]);
+      return authRes;
+    }
+    const response = await handleSkipSeriesDate(
+      request,
+      env,
+      seriesSkipMatch[1],
+      method === 'POST'
+    );
+    _audit(reqId, action, _auditOutcome(response), 'event', seriesSkipMatch[1]);
     return response;
   }
 
