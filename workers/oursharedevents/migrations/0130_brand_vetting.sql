@@ -16,8 +16,12 @@
 -- Invariant compliance:
 --   #1  — no person column: a brand id, a capability, a tier, when, and the
 --         actor kind that granted it.
---   #5  — security is never tier-gated: this gates a capability, never audit,
---         roles, isolation or retention.
+--   #5  — Local Sponsor Covenant (amended in OCR-docs PR 214): tiers gate
+--         feature depth, never security, privacy, counts or the local's place.
+--         This gates a host capability only.
+--   OSE AGENTS.md invariant 7 (brain #8, #9, #24) — security is never
+--         tier-gated: audit, roles, isolation and retention are the same at
+--         every tier.
 --   #19 — > 0129, unique prefix, append-only, no table drop.
 --   ADR-001 — MAIN DB only.
 

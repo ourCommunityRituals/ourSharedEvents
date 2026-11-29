@@ -39,7 +39,12 @@ import { env, SELF, createExecutionContext, waitOnExecutionContext } from 'cloud
 import { linkVenue } from './helpers/link-venue';
 import { describe, test, expect, beforeAll, beforeEach } from 'vitest';
 import { route, type RouterEnv } from '../src/router';
-import { handleQrScan, qrScanTarget, type QrScanEnv } from '../src/handlers/qr-scan';
+import {
+  handleCrowdEntry,
+  handleQrScan,
+  qrScanTarget,
+  type QrScanEnv,
+} from '../src/handlers/qr-scan';
 import { openVotePass } from '../src/lib/vote-pass';
 import { EVENT_LIVE, EVENT_PUBLISHED_STATUS } from '../src/lib/event-live';
 import { runVoteFinalJob } from '../src/lib/vote-sets';
@@ -739,5 +744,61 @@ describe('OSE-2142 | a vote set follows its event status', () => {
     expect(await live('evt-vcode-unknown')).toBe(false);
     await run(`UPDATE events SET start_date = NULL, end_date = NULL WHERE id = ?`, NIGHT);
     expect(await live(NIGHT)).toBe(true);
+  });
+});
+
+// ── Link-out: a listing that takes nothing in takes no vote either ───────────
+// Owner, 2026-11-28 (lib/event-settings.ts, linkOut): the host keeps sign-up on
+// its own site and OurSharedEvents takes nothing in for the event. Born red on
+// two faults, each removed after: the `NOT linkOut` clause dropped from
+// EVENT_LIVE, and the `link_out` test dropped from the /q vote-code branch.
+
+describe('Link-out | a link-out listing takes no vote and sets no cookie', () => {
+  const linkOutOn = () =>
+    run(`UPDATE events SET settings_json = '{"linkOut":true}' WHERE id = ?`, NIGHT);
+
+  test('SECURITY | the vote code sets no cookie and mints no pass', async () => {
+    await openNight();
+    const code = await makeCode();
+    await linkOutOn();
+    const stamp = await voteCodeStamp(PEPPER, code.token, Date.now());
+    const res = await handleQrScan(
+      new Request(`${ORIGIN}/q/${code.token}?type=vote&w=${stamp}`, {
+        headers: { 'User-Agent': 'vote-code-test' },
+      }),
+      scanEnv(),
+      code.token,
+      true
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Set-Cookie')).toBeNull();
+    expect(passOf(res)).toBeNull();
+  });
+
+  test('SECURITY | the event is not live for any vote path, and no set opens', async () => {
+    expect(await one(`SELECT 1 AS hit WHERE ${EVENT_LIVE}`, NIGHT)).not.toBeNull();
+    await linkOutOn();
+    expect(await one(`SELECT 1 AS hit WHERE ${EVENT_LIVE}`, NIGHT)).toBeNull();
+    expect((await call('POST', vp(NIGHT), { played_by: 'object' })).status).toBe(201);
+    const song = await call('POST', vp(NIGHT, '/objects'), { kind: 'song', label: 'Song one' });
+    expect(song.status).toBe(201);
+    expect((await call('POST', vp(NIGHT, '/open'), { room_size: 200 })).status).not.toBe(200);
+    expect(await setState(NIGHT)).not.toBe('open');
+  });
+
+  test('SECURITY | the Online Pick entry sets no cookie and mints no pass', async () => {
+    await openNight();
+    expect((await call('POST', vp(NIGHT, '/online-pick'), { on: true })).status).toBe(200);
+    const enter = () =>
+      handleCrowdEntry(new Request(`${ORIGIN}/q/crowd/${NIGHT}`), scanEnv(), NIGHT);
+    // Before link-out the entry mints a pass and sets the cookie, so the check below is not empty.
+    const before = await enter();
+    expect(passOf(before)).not.toBeNull();
+    expect(before.headers.get('Set-Cookie')).not.toBeNull();
+    await linkOutOn();
+    const res = await enter();
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Set-Cookie')).toBeNull();
+    expect(passOf(res)).toBeNull();
   });
 });
