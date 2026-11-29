@@ -66,7 +66,7 @@ const REVIEWED_COLUMNS = [
   'rejected_reason',
   'created_at',
   'updated_at',
-  // OSE-2250 (migration 0130): how many sessions the run has. A schedule.
+  // OSE-2250 (migration 0131): how many sessions the run has. A schedule.
   'run_length',
 ].sort();
 

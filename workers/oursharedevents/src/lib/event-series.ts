@@ -58,7 +58,7 @@ export const SERIES_COLUMNS = [
   'rejected_reason',
   'created_at',
   'updated_at',
-  // OSE-2250 (migration 0130): how many meetings the run has. A schedule, not a
+  // OSE-2250 (migration 0131): how many meetings the run has. A schedule, not a
   // count of people.
   'run_length',
 ] as const;
@@ -84,7 +84,7 @@ export interface SeriesRow {
   detected_at: string | null;
   confirmed_at: string | null;
   rejected_reason: string | null;
-  /** OSE-2250; absent on a row read before migration 0130. */
+  /** OSE-2250; absent on a row read before migration 0131. */
   run_length?: number | null;
 }
 

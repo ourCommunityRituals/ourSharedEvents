@@ -77,7 +77,7 @@ export const vi: Record<MessageKey, string> = {
   'format.class': 'Lớp học',
   'series.partOf': 'Thuộc {name}',
   'series.next': 'Tiếp theo: {date}',
-  'session.ofCount': 'Buổi {n}/{count}',
+  'session.ofCount': 'Buổi {n} trong {count} buổi',
   'session.number': 'Buổi {n}',
   'series.skipped': 'Tuần này không có buổi nào. Chuỗi vẫn tiếp tục.',
   'countdown.now': 'Bắt đầu ngay',

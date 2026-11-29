@@ -18,7 +18,7 @@ http:
       value: "application/json"
   body:
     type: json
-    data: '{"attendance_mode":"in_person","location":"Session Fixture Hall","title":"Session numbers walk (staging, synthetic)","status":"active","is_published":false,"data_class":"synthetic","start_date":"2099-02-04","start_time":"18:00","timezone":"America/Chicago","event_format":"workshop","run_position":2}'
+    data: '{"attendance_mode":"in_person","location":"Session Fixture Hall","title":"Session numbers walk (staging, synthetic)","status":"active","event_type_id":"etr-rec-bocce","is_published":false,"data_class":"synthetic","start_date":"2099-02-04","start_time":"18:00","timezone":"America/Chicago","event_format":"workshop","run_position":2}'
   auth: inherit
 
 runtime:

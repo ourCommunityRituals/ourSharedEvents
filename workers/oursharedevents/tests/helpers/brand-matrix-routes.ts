@@ -536,6 +536,8 @@ export const ROUTE_EXEMPTIONS: Readonly<Record<string, string>> = {
     "A competition is not one of the matrix fixtures; its isolation is held by tests/competitions.spec.ts (leagues phase 1): a competition of another brand, its teams and its matches answer the same 404 as an unknown id, a list shows only the caller's brands, and a match may be placed only on a night of the competition's own brand.",
   '/api/v2/admin/addons':
     'Platform only (key actor or platform brand, AUD-3): a brand cannot read or turn on add-ons, its own or another. Held by tests/brand-addons.spec.ts (OSE-2232).',
+  '/api/v2/admin/vetting':
+    "Platform only (key actor or platform brand, AUD-3): a brand cannot read or set its own vetting, or another brand's. Held by tests/link-out-listing.spec.ts (owner 2026-11-28).",
   '/api/v2/admin/brands/:id/family-report':
     "A brand tree is not one of the matrix fixtures; its isolation is held by tests/family-report.spec.ts (OSE-2241): a brand is read only when it is in the caller's scope, so a venture's member, another company and the public and platform brands get the same 404 as an unknown brand.",
   '/api/v2/admin/brands/:id/family-report/mint-link':

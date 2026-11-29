@@ -178,7 +178,7 @@ export interface RoutableEvent {
   status?: string | null;
   is_published?: number | null;
   listed_from?: string | null;
-  /** OSE-2252: a skipped date of a series (migration 0131). Unset reads as not skipped. */
+  /** OSE-2252: a skipped date of a series (migration 0132). Unset reads as not skipped. */
   skipped_at?: string | null;
 }
 

@@ -2106,7 +2106,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 9
+      "testCount": 19
     },
     {
       "file": "workers/oursharedevents/tests/list-landing-language-golden.spec.ts",
@@ -4325,7 +4325,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch, createExecutionContext, waitOnExecutionContext",
-      "testCount": 28
+      "testCount": 31
     },
     {
       "file": "workers/oursharedevents/tests/vote-flood.spec.ts",

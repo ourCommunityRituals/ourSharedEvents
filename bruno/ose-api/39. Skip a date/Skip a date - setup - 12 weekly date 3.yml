@@ -18,7 +18,7 @@ http:
       value: "application/json"
   body:
     type: json
-    data: '{"attendance_mode":"in_person","location":"Skip Fixture Hall","title":"Skip a date walk 3 (staging, synthetic)","status":"active","is_published":false,"data_class":"synthetic","start_date":"2099-03-18","start_time":"18:00","timezone":"America/Chicago","event_format":"weekly"}'
+    data: '{"attendance_mode":"in_person","location":"Skip Fixture Hall","title":"Skip a date walk 3 (staging, synthetic)","status":"active","event_type_id":"etr-rec-bocce","is_published":false,"data_class":"synthetic","start_date":"2099-03-18","start_time":"18:00","timezone":"America/Chicago","event_format":"weekly"}'
   auth: inherit
 
 runtime:

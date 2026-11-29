@@ -1,4 +1,4 @@
--- Migration 0131: events.skipped_at — skip one date of a series without
+-- Migration 0132: events.skipped_at — skip one date of a series without
 -- ending the series (OSE-2252, owner 2026-11-28: "please execute 1-5", the
 -- five event-tracking gaps).
 --
@@ -14,9 +14,9 @@
 --
 -- Additive: one nullable column, no default, no row rewritten.
 --
--- Dry run before deploy: workers/oursharedevents/scripts/dry-run-0131-series-skip.sql
+-- Dry run before deploy: workers/oursharedevents/scripts/dry-run-0132-series-skip.sql
 --
 -- Rollback: revert the Worker and leave the column. The older Worker does not
--- read it, so a skipped date is listed again. See ROLLBACK_PLAN.md, 0131.
+-- read it, so a skipped date is listed again. See ROLLBACK_PLAN.md, 0132.
 
 ALTER TABLE events ADD COLUMN skipped_at TEXT;
