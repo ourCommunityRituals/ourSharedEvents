@@ -86,7 +86,7 @@ const PUBLIC_EVENT_COLUMNS = [
   // (migration 0129). A label the organizer picks; no person, no count. Read
   // through PUBLIC_EVENT_WORD_FIELDS, so only one of the five words is published.
   'event_format',
-  // OSE-2250 (migration 0130): which meeting of a run the event is, 1 to 999,
+  // OSE-2250 (migration 0131): which meeting of a run the event is, 1 to 999,
   // or null. A label the organizer writes ("Session 2 of 6"); not a count of
   // people, and its name is not count-shaped.
   'run_position',

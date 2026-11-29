@@ -1612,6 +1612,9 @@
           'event-sponsors': function (el) {
             if (window.changeEventSponsors) window.changeEventSponsors(argOf(el, 'event-id'), el.getAttribute('data-want-on') === '1', el);
           },
+          'event-link-out': function (el) {
+            if (window.changeEventLinkOut) window.changeEventLinkOut(argOf(el, 'event-id'), el.getAttribute('data-want-on') === '1', el);
+          },
           // OSE-2019: the Series card. Each action is one series route.
           'series-declare': function (el) {
             var v = function (x) { return document.getElementById(x).value; };
@@ -1622,7 +1625,7 @@
             var n = window.sessionValue ? window.sessionValue(raw) : null;
             if (n === false) {
               var m = document.getElementById('series-msg');
-              if (m) { m.textContent = 'The number of sessions is a whole number from 1 to 999, or empty.'; m.className = 'create-msg error'; }
+              if (m) { m.textContent = 'Type a number of sessions from 1 to 999, or leave it empty.'; m.className = 'create-msg error'; }
               return;
             }
             if (window.seriesWrite) window.seriesWrite(argOf(el, 'event-id'), 'PUT', '/sessions', { run_length: n }, el);
@@ -2926,7 +2929,7 @@
             // OSE-2250: which session this is, for a workshop or a class.
             var wizSession = window.createSessionValue ? window.createSessionValue('wizard') : null;
             if (wizSession === false) {
-              setMsg('The session number is a whole number from 1 to 999, or empty.', 'error');
+              setMsg('Type a session number from 1 to 999, or leave it empty.', 'error');
               return;
             }
             if (typeof wizSession === 'number') body.run_position = wizSession;
@@ -4295,6 +4298,18 @@
                that has to stay true after any toast is gone. -->
           <p class="event-status-explain" id="event-map-state" data-testid="event-map-state"></p>
           <div class="event-status-actions"><button type="button" class="btn btn-secondary event-status-btn" id="event-map-toggle" data-action="event-map" data-testid="event-map-toggle" hidden></button></div>
+          <!-- Link-out listing (owner 2026-11-28): a library, rec centre or any
+               host keeps sign-up on its own site. With the switch on, the
+               host's link is the event page's one button and this site takes
+               no sign-up, check-in or photo for the event. The server refuses
+               the switch without a clean https link (LINK_OUT_NEEDS_LINK). -->
+          <div class="form-field" id="event-link-out-setting" data-testid="event-link-out-setting" role="group" aria-labelledby="event-link-out-label" hidden>
+            <p class="event-status-explain" id="event-link-out-state" data-testid="event-link-out-state"></p>
+            <label for="event-link-out-url" id="event-link-out-label">Host's sign-up link (https)</label>
+            <input type="url" id="event-link-out-url" data-testid="event-link-out-url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="500" placeholder="https://" aria-describedby="event-link-out-hint" />
+            <p class="sub-line" id="event-link-out-hint" data-testid="event-link-out-hint">Tracking tags are taken off the link. It sends nothing until someone taps it.</p>
+            <div class="event-status-actions"><button type="button" class="btn btn-secondary event-status-btn" id="event-link-out-toggle" data-action="event-link-out" data-testid="event-link-out-toggle"></button></div>
+          </div>
           <p class="create-msg" id="event-status-msg" data-testid="event-status-msg" role="status" aria-live="polite"></p>
         </div>
       </div>
@@ -9964,6 +9979,7 @@
             var iso = e.startDateISO ? String(e.startDateISO) : '';
             var when = iso ? esc(new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + 'T12:00:00' : iso).toLocaleDateString()) : '—';
             var unlisted = e.status === 'active' && Number(e.is_published) === 0 ? ' <span class="muted-sm" title="Published, but kept off the public map and list">(unlisted)</span>' : '';
+            if (Number(e.link_out) === 1) unlisted += ' <span class="muted-sm" data-testid="event-link-out-tag" title="Sign-up happens on the host\u2019s own site">(link-out)</span>';
             // OSE-1355: only not-yet-public events preview (draft/ready); a published one has its real page.
             var preview = e.status === 'draft' || e.status === 'ready' ? '<a class="event-preview-link" data-testid="event-preview-link" href="/api/v2/admin/events/' + safeId + '/preview" target="_blank" rel="noopener">Preview</a>' : '';
             // A live event gets its live view in the same spot (counts only, admin-only).
@@ -10247,6 +10263,7 @@
           mapToggle.disabled = false;
           mapToggle.hidden = false;
         }
+        window.renderLinkOutSetting(e);
         var msg = document.getElementById('event-status-msg');
         if (msg) { msg.textContent = ''; msg.className = 'create-msg'; }
         card.hidden = false;
@@ -10280,6 +10297,96 @@
           if (failure) { m.textContent = failure; m.className = 'create-msg error'; }
           else {
             m.textContent = wantOn ? 'This event is now on the map.' : 'This event is off the map.' + (e.status === 'active' ? ' Its links and printed codes still open its page.' : '');
+            m.className = 'create-msg success';
+          }
+        }
+      };
+      /**
+       * Link-out listing (owner 2026-11-28) in words, from an admin list row.
+       * Opt-in: only a 1 from the list reads as on.
+       */
+      window.linkOutView = function (e) {
+        var on = Number(e.link_out) === 1;
+        return {
+          on: on,
+          text: on
+            ? "Link-out is on. People sign up only on the host's link below. This event takes no sign-ups, check-ins or photos here."
+            : "People sign up here. To send them to the host's own site instead, add the host's link and turn on link-out.",
+          actionLabel: on ? 'Turn off link-out' : 'Turn on link-out',
+          wantOn: !on,
+        };
+      };
+      window.renderLinkOutSetting = function (e) {
+        var box = document.getElementById('event-link-out-setting');
+        if (!box) return;
+        var view = window.linkOutView(e);
+        var state = document.getElementById('event-link-out-state');
+        var input = document.getElementById('event-link-out-url');
+        var toggle = document.getElementById('event-link-out-toggle');
+        if (state) state.textContent = view.text;
+        // .value, never markup: the stored link is shown as text only.
+        if (input) {
+          input.value = Number(e.what_url_enabled) === 1 && e.what_url ? String(e.what_url) : '';
+          input.readOnly = view.on;
+        }
+        if (toggle) {
+          toggle.textContent = view.actionLabel;
+          toggle.setAttribute('data-event-id', String(e.id));
+          toggle.setAttribute('data-want-on', view.wantOn ? '1' : '0');
+          toggle.disabled = false;
+        }
+        box.hidden = false;
+      };
+      /**
+       * Turn link-out on or off: one PUT. On sends the host's link with the
+       * switch, so the server checks both together; off names only the switch
+       * and keeps the link. The panel shows what the server answered.
+       */
+      window.changeEventLinkOut = async function (id, wantOn, btn) {
+        var e = window._oseList.byId[String(id)];
+        if (!e) return;
+        var failure = '';
+        var body;
+        if (wantOn) {
+          var input = document.getElementById('event-link-out-url');
+          var link = input ? String(input.value || '').trim() : '';
+          if (!/^https:\/\//i.test(link)) {
+            failure = "Add the host's sign-up link first. It must start with https://";
+          }
+          body = { what_url: link, what_url_enabled: true, settings: { linkOut: true } };
+        } else {
+          body = { settings: { linkOut: false } };
+        }
+        if (!failure) {
+          if (btn) btn.disabled = true;
+          try {
+            var res = await fetch('/api/v2/admin/events/' + encodeURIComponent(id), {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            var data = null;
+            try { data = await res.json(); } catch (x) { data = null; }
+            if (!res.ok || !data || !data.ok) {
+              throw new Error((data && (data.error || data.code)) || 'Could not change link-out (server said ' + res.status + ')');
+            }
+            if (!data.linkOut || typeof data.linkOut.on !== 'boolean') {
+              throw new Error('Could not confirm link-out. Reload the page to see what was saved.');
+            }
+            e.link_out = data.linkOut.on ? 1 : 0;
+            if (typeof data.what_url === 'string') { e.what_url = data.what_url; e.what_url_enabled = 1; }
+          } catch (err) {
+            failure = err && err.message ? err.message : 'Could not change link-out.';
+          }
+        }
+        window.renderEventStatus(id);
+        var m = document.getElementById('event-status-msg');
+        if (m) {
+          if (failure) { m.textContent = failure; m.className = 'create-msg error'; }
+          else {
+            m.textContent = Number(e.link_out) === 1
+              ? "Link-out is on. The event page's one button is the host's link."
+              : 'Link-out is off. People can sign up here again.';
             m.className = 'create-msg success';
           }
         }
@@ -10546,7 +10653,7 @@
         if (s) {
           var when = window.seriesScheduleText(s);
           summary.textContent = String(s.name || 'Series') + '.' + (when ? ' ' + when + '.' : '') +
-            (typeof s.run_length === 'number' ? ' ' + s.run_length + ' sessions.' : '');
+            (typeof s.run_length === 'number' ? ' ' + s.run_length + (s.run_length === 1 ? ' session.' : ' sessions.') : '');
           var setBox = byId('series-sessions-set');
           if (setBox) setBox.value = typeof s.run_length === 'number' ? String(s.run_length) : '';
           byId('series-sessions-save').setAttribute('data-event-id', String(e.id));
@@ -11357,7 +11464,7 @@
           // OSE-2250: which session this is, for a workshop or a class.
           const sessionVal = window.createSessionValue ? window.createSessionValue('create') : null;
           if (sessionVal === false) {
-            msg.textContent = 'The session number is a whole number from 1 to 999, or empty.';
+            msg.textContent = 'Type a session number from 1 to 999, or leave it empty.';
             msg.className = 'create-msg error';
             btn.disabled = false;
             btn.textContent = 'Create Event';

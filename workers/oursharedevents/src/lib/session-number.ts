@@ -2,7 +2,7 @@
  * "Session 2 of 6" (OSE-2250): which meeting of a run an event is, and how
  * many meetings the run has.
  *
- * `events.run_position` and `event_series.run_length` (migration 0130).
+ * `events.run_position` and `event_series.run_length` (migration 0131).
  * Both are optional labels the organizer writes; NULL is "not said". Neither
  * holds a person or a count of people: the run's length is a schedule, not an
  * attendance figure, so it is published as written (no under-5 floor applies).
@@ -49,7 +49,7 @@ export function withinCount(
 }
 
 export const SESSION_ABOVE_COUNT_MESSAGE =
-  'The session number is above the number of sessions in its series';
+  'This session number is above the number of sessions in the series. Raise the number of sessions first.';
 
 /** A stored value as the page reads it: a whole number from 1 to 999, else not said. */
 export function sessionOf(v: unknown): number | null {

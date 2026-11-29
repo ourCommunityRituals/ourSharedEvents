@@ -22,6 +22,7 @@ import { renderEventNav } from '../lib/event-nav';
 import { formatEventPrice } from '../lib/event-price';
 import { validateLogoUrl } from '../lib/sponsor-logo';
 import { outboundLink } from '../lib/outbound-link';
+import { isVettedFor } from '../lib/brand-vetting';
 import { isLinkOut, parseEventSettings } from '../lib/event-settings';
 import { sponsorTitle, sponsorCardPath } from '../lib/sponsor-card';
 import { fetchSponsorTitles } from '../lib/sponsor-titles';
@@ -661,7 +662,7 @@ export interface PublicEventRow {
   where_address: string | null;
   /** 0108 (OSE-2012): 'in_person', 'online' or 'both'. */
   attendance_mode?: string | null;
-  /** OSE-2250 (migration 0130): which meeting of a run, or null. */
+  /** OSE-2250 (migration 0131): which meeting of a run, or null. */
   run_position?: number | null;
   // OSE-664: rich WHO / WHAT supply for the pre-event funnel.
   who_story: string | null;
@@ -675,6 +676,11 @@ export interface PublicEventRow {
   what_url_type: string | null;
   /** 0085 per-event settings; read here only for `linkOut` (lib/event-settings.ts). */
   settings_json?: string | null;
+  /**
+   * Set after the read, for a link-out listing only: 1 while the event's brand
+   * is vetted for link-out (lib/brand-vetting.ts). Anything else shows no link.
+   */
+  link_out_vetted?: number;
   // OSE-2196 (owner 2026-11-19, "it should resolve to the H3"): the page reads
   // the event's cells, never its stored lat and lon. Directions go to the
   // res-9 cell's point (lib/cell-point.ts, lib/geo-link.ts eventDirections).
@@ -766,6 +772,18 @@ function whatLinkOut(
   return { url, label: msg(lang, `what.${key}`) };
 }
 
+/**
+ * Owner 2026-11-28: the host's link shows only while the brand is vetted for
+ * link-out. Re-checked on every render, so revoking vetting takes the button
+ * off at once; the forms stay closed either way (router.ts reads the switch
+ * alone). One read, and only for a link-out listing; a failure reads as not
+ * vetted.
+ */
+async function markLinkOutVetting(db: D1Database, row: PublicEventRow): Promise<void> {
+  row.link_out_vetted =
+    rowIsLinkOut(row) && (await isVettedFor(db, row.brand_id, 'link_out')) ? 1 : 0;
+}
+
 /** Is this row a link-out listing (owner 2026-11-28, lib/event-settings.ts)? */
 function rowIsLinkOut(row: PublicEventRow): boolean {
   return isLinkOut(parseEventSettings(row.settings_json));
@@ -808,10 +826,18 @@ function preWhatParts(
  * line shows. In the admin draft preview the button is inert, like the others.
  */
 function renderLinkOutChoice(row: PublicEventRow, lang: Lang, inert: boolean): string {
-  const out = whatLinkOut(row.what_url, row.what_url_enabled, row.what_url_type, lang);
+  const out =
+    row.link_out_vetted === 1
+      ? whatLinkOut(row.what_url, row.what_url_enabled, row.what_url_type, lang)
+      : null;
   const note = `<p class="ose-choice-note" id="choice-note-link-out" data-testid="event-link-out-note">${msg(lang, 'linkOut.note')}</p>`;
+  // The link's site, under the button, so a visitor sees where it goes before
+  // tapping. The host name as the URL parser gives it (punycode stays as is).
+  const domain = out
+    ? `<p class="ose-choice-note" data-testid="event-link-out-domain">${esc(new URL(out.url).hostname)}</p>\n      `
+    : '';
   const button = out
-    ? `<a class="ose-choice-btn ose-choice-primary" data-testid="event-link-out"${inert ? ' data-preview-inert="true" aria-disabled="true"' : ` href="${esc(out.url)}" target="_blank" rel="noopener noreferrer nofollow"`} aria-describedby="choice-note-link-out">${out.label}</a>\n      `
+    ? `<a class="ose-choice-btn ose-choice-primary" data-testid="event-link-out"${inert ? ' data-preview-inert="true" aria-disabled="true"' : ` href="${esc(out.url)}" target="_blank" rel="noopener noreferrer nofollow"`} aria-describedby="choice-note-link-out">${out.label}</a>\n      ${domain}`
     : '';
   return `<section class="ose-choices" data-testid="event-choices-link-out" data-listing="link-out" aria-label="${esc(msg(lang, 'choices.heading'))}">
     <div class="ose-choice">
@@ -2633,6 +2659,7 @@ export async function handlePublicEventPage(
   if (!row) {
     return eventClosedPage(request, pathLang, 'notFound');
   }
+  await markLinkOutVetting(env.DB, row);
 
   // State-machine gate: a draft or ready event is NOT renderable to public.
   // 404 (not 403) so an attacker can't probe to discover unpublished events.
@@ -2899,6 +2926,7 @@ export async function handleAdminEventPreviewPage(
       'This admin preview link no longer points to an event.'
     );
   }
+  await markLinkOutVetting(env.DB, row);
 
   const status = (row.status || 'draft').toLowerCase();
   // Live: the public page IS the preview, on the map or off it (a live event's

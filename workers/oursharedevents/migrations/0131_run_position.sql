@@ -1,4 +1,4 @@
--- Migration 0130: events.run_position and event_series.run_length —
+-- Migration 0131: events.run_position and event_series.run_length —
 -- "Session 2 of 6" for workshops and classes (OSE-2250, owner 2026-11-28:
 -- "please execute 1-5", the five event-tracking gaps).
 --
@@ -16,10 +16,10 @@
 --
 -- Additive: two nullable columns, no default, no row rewritten.
 --
--- Dry run before deploy: workers/oursharedevents/scripts/dry-run-0130-run-position.sql
+-- Dry run before deploy: workers/oursharedevents/scripts/dry-run-0131-run-position.sql
 --
 -- Rollback: revert the Worker and leave both columns. The older Worker does
--- not read them. See ROLLBACK_PLAN.md, 0130.
+-- not read them. See ROLLBACK_PLAN.md, 0131.
 
 ALTER TABLE events ADD COLUMN run_position INTEGER
   CHECK (run_position IS NULL OR (run_position >= 1 AND run_position <= 999));

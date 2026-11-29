@@ -434,11 +434,17 @@ describe('OSE-1357 p2 | fat-finger + abuse refusals (clear 400s, nothing written
   });
 
   test('a hostile-but-https target is stored and returned verbatim as DATA (rendering keeps it text)', async () => {
-    const hostile = 'https://x.example/"><img src=x onerror=alert(1)>';
+    // No spaces: a target with a space or control character is refused
+    // outright (lib/outbound-link.ts, owner 2026-11-28), checked below.
+    const hostile = 'https://x.example/"><img/src=x/onerror=alert(1)>';
     const { status, body } = await putCodes({
       codes: [{ kind: 'donation', target_url: hostile }],
     });
     expect(status).toBe(200);
     expect(body.codes.find((c) => c.kind === 'donation')!.target_url).toBe(hostile);
+    const spaced = await putCodes({
+      codes: [{ kind: 'donation', target_url: 'https://x.example/"><img src=x onerror=alert(1)>' }],
+    });
+    expect(spaced.status).toBe(400);
   });
 });

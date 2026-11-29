@@ -719,7 +719,7 @@ describe('8. the public projection gained attendance_mode and nothing else', () 
 
   // OSE-2197 (v2.0.0) later took lat and lon out; v2.1.0 (migration 0129,
   // owner 2026-11-28) added event_format, a fixed word; v2.2.0 (migration
-  // 0130, OSE-2250) added run_position, the organizer's session number.
+  // 0131, OSE-2250) added run_position, the organizer's session number.
   const REMOVED_SINCE = new Set(['lat', 'lon']);
   const ADDED_SINCE = ['event_format', 'run_position'];
 

@@ -1,4 +1,4 @@
--- Dry run for migration 0130 (events.run_position, event_series.run_length;
+-- Dry run for migration 0131 (events.run_position, event_series.run_length;
 -- OSE-2250).
 --
 -- READ ONLY: four SELECTs, no write. CI runs it before applying the migration
@@ -15,7 +15,7 @@ SELECT COUNT(*) AS events_without_session FROM events;
 
 SELECT COUNT(*) AS series_without_count FROM event_series;
 
--- 2. Neither column may exist yet. A 1 here means 0130 already ran.
+-- 2. Neither column may exist yet. A 1 here means 0131 already ran.
 SELECT COUNT(*) AS run_position_already_there
   FROM pragma_table_info('events')
  WHERE name = 'run_position';

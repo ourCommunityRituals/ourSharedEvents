@@ -76,7 +76,7 @@ export const tr: Record<MessageKey, string> = {
   'format.class': 'Kurs',
   'series.partOf': '{name} serisinin parçası',
   'series.next': 'Sonraki: {date}',
-  'session.ofCount': 'Oturum {n} / {count}',
+  'session.ofCount': '{count} oturumdan {n}.',
   'session.number': 'Oturum {n}',
   'countdown.now': 'Şimdi başlıyor',
   'countdown.today': 'Bugün başlıyor',

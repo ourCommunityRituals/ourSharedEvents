@@ -149,6 +149,8 @@
  *   PUT    /api/v2/admin/events/:id/layouts → save a layout from a .md skin file {markdown} (auth, audited, OSE-2232)
  *   GET    /api/v2/admin/addons?brand_id= → a brand's paid add-ons (platform only, OSE-2232)
  *   PUT    /api/v2/admin/addons → turn a brand's add-on on or off {brand_id, addon, on} (platform only, audited, OSE-2232)
+ *   GET    /api/v2/admin/vetting?brand_id= → what a brand is vetted for (platform only, owner 2026-11-28)
+ *   PUT    /api/v2/admin/vetting → vet a brand for a capability or revoke it {brand_id, capability, tier, on} (platform only, audited)
  *   GET    /api/v2/admin/events/:id/poster-bundle  → poster bundle for draft/ready/live, no-store (auth)
  *
  *   Competitions: leagues, seasons and their matches (leagues phase 1, OSE-525/526/527/529):
@@ -413,6 +415,7 @@ import {
 import { handleAdminEventLivePage } from './handlers/live-monitor';
 import { handleAdminVoteScreenPage } from './handlers/vote-screen';
 import { handleAdminAddons } from './handlers/brand-addons';
+import { handleAdminVetting } from './handlers/brand-vetting';
 import { handleAdminLayouts } from './handlers/layouts';
 import {
   handlePublicPage,
@@ -1350,6 +1353,28 @@ export async function route(
     }
     const res = await handleAdminAddons(request, env);
     if (method === 'PUT') _audit(reqId, 'ADDON_SET', _auditOutcome(res), 'platform', pathname);
+    return res;
+  }
+
+  // GET/PUT /api/v2/admin/vetting — owner 2026-11-28. Which capabilities the
+  // company has vetted a brand for (today 'link_out'). Platform only; a refusal
+  // is audited here, and each change is audited with what changed by the handler.
+  if (pathname === '/api/v2/admin/vetting' && (method === 'GET' || method === 'PUT')) {
+    const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
+    const deny = await requireAdmin(request, env, reqId);
+    if (deny) {
+      if (method === 'PUT') _audit(reqId, 'BRAND_VETTING_SET', 'denied', 'platform', pathname);
+      return deny;
+    }
+    const offPlatform = await _platformOnly(reqId);
+    if (offPlatform) {
+      if (method === 'PUT') _audit(reqId, 'BRAND_VETTING_SET', 'denied', 'platform', pathname);
+      return offPlatform;
+    }
+    const res = await handleAdminVetting(request, env, _actor, reqId);
+    if (method === 'PUT' && res.status !== 200) {
+      _audit(reqId, 'BRAND_VETTING_SET', _auditOutcome(res), 'platform', pathname);
+    }
     return res;
   }
 
