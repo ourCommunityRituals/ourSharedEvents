@@ -76,6 +76,8 @@ export const hi: Record<MessageKey, string> = {
   'format.class': 'क्लास',
   'series.partOf': '{name} का हिस्सा',
   'series.next': 'अगला: {date}',
+  'session.ofCount': '{count} में से सत्र {n}',
+  'session.number': 'सत्र {n}',
   'countdown.now': 'अभी शुरू हो रहा है',
   'countdown.today': 'आज शुरू होगा',
   'countdown.tomorrow': 'कल शुरू होगा',

@@ -1,0 +1,37 @@
+info:
+  name: "Session numbers | refuse | a length below a number in use is refused"
+  type: http
+  seq: 13
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/session-number.spec.ts.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v2/admin/events/{{sessionEventId}}/series/sessions"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"run_length":1}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Session numbers refuse: 409 below the session in use', function () {
+          expect(res.getStatus()).to.eql(409);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

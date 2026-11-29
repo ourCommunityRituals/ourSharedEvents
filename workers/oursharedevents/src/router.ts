@@ -113,6 +113,7 @@
  *   POST   /api/v2/admin/events/:id/series → declare a series anchored on this event: name, cadence, day, hour; `event_ids` join it (auth, audited)
  *   PUT    /api/v2/admin/events/:id/series → attach this event to a confirmed series of its brand (auth, audited)
  *   DELETE /api/v2/admin/events/:id/series → detach this event from its series (auth, audited)
+ *   PUT    /api/v2/admin/events/:id/series/sessions → set or clear how many sessions the event's series has (auth, audited, OSE-2250)
  *   POST   /api/v2/admin/events/:id/series/confirm → accept a detector suggestion (auth, audited)
  *   POST   /api/v2/admin/events/:id/series/reject  → turn a detector suggestion down (auth, audited)
  *   GET    /api/v2/admin/events/:id/booths → the event's booths, in use first, then by sort and number (auth, OSE-1998, OSE ADR-034)
@@ -373,6 +374,7 @@ import {
   handleDetachEventSeries,
   handleGetEventSeries,
   handleListBrandSeries,
+  handleSetSeriesSessionCount,
   handleRejectEventSeries,
 } from './handlers/event-series';
 import {
@@ -1775,6 +1777,30 @@ export async function route(
           ? await handleAttachEventSeries(request, env, seriesEventId)
           : await handleDetachEventSeries(request, env, seriesEventId);
     if (action) _audit(reqId, action, _auditOutcome(response), 'event', seriesEventId);
+    return response;
+  }
+
+  // PUT /api/v2/admin/events/:id/series/sessions — OSE-2250: how many sessions
+  // the event's own series has. The event is brand-scoped by
+  // guardAdminObjectScope; the handler reads the series through it. Audited.
+  const seriesSessionsMatch = pathname.match(
+    /^\/api\/v2\/admin\/events\/([^/]+)\/series\/sessions$/
+  );
+  if (seriesSessionsMatch && method === 'PUT') {
+    const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
+    const authRes = await requireAdmin(request, env, reqId);
+    if (authRes) {
+      _audit(reqId, 'SET_SERIES_SESSION_COUNT', 'denied', 'event', seriesSessionsMatch[1]);
+      return authRes;
+    }
+    const response = await handleSetSeriesSessionCount(request, env, seriesSessionsMatch[1]);
+    _audit(
+      reqId,
+      'SET_SERIES_SESSION_COUNT',
+      _auditOutcome(response),
+      'event',
+      seriesSessionsMatch[1]
+    );
     return response;
   }
 

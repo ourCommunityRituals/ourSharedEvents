@@ -119,10 +119,11 @@ const EXPECTED = {
   day_of_week: 1,
   hour_of_day: 17,
   next: null,
+  run_length: null,
 };
 
 describe('GET /api/v2/events/:id carries the event’s confirmed series', () => {
-  test('an event on a confirmed series carries exactly the six fields', async () => {
+  test('an event on a confirmed series carries exactly the seven fields', async () => {
     const res = await get(`/api/v2/events/${ON}`);
     expect(res.status).toBe(200);
     expect(res.json.series).toEqual(EXPECTED);
@@ -173,7 +174,7 @@ describe('GET /api/v2/events carries a series map beside the items', () => {
 });
 
 describe('what the public series object can never carry', () => {
-  test('the field list is the five and next, and none is a state, a time, a reason or a count', () => {
+  test('the field list is the five, next and run_length, and none is a state, a time, a reason or a count', () => {
     expect([...PUBLIC_SERIES_FIELDS]).toEqual([
       'id',
       'name',
@@ -181,6 +182,7 @@ describe('what the public series object can never carry', () => {
       'day_of_week',
       'hour_of_day',
       'next',
+      'run_length',
     ]);
   });
 
@@ -274,5 +276,60 @@ describe('series.next: the next live date on the series', () => {
     expect(html).toContain('Part of <strong>&lt;b&gt;Trivia&lt;/b&gt; &amp; co</strong>');
     expect(html).not.toContain('<b>Trivia</b>');
     expect(html).toMatch(new RegExp(`data-testid="event-series-next" href="/events/${NEXT1}"`));
+  });
+});
+
+// OSE-2250: "Session 2 of 6". The event's place and the run's length are
+// labels the organizer writes: no person, no count of people.
+describe('run_position and run_length: "Session 2 of 6" on the public side', () => {
+  // Its own event: the public read of ON is cached by earlier tests in this file.
+  const SESS = 'evt-pubser-session';
+
+  async function page(id: string): Promise<string> {
+    const ctx = createExecutionContext();
+    const res = await route(
+      new Request(`https://ose.test/events/${id}`, {
+        headers: { 'CF-Connecting-IP': `203.0.113.${nextIp++ % 250}` },
+      }),
+      routerEnv,
+      ctx
+    );
+    await waitOnExecutionContext(ctx);
+    return res.text();
+  }
+
+  beforeEach(async () => {
+    await tenv.DB.prepare(
+      `UPDATE event_series SET run_length = 6 WHERE id = 'srs-pubser-ok'`
+    ).run();
+    await tenv.DB.prepare(
+      `INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, series_id, run_position)
+       VALUES (?, ?, ?, ?, 'active', 1, '2099-07-01', '2099-07-01', 'America/Chicago', 'srs-pubser-ok', 2)`
+    )
+      .bind(SESS, BRAND_A, `Public series fixture ${SESS}`, SESS)
+      .run();
+  });
+
+  test('the event read carries run_position and the series its run_length', async () => {
+    const res = await get(`/api/v2/events/${SESS}`);
+    expect(res.json.series.run_length).toBe(6);
+    expect(res.json.item.run_position).toBe(2);
+  });
+
+  test('the page says "Session 2 of 6"', async () => {
+    const html = await page(SESS);
+    expect(html).toContain('data-testid="event-session"');
+    expect(html).toContain('Session 2 of 6');
+  });
+
+  test('no length on the series: the page says "Session 2"; no number: no line', async () => {
+    await tenv.DB.prepare(
+      `UPDATE event_series SET run_length = NULL WHERE id = 'srs-pubser-ok'`
+    ).run();
+    const html = await page(SESS);
+    expect(html).toContain('Session 2');
+    expect(html).not.toContain('Session 2 of');
+    await tenv.DB.prepare(`UPDATE events SET run_position = NULL WHERE id = ?`).bind(SESS).run();
+    expect(await page(SESS)).not.toContain('data-testid="event-session"');
   });
 });

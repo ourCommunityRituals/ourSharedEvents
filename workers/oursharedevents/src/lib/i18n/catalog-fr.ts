@@ -77,6 +77,8 @@ export const fr: Record<MessageKey, string> = {
   'format.class': 'Cours',
   'series.partOf': 'Fait partie de {name}',
   'series.next': 'Prochaine : {date}',
+  'session.ofCount': 'Séance {n} sur {count}',
+  'session.number': 'Séance {n}',
   'countdown.now': 'Commence maintenant',
   'countdown.today': 'Commence aujourd’hui',
   'countdown.tomorrow': 'Commence demain',

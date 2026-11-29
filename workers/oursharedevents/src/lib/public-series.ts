@@ -24,6 +24,8 @@
 // Fails to empty, as the sponsor titles do: an event read without its series is
 // correct, a public read that errors because of it is not.
 
+import { sessionOf } from './session-number';
+
 /** Every field a public series object carries. Additions are decisions. */
 export const PUBLIC_SERIES_FIELDS = [
   'id',
@@ -32,6 +34,7 @@ export const PUBLIC_SERIES_FIELDS = [
   'day_of_week',
   'hour_of_day',
   'next',
+  'run_length',
 ] as const;
 
 /** The next live date on a series: a public event of the same brand. Three fields. */
@@ -49,6 +52,11 @@ export interface PublicSeries {
   hour_of_day: number | null;
   /** OSE-2251: the next live date after this one and after now, or null. */
   next: PublicSeriesNext | null;
+  /**
+   * OSE-2250: how many sessions the run has (`event_series.run_length`), or
+   * null when not said. A schedule the organizer wrote, never a count of people.
+   */
+  run_length: number | null;
 }
 
 /** One event on a series, as the next-date picker reads it. */
@@ -59,8 +67,10 @@ export interface SeriesDate {
   starts_at: string | null;
 }
 
-interface PublicSeriesRow extends Omit<PublicSeries, 'next'>, Omit<SeriesDate, 'id'> {
+interface PublicSeriesRow
+  extends Omit<PublicSeries, 'next' | 'run_length'>, Omit<SeriesDate, 'id'> {
   event_id: string;
+  run_length: number | null;
 }
 
 /**
@@ -108,7 +118,7 @@ export function pickNextInSeries(
 // (tests/e2e/0-architecture/tenant-isolation.invariant.spec.ts). Both carry the
 // same two rules: `confirmed` only, and the anchor in the event's own brand.
 const PUBLIC_SERIES_BY_BRAND_SQL = `SELECT e.id AS event_id, es.id AS id, es.series_name AS name, es.cadence AS cadence,
-          es.day_of_week AS day_of_week, es.hour_of_day AS hour_of_day,
+          es.day_of_week AS day_of_week, es.hour_of_day AS hour_of_day, es.run_length AS run_length,
           e.status AS status, e.start_date AS start_date, e.starts_at AS starts_at
      FROM events e
      JOIN event_series es ON es.id = e.series_id
@@ -117,7 +127,7 @@ const PUBLIC_SERIES_BY_BRAND_SQL = `SELECT e.id AS event_id, es.id AS id, es.ser
     LIMIT 1000`;
 
 const PUBLIC_SERIES_OF_EVENT_SQL = `SELECT e.id AS event_id, es.id AS id, es.series_name AS name, es.cadence AS cadence,
-          es.day_of_week AS day_of_week, es.hour_of_day AS hour_of_day,
+          es.day_of_week AS day_of_week, es.hour_of_day AS hour_of_day, es.run_length AS run_length,
           e.status AS status, e.start_date AS start_date, e.starts_at AS starts_at, e.brand_id AS brand_id
      FROM events e
      JOIN event_series es ON es.id = e.series_id
@@ -142,6 +152,7 @@ function toPublicSeries(row: PublicSeriesRow, next: PublicSeriesNext | null): Pu
     day_of_week: row.day_of_week,
     hour_of_day: row.hour_of_day,
     next,
+    run_length: sessionOf(row.run_length),
   };
 }
 

@@ -87,6 +87,8 @@ export const pl: Record<MessageKey, string> = {
   'format.class': 'Zajęcia',
   'series.partOf': 'Część cyklu {name}',
   'series.next': 'Następne: {date}',
+  'session.ofCount': 'Spotkanie {n} z {count}',
+  'session.number': 'Spotkanie {n}',
   'countdown.now': 'Zaczyna się teraz',
   'countdown.today': 'Zaczyna się dzisiaj',
   'countdown.tomorrow': 'Zaczyna się jutro',

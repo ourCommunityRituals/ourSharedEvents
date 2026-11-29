@@ -1,0 +1,30 @@
+info:
+  name: "Session numbers | page | the event page says Session 2 of 6"
+  type: http
+  seq: 31
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/session-number.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/events/{{sessionEventId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const html = String(res.getBody() || '');
+        test('Session numbers page: Session 2 of 6', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(html).to.include('data-testid="event-session"');
+          expect(html).to.include('Session 2 of 6');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

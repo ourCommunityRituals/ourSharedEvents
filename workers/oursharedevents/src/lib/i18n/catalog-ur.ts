@@ -76,6 +76,8 @@ export const ur: Record<MessageKey, string> = {
   'format.class': 'کلاس',
   'series.partOf': '{name} کا حصہ',
   'series.next': 'اگلا: {date}',
+  'session.ofCount': '{count} میں سے سیشن {n}',
+  'session.number': 'سیشن {n}',
   'countdown.now': 'ابھی شروع',
   'countdown.today': 'آج شروع',
   'countdown.tomorrow': 'کل شروع',
