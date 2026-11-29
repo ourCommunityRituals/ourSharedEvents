@@ -251,7 +251,7 @@ Milestone verification reports and staging signoff.
 | [`/CONTRIBUTING.md`](../CONTRIBUTING.md) | Contribution guidelines                         |
 | [`/specs/`](../specs/)                   | Structured specs (JSON, YAML, MMD)              |
 | [`/.claude/`](../.claude/)               | Claude workspace config and skills              |
-| [`/archive/`](../archive/)               | Historical docs, legacy code, analysis reports  |
+| [`ARCHIVE.md`](ARCHIVE.md)               | Where the old archive/ folder sits in history   |
 | [`/tests/`](../tests/)                   | Test framework documentation                    |
 
 ---

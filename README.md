@@ -193,7 +193,7 @@ schemas/                      # JSON schema definitions
 specs/                        # Test specifications
 tests/                        # Vitest + Playwright test suites
 bruno/                        # Bruno API + pages contract collections, fixtures/ = staging SQL seeds
-archive/                      # Legacy GAS/NUSDK code (preserved, not deployed)
+docs/ARCHIVE.md               # Where the old archive/ (GAS/NUSDK code) sits in git history
 
 STORIES.md                    # Story registry — synced with Linear
 API_CONTRACT.md               # API envelope and contract specification
