@@ -114,6 +114,8 @@
  *   PUT    /api/v2/admin/events/:id/series → attach this event to a confirmed series of its brand (auth, audited)
  *   DELETE /api/v2/admin/events/:id/series → detach this event from its series (auth, audited)
  *   PUT    /api/v2/admin/events/:id/series/sessions → set or clear how many sessions the event's series has (auth, audited, OSE-2250)
+ *   POST   /api/v2/admin/events/:id/series/skip → skip this one date of its series; the series goes on (auth, audited, OSE-2252)
+ *   DELETE /api/v2/admin/events/:id/series/skip → bring a skipped date back (auth, audited, OSE-2252)
  *   POST   /api/v2/admin/events/:id/series/confirm → accept a detector suggestion (auth, audited)
  *   POST   /api/v2/admin/events/:id/series/reject  → turn a detector suggestion down (auth, audited)
  *   GET    /api/v2/admin/events/:id/booths → the event's booths, in use first, then by sort and number (auth, OSE-1998, OSE ADR-034)
@@ -375,6 +377,7 @@ import {
   handleGetEventSeries,
   handleListBrandSeries,
   handleSetSeriesSessionCount,
+  handleSkipSeriesDate,
   handleRejectEventSeries,
 } from './handlers/event-series';
 import {
@@ -1801,6 +1804,28 @@ export async function route(
       'event',
       seriesSessionsMatch[1]
     );
+    return response;
+  }
+
+  // POST / DELETE /api/v2/admin/events/:id/series/skip — OSE-2252: skip one
+  // date of a series, or bring it back. The event is brand-scoped by
+  // guardAdminObjectScope; the handler reads the series through it. Audited.
+  const seriesSkipMatch = pathname.match(/^\/api\/v2\/admin\/events\/([^/]+)\/series\/skip$/);
+  if (seriesSkipMatch && (method === 'POST' || method === 'DELETE')) {
+    const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
+    const action = method === 'POST' ? 'SKIP_SERIES_DATE' : 'UNSKIP_SERIES_DATE';
+    const authRes = await requireAdmin(request, env, reqId);
+    if (authRes) {
+      _audit(reqId, action, 'denied', 'event', seriesSkipMatch[1]);
+      return authRes;
+    }
+    const response = await handleSkipSeriesDate(
+      request,
+      env,
+      seriesSkipMatch[1],
+      method === 'POST'
+    );
+    _audit(reqId, action, _auditOutcome(response), 'event', seriesSkipMatch[1]);
     return response;
   }
 

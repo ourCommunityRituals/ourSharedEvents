@@ -1,0 +1,13 @@
+info:
+  name: Skip a date
+  type: folder
+request: {}
+docs: |-
+  OSE-2252. Skip one date of a series without ending it: POST .../series/skip
+  marks the date, DELETE brings it back. A skipped date is never the series'
+  "Next:" date, and its own page says there is no session that week. The
+  series and its other dates are untouched.
+
+  No fixture. Three synthetic, unlisted weekly dates are made (seq 10 to 12);
+  the first anchors the series. At the end the second and third are deleted,
+  and the first is detached and archived (a series anchor is never deleted).

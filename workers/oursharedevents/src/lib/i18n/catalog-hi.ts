@@ -78,6 +78,7 @@ export const hi: Record<MessageKey, string> = {
   'series.next': 'अगला: {date}',
   'session.ofCount': '{count} में से सत्र {n}',
   'session.number': 'सत्र {n}',
+  'series.skipped': 'इस सप्ताह कोई सत्र नहीं है। श्रृंखला जारी रहेगी।',
   'countdown.now': 'अभी शुरू हो रहा है',
   'countdown.today': 'आज शुरू होगा',
   'countdown.tomorrow': 'कल शुरू होगा',

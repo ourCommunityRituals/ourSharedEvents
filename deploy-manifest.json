@@ -15,7 +15,7 @@
         "_status": "ARCHIVED",
         "_archivedDate": "2025-12-13",
         "_story": "Story 5.3: Decommission Apps Script Project",
-        "_note": "GAS backend has been archived. All traffic now served by Cloudflare Workers. See archive/gas/README.md for restoration instructions.",
+        "_note": "GAS backend has been archived. All traffic now served by Cloudflare Workers. See docs/ARCHIVE.md for where it sits in git history and how to restore it.",
         "_security": "Script IDs and deployment IDs redacted from version control. Retrieve from Cloudflare/GAS dashboard or team password manager.",
         "scriptId": "REDACTED",
         "deploymentId": "REDACTED",
@@ -88,7 +88,7 @@
         "_status": "ARCHIVED",
         "_archivedDate": "2025-12-13",
         "_story": "Story 5.3: Decommission Apps Script Project",
-        "_note": "GAS backend has been archived. All traffic now served by Cloudflare Workers. See archive/gas/README.md for restoration instructions.",
+        "_note": "GAS backend has been archived. All traffic now served by Cloudflare Workers. See docs/ARCHIVE.md for where it sits in git history and how to restore it.",
         "_security": "Script IDs and deployment IDs redacted from version control. Retrieve from Cloudflare/GAS dashboard or team password manager.",
         "scriptId": "REDACTED",
         "deploymentId": "REDACTED",
@@ -221,8 +221,8 @@
     "_comment": "Story 5.3: GAS backend retirement tracking",
     "status": "ARCHIVED",
     "archivedDate": "2025-12-13",
-    "archiveLocation": "archive/gas/",
-    "restorationGuide": "archive/gas/README.md",
+    "archiveLocation": "git history at afbddf2bbd33c17bba54262ec0ed5c619214ce4d:archive/gas/",
+    "restorationGuide": "docs/ARCHIVE.md",
     "reason": "Migration to Cloudflare Workers complete - all APIs now Worker-native"
   }
 }

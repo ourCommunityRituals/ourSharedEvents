@@ -78,6 +78,7 @@ export const bn: Record<MessageKey, string> = {
   'series.next': 'পরবর্তী: {date}',
   'session.ofCount': '{count}টির মধ্যে সেশন {n}',
   'session.number': 'সেশন {n}',
+  'series.skipped': 'এই সপ্তাহে কোনো সেশন নেই। সিরিজ চলবে।',
   'countdown.now': 'এখনই শুরু',
   'countdown.today': 'আজ শুরু',
   'countdown.tomorrow': 'কাল শুরু',
