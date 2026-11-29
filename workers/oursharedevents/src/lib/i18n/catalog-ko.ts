@@ -78,6 +78,7 @@ export const ko: Record<MessageKey, string> = {
   'series.next': '다음: {date}',
   'session.ofCount': '{count}회 중 {n}회차',
   'session.number': '{n}회차',
+  'series.skipped': '이번 주는 쉽니다. 시리즈는 계속됩니다.',
   'countdown.now': '곧 시작',
   'countdown.today': '오늘 시작',
   'countdown.tomorrow': '내일 시작',

@@ -78,6 +78,7 @@ export const zh_hant: Record<MessageKey, string> = {
   'series.next': '下一場：{date}',
   'session.ofCount': '第 {n} 節，共 {count} 節',
   'session.number': '第 {n} 節',
+  'series.skipped': '本週暫停一次。系列活動照常繼續。',
   'countdown.now': '即將開始',
   'countdown.today': '今天開始',
   'countdown.tomorrow': '明天開始',

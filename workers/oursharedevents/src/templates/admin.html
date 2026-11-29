@@ -1630,6 +1630,10 @@
             }
             if (window.seriesWrite) window.seriesWrite(argOf(el, 'event-id'), 'PUT', '/sessions', { run_length: n }, el);
           },
+          'series-skip': function (el) {
+            var back = el.getAttribute('data-skipped') === '1';
+            if (window.seriesWrite) window.seriesWrite(argOf(el, 'event-id'), back ? 'DELETE' : 'POST', '/skip', null, el);
+          },
           'series-detach': function (el) {
             if (window.seriesWrite) window.seriesWrite(argOf(el, 'event-id'), 'DELETE', '', null, el);
           },
@@ -5556,6 +5560,11 @@
         </div>
         <div class="flex-row">
           <button type="button" class="btn btn-secondary" id="series-sessions-save" data-action="series-sessions" data-testid="series-sessions-save">Save the number of sessions</button>
+        </div>
+        <!-- OSE-2252: skip this one date; the series and its other dates go on. -->
+        <p class="sub-line" id="series-skip-note" data-testid="series-skip-note">Skipping takes this date off the listings and the map. Its page says there is no session this week.</p>
+        <div class="flex-row">
+          <button type="button" class="btn btn-secondary" id="series-skip" data-action="series-skip" data-testid="series-skip">Skip this date</button>
         </div>
       </div>
 
@@ -10606,6 +10615,13 @@
         if (!box || box.hidden || !el) return null;
         return window.sessionValue(el.value);
       };
+      /** OSE-2252: the skip button says what a press does for this date. */
+      window.renderSeriesSkip = function (btn, id, skipped) {
+        if (!btn) return;
+        btn.setAttribute('data-event-id', String(id));
+        btn.setAttribute('data-skipped', skipped ? '1' : '0');
+        btn.textContent = skipped ? 'Bring this date back' : 'Skip this date';
+      };
       /** OSE-2019: which of day and hour a cadence states (the server's rule, lib/event-series.ts). */
       window.seriesCadenceFields = function (cadence) {
         if (cadence === 'as-announced') return { day: false, hour: false };
@@ -10657,6 +10673,7 @@
           var setBox = byId('series-sessions-set');
           if (setBox) setBox.value = typeof s.run_length === 'number' ? String(s.run_length) : '';
           byId('series-sessions-save').setAttribute('data-event-id', String(e.id));
+          if (window.renderSeriesSkip) window.renderSeriesSkip(byId('series-skip'), e.id, data.skipped === true);
           byId('series-detach').setAttribute('data-event-id', String(e.id));
           byId('series-detach').setAttribute('data-series-id', String(s.id));
         } else {
@@ -10787,6 +10804,8 @@
             'POST': 'The series is started. This event is on it.',
             'PUT': 'This event is back on the series.',
             'PUT/sessions': 'The number of sessions is saved.',
+            'POST/skip': 'This date is skipped. The series goes on.',
+            'DELETE/skip': 'This date is back on.',
             'DELETE': 'This event is off the series. Nothing was deleted.',
             'POST/confirm': 'It is a series now. This event is on it.',
             'POST/reject': 'Marked as not a series. It will not be suggested again.',

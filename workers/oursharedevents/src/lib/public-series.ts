@@ -65,6 +65,8 @@ export interface SeriesDate {
   status: string | null;
   start_date: string | null;
   starts_at: string | null;
+  /** OSE-2252: set when the organizer skipped this date; a skipped date is never "next". */
+  skipped_at?: string | null;
 }
 
 interface PublicSeriesRow
@@ -88,7 +90,8 @@ export function seriesDateKey(d: Pick<SeriesDate, 'start_date' | 'starts_at'>): 
 /**
  * OSE-2251: the next date on a series, seen from one of its events. It is the
  * earliest LIVE event (status `active`, the one state a public page renders)
- * that is not this event, and that starts after both now and this event, so
+ * that is not this event, is not a skipped date (OSE-2252), and that starts
+ * after both now and this event, so
  * session 3's page never says "next" about session 2. Pure: the queries below
  * hand it the series' dates and the clock.
  */
@@ -102,7 +105,7 @@ export function pickNextInSeries(
   let best: SeriesDate | null = null;
   let bestKey = '';
   for (const d of dates) {
-    if (d.id === self.id || d.status !== 'active') continue;
+    if (d.id === self.id || d.status !== 'active' || d.skipped_at != null) continue;
     const key = seriesDateKey(d);
     if (key === null || key <= after) continue;
     if (best === null || key < bestKey) {
@@ -119,7 +122,8 @@ export function pickNextInSeries(
 // same two rules: `confirmed` only, and the anchor in the event's own brand.
 const PUBLIC_SERIES_BY_BRAND_SQL = `SELECT e.id AS event_id, es.id AS id, es.series_name AS name, es.cadence AS cadence,
           es.day_of_week AS day_of_week, es.hour_of_day AS hour_of_day, es.run_length AS run_length,
-          e.status AS status, e.start_date AS start_date, e.starts_at AS starts_at
+          e.status AS status, e.start_date AS start_date, e.starts_at AS starts_at,
+          e.skipped_at AS skipped_at
      FROM events e
      JOIN event_series es ON es.id = e.series_id
      JOIN events anchor ON anchor.id = es.venue_id AND anchor.brand_id = e.brand_id
@@ -134,12 +138,12 @@ const PUBLIC_SERIES_OF_EVENT_SQL = `SELECT e.id AS event_id, es.id AS id, es.ser
      JOIN events anchor ON anchor.id = es.venue_id AND anchor.brand_id = e.brand_id
     WHERE e.id = ? AND es.state = 'confirmed'`;
 
-// OSE-2251: the live dates on one series, inside the event's own brand (bound
+// OSE-2251: the live dates on one series (OSE-2252: never a skipped one), inside the event's own brand (bound
 // here, so another brand's event on a legacy cross-brand row never becomes a
 // "next"). Ordered, so the cap keeps the soonest.
-const SERIES_DATES_SQL = `SELECT id, status, start_date, starts_at
+const SERIES_DATES_SQL = `SELECT id, status, start_date, starts_at, skipped_at
      FROM events
-    WHERE series_id = ? AND brand_id = ? AND status = 'active'
+    WHERE series_id = ? AND brand_id = ? AND status = 'active' AND skipped_at IS NULL
     ORDER BY COALESCE(starts_at, start_date)
     LIMIT 500`;
 
@@ -182,6 +186,7 @@ export async function fetchPublicSeriesByEvent(
         status: r.status,
         start_date: r.start_date,
         starts_at: r.starts_at,
+        skipped_at: r.skipped_at ?? null,
       });
       bySeries.set(r.id, list);
     }

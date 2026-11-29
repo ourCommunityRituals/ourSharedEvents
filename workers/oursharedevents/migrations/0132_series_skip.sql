@@ -1,0 +1,22 @@
+-- Migration 0132: events.skipped_at — skip one date of a series without
+-- ending the series (OSE-2252, owner 2026-11-28: "please execute 1-5", the
+-- five event-tracking gaps).
+--
+-- skipped_at: when the organizer said "no session this week" for this date,
+-- as an ISO time, or NULL for a date that goes ahead. Only a date on a
+-- confirmed series can be skipped (the Worker refuses any other), and it can
+-- be brought back (NULL again).
+--
+-- A skipped date leaves every listing, the map and the series' "Next:" date,
+-- and the series' SharedReport trend. Its own page still opens at its link and
+-- says there is no session that week. The series, and every other date on it,
+-- are untouched. The column holds an organizer's action time, never a person.
+--
+-- Additive: one nullable column, no default, no row rewritten.
+--
+-- Dry run before deploy: workers/oursharedevents/scripts/dry-run-0132-series-skip.sql
+--
+-- Rollback: revert the Worker and leave the column. The older Worker does not
+-- read it, so a skipped date is listed again. See ROLLBACK_PLAN.md, 0132.
+
+ALTER TABLE events ADD COLUMN skipped_at TEXT;
