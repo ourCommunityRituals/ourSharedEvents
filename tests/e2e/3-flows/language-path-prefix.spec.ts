@@ -587,24 +587,25 @@ test.describe('Language path prefix — /es/ on staging (OSE-1761)', () => {
       // F2: a tap on the current language leaves the menu open.
       await page.locator('[data-testid="site-menu-language-es"]').click();
       expect(await isOpen(), 'a tap on the current language keeps it open').toBe(true);
-      // F5: a tap outside closes it. The spot comes from the live layout: inside
-      // <main>, outside the open panel (the phone Language list is two columns
-      // and can be nearly the screen's width), and not on a link or control.
+      // F5: a tap outside closes it. The spot comes from the live layout: any
+      // point outside the open menu that is not a link or control. The phone
+      // Language list is two columns and can cover nearly all of <main>, so the
+      // spot may be in the header bar instead (the page closes the menu on a
+      // click anywhere outside it).
       const spot = await page.evaluate(() => {
-        const panel = document.querySelector('[data-testid="site-menu"]');
-        const main = document.querySelector('main');
-        if (!panel || !main) return null;
-        for (let y = 8; y < innerHeight - 8; y += 8) {
-          for (let x = 8; x < innerWidth - 8; x += 8) {
+        const menu = document.querySelector('[data-testid="site-menu"]');
+        if (!menu) return null;
+        for (let y = 4; y < innerHeight - 4; y += 4) {
+          for (let x = 4; x < innerWidth - 4; x += 4) {
             const el = document.elementFromPoint(x, y);
-            if (!el || !main.contains(el) || panel.contains(el)) continue;
+            if (!el || menu.contains(el)) continue;
             if (el.closest('a, button, input, select, textarea, summary, label')) continue;
             return { x, y };
           }
         }
         return null;
       });
-      expect(spot, 'a spot in <main> outside the open panel').not.toBeNull();
+      expect(spot, 'a spot outside the open menu that is not a control').not.toBeNull();
       await page.mouse.click(spot!.x, spot!.y);
       expect(await isOpen(), 'a tap outside closes it').toBe(false);
 
