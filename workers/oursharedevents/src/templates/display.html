@@ -592,7 +592,7 @@
           if (b.champion) return '<div data-testid="display-board-bracket"><p class="label">' + title + '</p><p class="lb-champ" data-testid="display-board-champion">Champion: ' + escAttr(b.champion) + '</p></div>';
           const games = Array.isArray(b.games) ? b.games : [];
           // The round being played: the first with a game still to decide.
-          const open = games.filter(g => !g.bye && !g.winner);
+          const open = games.filter(g => !g.bye && !g.through);
           if (!open.length) return '';
           const r = Math.min.apply(null, open.map(g => g.round));
           const shown = games.filter(g => g.round === r && !g.bye)

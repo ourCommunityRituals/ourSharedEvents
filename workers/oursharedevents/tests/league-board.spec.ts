@@ -144,7 +144,7 @@ const ALLOWED_KEYS = new Set([
   'games',
   'round',
   'bye',
-  'winner',
+  'through',
 ]);
 
 /** Walk the answer: every key allowlisted, every number a score or a round. */

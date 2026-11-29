@@ -53,7 +53,8 @@ export interface BoardBracketGame {
   a: string | null;
   b: string | null;
   bye: boolean;
-  winner: string | null;
+  /** The team that goes through, or null while undecided. */
+  through: string | null;
   score_a: number | null;
   score_b: number | null;
 }
@@ -129,7 +130,7 @@ export function boardFor(
           a: label(g.a),
           b: label(g.b),
           bye: g.bye,
-          winner: shown ? label(g.winner) : null,
+          through: shown ? label(g.winner) : null,
           score_a: shown ? g.score_a : null,
           score_b: shown ? g.score_b : null,
         };

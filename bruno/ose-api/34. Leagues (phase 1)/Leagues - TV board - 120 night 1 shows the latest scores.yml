@@ -32,7 +32,7 @@ runtime:
             expect(court1).to.include({ a: 'Rolling Thunder', b: 'Kiss the Jack', time: '19:00', score_a: 12, score_b: 7 });
           });
           // OSE-528 no-count gate, staging twin of workers/oursharedevents/tests/league-board.spec.ts.
-          var allowed = ['competitions','name','next','latest','brackets','a','b','court','time','score_a','score_b','bracket','rounds','champion','games','round','bye','winner'];
+          var allowed = ['competitions','name','next','latest','brackets','a','b','court','time','score_a','score_b','bracket','rounds','champion','games','round','bye','through'];
           var numeric = ['score_a','score_b','round','rounds'];
           var bad = [];
           (function walk(node, key, path) {
