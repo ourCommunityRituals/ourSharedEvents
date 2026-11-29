@@ -322,6 +322,7 @@ export const NODE_SPECS = [
   // OSE-2019 — the admin's Series card (jsdom over the admin.html Text import)
   'tests/admin-series-card.spec.ts',
   'tests/series-weekly-and-next.spec.ts',
+  'tests/session-number.spec.ts',
   // OSE-1998 — the admin's Stalls card (jsdom over the admin.html Text import)
   'tests/admin-stalls-card.spec.ts',
   'tests/admin-create-core-values.spec.ts',

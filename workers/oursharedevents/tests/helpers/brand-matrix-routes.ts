@@ -266,6 +266,10 @@ export const MATRIX_ROUTES: readonly MatrixRoute[] = [
     body: () => ({ series_id: 'evtsrs_matrix' }),
   }),
   eventRoute('/api/v2/admin/events/:id/series', 'DELETE', '/series', { variant: 'detach' }),
+  // OSE-2250: how many sessions the event's series has. Cross-brand must 404.
+  eventRoute('/api/v2/admin/events/:id/series/sessions', 'PUT', '/series/sessions', {
+    body: () => ({ run_length: 6 }),
+  }),
   // OSE-2221: clearing the venue is a write to the event's own row.
   eventRoute('/api/v2/admin/events/:id/venue', 'PUT', '/venue', {
     body: () => ({ venue_id: null }),

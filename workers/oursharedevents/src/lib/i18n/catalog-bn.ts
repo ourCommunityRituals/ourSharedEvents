@@ -76,6 +76,8 @@ export const bn: Record<MessageKey, string> = {
   'format.class': 'ক্লাস',
   'series.partOf': '{name}-এর অংশ',
   'series.next': 'পরবর্তী: {date}',
+  'session.ofCount': '{count}টির মধ্যে সেশন {n}',
+  'session.number': 'সেশন {n}',
   'countdown.now': 'এখনই শুরু',
   'countdown.today': 'আজ শুরু',
   'countdown.tomorrow': 'কাল শুরু',

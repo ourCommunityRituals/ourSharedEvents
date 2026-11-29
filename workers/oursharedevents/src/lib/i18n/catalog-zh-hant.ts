@@ -76,6 +76,8 @@ export const zh_hant: Record<MessageKey, string> = {
   'format.class': '課程',
   'series.partOf': '{name} 系列之一',
   'series.next': '下一場：{date}',
+  'session.ofCount': '第 {n} 節，共 {count} 節',
+  'session.number': '第 {n} 節',
   'countdown.now': '即將開始',
   'countdown.today': '今天開始',
   'countdown.tomorrow': '明天開始',

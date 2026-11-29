@@ -1,0 +1,34 @@
+info:
+  name: "Session numbers | cleanup | detach the workshop"
+  type: http
+  seq: 900
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/session-number.spec.ts.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v2/admin/events/{{sessionEventId}}/series"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Session numbers cleanup: detached', function () {
+          expect(res.getStatus()).to.be.below(300);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
