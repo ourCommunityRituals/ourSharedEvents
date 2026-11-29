@@ -21,6 +21,8 @@ export const NODE_SPECS = [
   'tests/booth-counts.spec.ts',
   // Stamp passport (owner 2026-11-28): setting, card and the no-request script (pure lib)
   'tests/passport.spec.ts',
+  // OSE-530 — knockout brackets: seeding, byes, advance and undo, pools to Gold/Silver (pure lib)
+  'tests/brackets.spec.ts',
   'tests/event-partners.spec.ts',
   // OSE-2004 — no stall leaves for BigQuery (row guard + exporter sources)
   'tests/booth-export-boundary.spec.ts',

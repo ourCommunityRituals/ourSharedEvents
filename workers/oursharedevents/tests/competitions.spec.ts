@@ -37,6 +37,8 @@ import {
   COMPETITION_COLUMNS,
   ENTRY_COLUMNS,
   FIXTURE_COLUMNS,
+  STAGE_COLUMNS,
+  BRACKET_SEED_COLUMNS,
   RESULT_COLUMNS,
   LINEUP_COLUMNS,
   RULESETS,
@@ -188,6 +190,7 @@ beforeEach(async () => {
   const db = tenv.DB;
   await db.prepare(`DELETE FROM fixture_lineups`).run();
   await db.prepare(`DELETE FROM fixture_results`).run();
+  await db.prepare(`DELETE FROM bracket_seeds`).run();
   await db.prepare(`DELETE FROM fixtures`).run();
   await db.prepare(`DELETE FROM competition_entries`).run();
   await db.prepare(`DELETE FROM competition_stages`).run();
@@ -317,6 +320,91 @@ describe('standings: computed, ordered, ties share a rank', () => {
 
 // ── no person ─────────────────────────────────────────────────────────────────
 
+// ── brackets in the schema (migration 0133) ───────────────────────────────────
+
+describe('knockout brackets: the schema holds seeds and game ids only (0133)', () => {
+  const run = (sql: string, ...binds: unknown[]) =>
+    tenv.DB.prepare(sql)
+      .bind(...binds)
+      .run();
+
+  /** A knockout stage with four seeded teams, written straight to the tables. */
+  async function knockout(bracket: string | null = 'gold') {
+    const { id, teams } = await league(4);
+    const stage = `stg_ko_${bracket ?? 'none'}`;
+    await run(
+      `INSERT INTO competition_stages (id, competition_id, kind, sort, bracket) VALUES (?, ?, 'knockout', 9, ?)`,
+      stage,
+      id,
+      bracket
+    );
+    return { id, teams, stage };
+  }
+
+  test('a stage names its bracket as gold, silver or main, and nothing else', async () => {
+    const { stage } = await knockout('silver');
+    expect(await all(`SELECT bracket FROM competition_stages WHERE id = ?`, stage)).toEqual([
+      { bracket: 'silver' },
+    ]);
+    const { id } = await league(0);
+    await expect(
+      run(
+        `INSERT INTO competition_stages (id, competition_id, kind, sort, bracket) VALUES ('stg_bad', ?, 'knockout', 8, 'Gold Cup')`,
+        id
+      )
+    ).rejects.toThrow(/CHECK/);
+  });
+
+  test('a seed is 1 to 64, and a team is seeded once per stage', async () => {
+    const { teams, stage } = await knockout();
+    await run(
+      `INSERT INTO bracket_seeds (stage_id, seed, entry_id) VALUES (?, 1, ?)`,
+      stage,
+      teams[0]
+    );
+    await expect(
+      run(`INSERT INTO bracket_seeds (stage_id, seed, entry_id) VALUES (?, 2, ?)`, stage, teams[0])
+    ).rejects.toThrow(/UNIQUE/);
+    await expect(
+      run(`INSERT INTO bracket_seeds (stage_id, seed, entry_id) VALUES (?, 1, ?)`, stage, teams[1])
+    ).rejects.toThrow(/UNIQUE/);
+    for (const bad of [0, 65])
+      await expect(
+        run(
+          `INSERT INTO bracket_seeds (stage_id, seed, entry_id) VALUES (?, ?, ?)`,
+          stage,
+          bad,
+          teams[2]
+        )
+      ).rejects.toThrow(/CHECK/);
+  });
+
+  test('a fixture names its bracket game as r<round>g<index>, once per stage', async () => {
+    const { id, teams, stage } = await knockout();
+    const fx = (fid: string, game: string | null, a = teams[0], b = teams[1]) =>
+      run(
+        `INSERT INTO fixtures (id, competition_id, stage_id, round, entry_a, entry_b, bracket_game) VALUES (?, ?, ?, 1, ?, ?, ?)`,
+        fid,
+        id,
+        stage,
+        a,
+        b,
+        game
+      );
+    await fx('fx_ko_1', 'r1g1');
+    await fx('fx_ko_2', 'r6g32', teams[2], teams[3]);
+    await expect(fx('fx_ko_3', 'r1g1', teams[2], teams[3])).rejects.toThrow(/UNIQUE/);
+    for (const [n, bad] of ['r0g1', 'r7g1', 'r1g0', 'r1g1x', 'g1', 'R1G1', 'r1g1234'].entries())
+      await expect(fx(`fx_bad_${n}`, bad, teams[2], teams[3])).rejects.toThrow(/CHECK/);
+    // Round-robin fixtures leave it empty, as many as they like.
+    await fx('fx_rr_1', null, teams[0], teams[2]);
+    await fx('fx_rr_2', null, teams[1], teams[3]);
+    expect(await all(`SELECT bracket_game FROM fixtures WHERE id = 'fx_rr_1'`)).toEqual([
+      { bracket_game: null },
+    ]);
+  });
+});
+
 describe('a competition holds no person', () => {
   const columns = async (table: string) =>
     (await all(`PRAGMA table_info(${table})`)).map((c) => String(c.name));
@@ -327,6 +415,8 @@ describe('a competition holds no person', () => {
     expect(await columns('fixtures')).toEqual([...FIXTURE_COLUMNS]);
     expect(await columns('fixture_results')).toEqual([...RESULT_COLUMNS]);
     expect(await columns('fixture_lineups')).toEqual([...LINEUP_COLUMNS]);
+    expect(await columns('competition_stages')).toEqual([...STAGE_COLUMNS]);
+    expect(await columns('bracket_seeds')).toEqual([...BRACKET_SEED_COLUMNS]);
   });
 
   test('no column or write key suggests a person (created_by is the admin actor, as on campaigns)', async () => {
@@ -339,6 +429,7 @@ describe('a competition holds no person', () => {
       'fixtures',
       'fixture_results',
       'fixture_lineups',
+      'bracket_seeds',
     ])
       for (const name of await columns(t)) expect(`${t}.${name}`).not.toMatch(PERSON);
     for (const key of new Set(Object.values(WRITE_KEYS).flat())) expect(key).not.toMatch(PERSON);

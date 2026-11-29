@@ -206,7 +206,19 @@ describe('a main push replaced by a newer waiting push', () => {
   });
 
   test('superseded never relaxes a tag, a dispatch or a full-pipeline PR', () => {
-    expect(expectedGates({ eventName: 'workflow_dispatch', inputs: { deploy_staging: 'true' }, superseded: true }).has('deploy-staging')).toBe(true);
-    expect(expectedGates({ eventName: 'pull_request', headRef: 'full-pipeline/x', superseded: true }).has('deploy-staging')).toBe(true);
+    expect(
+      expectedGates({
+        eventName: 'workflow_dispatch',
+        inputs: { deploy_staging: 'true' },
+        superseded: true,
+      }).has('deploy-staging')
+    ).toBe(true);
+    expect(
+      expectedGates({
+        eventName: 'pull_request',
+        headRef: 'full-pipeline/x',
+        superseded: true,
+      }).has('deploy-staging')
+    ).toBe(true);
   });
 });

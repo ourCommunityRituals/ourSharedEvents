@@ -29,7 +29,7 @@ export const COMPETITION_STATUSES = ['draft', 'active', 'finished'] as const;
 export type CompetitionStatus = (typeof COMPETITION_STATUSES)[number];
 
 /** Stage kinds. Phase 1 builds round robin only; brackets come in phase 2. */
-export const STAGE_KINDS = ['round_robin'] as const;
+export const STAGE_KINDS = ['round_robin', 'knockout'] as const;
 export type StageKind = (typeof STAGE_KINDS)[number];
 
 /**
@@ -261,7 +261,16 @@ export const COMPETITION_COLUMNS = [
   'updated_at',
   'rules', // 0126, so it comes last
 ] as const;
-export const STAGE_COLUMNS = ['id', 'competition_id', 'kind', 'sort', 'created_at'] as const;
+export const STAGE_COLUMNS = [
+  'id',
+  'competition_id',
+  'kind',
+  'sort',
+  'created_at',
+  'bracket', // 0133, so it comes last
+] as const;
+/** A knockout stage's seed list (migration 0133): a seed number and an entry id, never a person. */
+export const BRACKET_SEED_COLUMNS = ['stage_id', 'seed', 'entry_id'] as const;
 export const ENTRY_COLUMNS = [
   'id',
   'competition_id',
@@ -285,6 +294,7 @@ export const FIXTURE_COLUMNS = [
   'status',
   'created_at',
   'updated_at',
+  'bracket_game', // 0133, so it comes last: r<round>g<index> of a knockout game, else null
 ] as const;
 export const RESULT_COLUMNS = [
   'fixture_id',
@@ -324,6 +334,8 @@ export const WRITE_KEYS = {
   createFixture: ['round', 'entry_a', 'entry_b', 'event_id', 'slot_label', 'slot_time'],
   updateFixture: ['round', 'entry_a', 'entry_b', 'event_id', 'slot_label', 'slot_time', 'status'],
   result: ['score_a', 'score_b', 'frames'],
+  createBracket: ['bracket', 'seeds', 'from_standings'],
+  scheduleBracketGame: ['event_id', 'slot_label', 'slot_time'],
 } as const;
 
 // ─── Rows ─────────────────────────────────────────────────────────────────────
@@ -372,6 +384,8 @@ export interface FixtureRow {
   status: 'scheduled' | 'played' | 'postponed';
   created_at: string;
   updated_at: string;
+  /** Migration 0133: r<round>g<index> of a knockout game, else null (a round-robin match). */
+  bracket_game?: string | null;
 }
 
 export interface ResultRow {
@@ -1176,6 +1190,7 @@ export function projectFixture(
     entry_a: row.entry_a,
     entry_b: row.entry_b,
     status: row.status,
+    bracket_game: row.bracket_game ?? null,
     // The score and its state only. evidence_key (the scoreboard photo) is the
     // organizers' and referees' alone and never leaves through here (migration 0125).
     result: result
@@ -1189,4 +1204,99 @@ export function projectFixture(
         }
       : null,
   };
+}
+
+// ─── Brackets (OSE-530, migration 0133) ─────────────────────────────────────────
+
+/** Which bracket a knockout stage is. One of each per competition. */
+export const BRACKET_NAMES = ['gold', 'silver', 'main'] as const;
+export type BracketName = (typeof BRACKET_NAMES)[number];
+
+export interface BracketCreateInput {
+  bracket: BracketName;
+  /** Entry ids, best seed first. Set when the host lists them. */
+  seeds: string[] | null;
+  /** Places in the round-robin table, from and to (1-based, inclusive). */
+  from_standings: { from: number; to: number } | null;
+}
+
+/**
+ * POST …/brackets. The seeds come either as a list of entry ids, best first,
+ * or as a range of places in the round-robin table (`{ from: 1, to: 8 }`),
+ * so a Gold bracket can take places 1 to 8 and a Silver one places 9 to 16.
+ */
+export function parseBracketCreate(body: unknown): Parsed<BracketCreateInput> {
+  const b = asRecord(body);
+  if (!b) return bad('INVALID_BODY', 'Send a JSON object');
+  const extra = unknownKey(b, WRITE_KEYS.createBracket);
+  if (extra) return bad('UNKNOWN_FIELD', `A bracket does not take the field: ${extra}`);
+  if (typeof b.bracket !== 'string' || !(BRACKET_NAMES as readonly string[]).includes(b.bracket))
+    return bad('INVALID_BRACKET', 'bracket must be gold, silver or main');
+  const hasSeeds = b.seeds !== undefined;
+  const hasRange = b.from_standings !== undefined;
+  if (hasSeeds === hasRange)
+    return bad('INVALID_SEEDS', 'Send either seeds (a list of teams) or from_standings, not both');
+  if (hasSeeds) {
+    if (!Array.isArray(b.seeds) || b.seeds.length < 2 || b.seeds.length > 64)
+      return bad('INVALID_SEEDS', 'seeds is a list of 2 to 64 team entry ids, best first');
+    const seeds: string[] = [];
+    for (const raw of b.seeds) {
+      const id = parseId(raw);
+      if (!id) return bad('INVALID_SEEDS', 'seeds is a list of 2 to 64 team entry ids, best first');
+      seeds.push(id);
+    }
+    if (new Set(seeds).size !== seeds.length)
+      return bad('INVALID_SEEDS', 'A team is in the seeds twice');
+    return { ok: true, value: { bracket: b.bracket as BracketName, seeds, from_standings: null } };
+  }
+  const r = asRecord(b.from_standings);
+  const from = r?.from;
+  const to = r?.to;
+  if (
+    !r ||
+    unknownKey(r, ['from', 'to']) ||
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    (from as number) < 1 ||
+    (to as number) - (from as number) < 1 ||
+    (to as number) - (from as number) > 63
+  )
+    return bad(
+      'INVALID_SEEDS',
+      'from_standings is { from, to }: places in the table, 2 to 64 teams, like { "from": 1, "to": 8 }'
+    );
+  return {
+    ok: true,
+    value: {
+      bracket: b.bracket as BracketName,
+      seeds: null,
+      from_standings: { from: from as number, to: to as number },
+    },
+  };
+}
+
+export interface BracketGameScheduleInput {
+  event_id: string | null;
+  slot_label: string | null;
+  slot_time: string | null;
+}
+
+/** POST …/brackets/:stage/games/:game: put a game whose two teams are known on a night. */
+export function parseBracketGameSchedule(body: unknown): Parsed<BracketGameScheduleInput> {
+  const b = asRecord(body ?? {});
+  if (!b) return bad('INVALID_BODY', 'Send a JSON object');
+  const extra = unknownKey(b, WRITE_KEYS.scheduleBracketGame);
+  if (extra) return bad('UNKNOWN_FIELD', `A bracket game does not take the field: ${extra}`);
+  const ev = parseEventRef(b.event_id);
+  if (!ev.ok) return ev;
+  const slot = parseSlot(b.slot_label);
+  if (!slot.ok) return slot;
+  const time = parseTime(b.slot_time);
+  if (!time.ok) return time;
+  return { ok: true, value: { event_id: ev.value, slot_label: slot.value, slot_time: time.value } };
+}
+
+/** A bracket game id as lib/brackets.ts makes it: r<round>g<index>, both from 1. */
+export function parseBracketGameId(raw: unknown): string | null {
+  return typeof raw === 'string' && /^r[1-6]g[1-9][0-9]{0,1}$/.test(raw) ? raw : null;
 }

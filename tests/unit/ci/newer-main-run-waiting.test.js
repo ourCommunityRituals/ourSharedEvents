@@ -9,7 +9,8 @@ let decide;
 let main;
 
 beforeAll(async () => {
-  ({ newerMainRunWaiting, decide, main } = await import('../../../scripts/ci/newer-main-run-waiting.mjs'));
+  ({ newerMainRunWaiting, decide, main } =
+    await import('../../../scripts/ci/newer-main-run-waiting.mjs'));
 });
 
 const run = (over) => ({
@@ -27,9 +28,12 @@ describe('newerMainRunWaiting', () => {
     expect(newerMainRunWaiting([run()], self)?.id).toBe(500);
   });
 
-  test.each(['queued', 'waiting', 'requested', 'pending'])('status %s counts as waiting', (status) => {
-    expect(newerMainRunWaiting([run({ status })], self)).not.toBeNull();
-  });
+  test.each(['queued', 'waiting', 'requested', 'pending'])(
+    'status %s counts as waiting',
+    (status) => {
+      expect(newerMainRunWaiting([run({ status })], self)).not.toBeNull();
+    }
+  );
 
   test.each([
     ['an older run', run({ run_number: 39, id: 390 })],
@@ -67,7 +71,9 @@ describe('decide', () => {
   });
 
   test('push to main with nothing newer waiting: run the chain', () => {
-    expect(decide({ ...env, runs: [run({ status: 'in_progress' })], ...self }).superseded).toBe(false);
+    expect(decide({ ...env, runs: [run({ status: 'in_progress' })], ...self }).superseded).toBe(
+      false
+    );
   });
 });
 
@@ -99,7 +105,12 @@ describe('main: fail-safe, any error means not superseded', () => {
 
   test('fetch rejects: superseded=false', async () => {
     const env = envFor();
-    const r = await main({ env, fetchImpl: async () => { throw new Error('network down'); } });
+    const r = await main({
+      env,
+      fetchImpl: async () => {
+        throw new Error('network down');
+      },
+    });
     expect(r.superseded).toBe(false);
     expect(outputOf(env)).toContain('superseded=false');
   });
@@ -124,11 +135,15 @@ describe('main: fail-safe, any error means not superseded', () => {
     const env = envFor();
     let n = 0;
     const fetchImpl = async () =>
-      n++ === 0 ? json({ workflow_id: 7 }) : json({ workflow_runs: [run({ id: 401, run_number: 41 })] });
+      n++ === 0
+        ? json({ workflow_id: 7 })
+        : json({ workflow_runs: [run({ id: 401, run_number: 41 })] });
     const r = await main({ env, fetchImpl });
     expect(r.superseded).toBe(true);
     expect(outputOf(env)).toContain('superseded=true');
-    expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain("Done evidence for this commit is the newer run's T1–T4");
+    expect(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain(
+      "Done evidence for this commit is the newer run's T1–T4"
+    );
   });
 
   test('not a push to main: never calls the API', async () => {

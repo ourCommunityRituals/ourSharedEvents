@@ -24,8 +24,8 @@
  * scripts/check-schema-guard.mjs.
  */
 
-/** Highest migration in migrations/ — currently 0132_series_skip.sql */
-export const REQUIRED_DB_MIGRATION = 132;
+/** Highest migration in migrations/ — currently 0133_competition_brackets.sql */
+export const REQUIRED_DB_MIGRATION = 133;
 
 /** Highest migration in migrations-forms/ — currently 0018_registration_email_encrypted.sql */
 export const REQUIRED_FORMS_MIGRATION = 18;

@@ -50,7 +50,9 @@ function evaluate(value, github, needs) {
   const whole = text.match(/^\$\{\{([\s\S]*)\}\}$/);
   if (whole && !whole[1].includes('${{')) return evaluateBody(whole[1], github, needs);
   if (!text.includes('${{')) return evaluateBody(text, github, needs);
-  return text.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, body) => String(evaluateBody(body, github, needs)));
+  return text.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, body) =>
+    String(evaluateBody(body, github, needs))
+  );
 }
 
 function ctx({ event, ref = 'refs/heads/main', headRef = '', pr, inputs = {} }) {
