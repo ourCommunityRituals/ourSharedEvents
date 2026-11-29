@@ -1,4 +1,4 @@
--- Migration 0130: knockout brackets on a competition (OSE-530, the bocce
+-- Migration 0131: knockout brackets on a competition (OSE-530, the bocce
 -- weekend: round-robin pools, then a Gold and a Silver bracket).
 --
 -- A bracket is a stage of kind 'knockout'. Its shape is computed from its seed
@@ -27,7 +27,7 @@
 -- existing row changes.
 --
 -- Rollback: revert the Worker and leave them. The older Worker reads none of
--- them. See ROLLBACK_PLAN.md, 0130.
+-- them. See ROLLBACK_PLAN.md, 0131.
 
 ALTER TABLE competition_stages ADD COLUMN bracket TEXT CHECK (bracket IS NULL OR bracket IN ('gold', 'silver', 'main'));
 
