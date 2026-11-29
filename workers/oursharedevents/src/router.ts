@@ -246,6 +246,7 @@
  *   GET    /api/v2/sponsors/:id/asset/:format  → serve one asset format, always 200 (OSE-735)
  *   GET    /api/v2/maps/venue-image?event=<id> → venue map image, proxied so the key stays server-side; rate-limited, edge-cached (OSE-217)
  *   GET    /api/v2/events/:id/poster-bundle    → poster bundle (QR data URIs + form links)
+ *   GET    /api/v2/events/:id/league-board     → the TV's league card: next matches by court, latest scores, brackets; labels and scores only, no count of people (ETag, 304; OSE-528)
  *   GET    /api/v2/events/:id/display-config   → TV order + dwell + league/donate links + event QR (ETag, 304)
  *   POST   /api/v2/vote/:eventId                → one vote {object_id, side: up|down, pass}: 200 {ok:true} for counted and already counted alike, no count, no cookie read or set (OSE-2128, OSE ADR-040). Routed only while VOTING_ENABLED is "on". Limited per caller: 600 a minute (ADR-040 decision 5)
  *   POST   /api/v2/vote/:eventId/crowd          → one Online Pick vote, the same body and answers, with a crowd pass; never touches the Room Pick (OSE ADR-040 decision 13). Routed only while VOTING_ENABLED is "on". Limited per caller: 600 a minute
@@ -462,6 +463,7 @@ import {
   handleScheduleBracketGame,
 } from './handlers/competition-brackets';
 import { handleCompetitionPage } from './handlers/competition-page';
+import { handleLeagueBoard } from './handlers/league-board';
 import { handleScoreScreen } from './handlers/competition-score-screen';
 import { handleBoothListPage } from './handlers/booth-list-page';
 import { handleAdminBoothCounts } from './handlers/booth-counts';
@@ -3208,6 +3210,18 @@ export async function route(
     return publicReadLimited('display-config', (req, e: typeof env) =>
       handleDisplayConfig(req, e, id)
     )(request, env);
+  }
+
+  // GET /api/v2/events/:id/league-board — the TV's league card (OSE-528): next
+  // matches by court, latest scores, brackets. Labels and scores only, never a
+  // count of people. Public read, rate-limited; the TV checks every 30 seconds.
+  const leagueBoardMatch = pathname.match(/^\/api\/v2\/events\/([^/]+)\/league-board$/);
+  if (leagueBoardMatch && method === 'GET') {
+    const id = leagueBoardMatch[1];
+    return publicReadLimited('league-board', (req, e: typeof env) => handleLeagueBoard(req, e, id))(
+      request,
+      env
+    );
   }
 
   // GET /api/v2/events/:id/poster-bundle

@@ -93,13 +93,13 @@ function qrFor(url: string, fgColor: string = LEAGUE_HEX): string | null {
   }
 }
 
-async function strongEtag(body: string): Promise<string> {
+export async function strongEtag(body: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
   const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
   return `"${hex.slice(0, 32)}"`;
 }
 
-function etagMatches(header: string | null, etag: string): boolean {
+export function etagMatches(header: string | null, etag: string): boolean {
   if (!header) return false;
   return header
     .split(',')
