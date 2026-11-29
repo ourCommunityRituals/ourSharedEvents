@@ -261,7 +261,16 @@ export const COMPETITION_COLUMNS = [
   'updated_at',
   'rules', // 0126, so it comes last
 ] as const;
-export const STAGE_COLUMNS = ['id', 'competition_id', 'kind', 'sort', 'created_at'] as const;
+export const STAGE_COLUMNS = [
+  'id',
+  'competition_id',
+  'kind',
+  'sort',
+  'created_at',
+  'bracket', // 0130, so it comes last
+] as const;
+/** A knockout stage's seed list (migration 0130): a seed number and an entry id, never a person. */
+export const BRACKET_SEED_COLUMNS = ['stage_id', 'seed', 'entry_id'] as const;
 export const ENTRY_COLUMNS = [
   'id',
   'competition_id',
@@ -285,6 +294,7 @@ export const FIXTURE_COLUMNS = [
   'status',
   'created_at',
   'updated_at',
+  'bracket_game', // 0130, so it comes last: r<round>g<index> of a knockout game, else null
 ] as const;
 export const RESULT_COLUMNS = [
   'fixture_id',
