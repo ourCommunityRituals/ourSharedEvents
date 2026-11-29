@@ -185,7 +185,7 @@ describe('a newer main push replaces an older waiting one', () => {
 
   test('the supersede job exists, runs on every trigger and asks the script', () => {
     expect(sup).toBeDefined();
-    expect(sup.if).toBeUndefined(); // a skipped need would skip T1 on every trigger
+    expect(sup.if).toBeUndefined(); // no condition of its own: it runs whenever T1's other needs pass
     expect(JSON.stringify(sup.steps)).toContain('scripts/ci/newer-main-run-waiting.mjs');
     expect(sup.outputs?.superseded).toMatch(/steps\.\w+\.outputs\.superseded/);
     expect(sup.permissions?.actions).toBe('read');
@@ -198,6 +198,13 @@ describe('a newer main push replaces an older waiting one', () => {
 
   test('T1 waits for the supersede answer', () => {
     expect([].concat(t1.needs)).toContain('supersede');
+  });
+
+  test('the answer is asked right before T1: after every other job T1 needs', () => {
+    // Asked at the start of the run, a push made seconds later was never seen.
+    const before = [].concat(t1.needs).filter((n) => n !== 'supersede');
+    expect(before.length).toBeGreaterThan(0);
+    expect([].concat(sup.needs ?? []).sort()).toEqual(before.sort());
   });
 
   test('push to main: T1 is skipped when a newer push is waiting, and runs when not', () => {
