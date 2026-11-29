@@ -15,8 +15,17 @@ import {
   type SurfaceLayout,
 } from './layout-skins';
 
-export const ADDONS = ['skins'] as const;
+export const ADDONS = ['skins', 'referees'] as const;
 export type Addon = (typeof ADDONS)[number];
+
+/**
+ * Where an add-on's switch is stored. 'skins' has its own table (0121), whose
+ * CHECK allows only it. Every later add-on is a row in brand_addon_grants
+ * (0134), which has no CHECK on the name: this list is the gate.
+ */
+export function addonTable(addon: Addon): 'brand_addons' | 'brand_addon_grants' {
+  return addon === 'skins' ? 'brand_addons' : 'brand_addon_grants';
+}
 
 export const ADDON_REQUIRED_WORDS = 'Custom looks are an add-on. Ask us to turn them on.';
 
@@ -33,7 +42,7 @@ export async function hasAddon(
   if (!brandId) return false;
   try {
     const row = await db
-      .prepare(`SELECT 1 AS on_ FROM brand_addons WHERE brand_id = ? AND addon = ?`)
+      .prepare(`SELECT 1 AS on_ FROM ${addonTable(addon)} WHERE brand_id = ? AND addon = ?`)
       .bind(brandId, addon)
       .first<{ on_: number }>();
     return !!row;

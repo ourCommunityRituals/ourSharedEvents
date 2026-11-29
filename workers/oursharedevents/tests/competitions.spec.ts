@@ -413,7 +413,8 @@ describe('a competition holds no person', () => {
     expect(await columns('competitions')).toEqual([...COMPETITION_COLUMNS]);
     expect(await columns('competition_entries')).toEqual([...ENTRY_COLUMNS]);
     expect(await columns('fixtures')).toEqual([...FIXTURE_COLUMNS]);
-    expect(await columns('fixture_results')).toEqual([...RESULT_COLUMNS]);
+    // entered_seat (0134): the referee seat behind a score, an id, never a name.
+    expect(await columns('fixture_results')).toEqual([...RESULT_COLUMNS, 'entered_seat']);
     expect(await columns('fixture_lineups')).toEqual([...LINEUP_COLUMNS]);
     expect(await columns('competition_stages')).toEqual([...STAGE_COLUMNS]);
     expect(await columns('bracket_seeds')).toEqual([...BRACKET_SEED_COLUMNS]);

@@ -86,6 +86,15 @@
  *                                  every round with its scores. Only a started or finished
  *                                  competition; a draft or unknown id is one 404. Team labels and
  *                                  scores only, never a person; no cookie; rate-limited.
+ *   GET /referee                 → the referee score screen (Part of OSE-2239): a referee types
+ *                                  the league's seat code and enters that league's scores. HTML,
+ *                                  no-store + noindex, no cookie; the code stays in the tab.
+ *   POST /api/v2/referee/matches → {code, round?} → the code's league: one round's matches
+ *                                  (team labels, court, time, scores). Never a person. Rate-limited.
+ *   PUT  /api/v2/referee/fixtures/:fixtureId/result → {code, score_a, score_b}: a referee's
+ *                                  score, confirmed at once, entered_by 'referee' and the seat;
+ *                                  only a match of the code's own league; needs the brand's
+ *                                  'referees' add-on. Audited with the seat as actor. Rate-limited.
  *   GET /brands/:brand/calendar.ics → a brand's public events as one calendar feed (OSE-2013):
  *                                  the rows GET /api/v2/events?brand= lists, through the public
  *                                  projection; rate-limited; 404 for an unknown or invalid brand
@@ -172,6 +181,9 @@
  *   DELETE /api/v2/admin/competitions/:id/brackets/:stageId → remove a bracket with no score yet (auth, audited)
  *   POST   /api/v2/admin/competitions/:id/brackets/:stageId/games/:game → put a game on a night once both teams are known (auth, audited)
  *   GET    /api/v2/admin/competitions/:id/score-screen → the host's one-handed score screen, HTML, no-store + noindex (auth)
+ *   GET    /api/v2/admin/competitions/:id/referee-seats → the league's referee seats and the add-on state (auth; Part of OSE-2239)
+ *   POST   /api/v2/admin/competitions/:id/referee-seats → a new numbered seat; its code shown once, only its hash kept; 18+ confirmed (auth, audited)
+ *   DELETE /api/v2/admin/competitions/:id/referee-seats/:seatId → take a seat back; its code stops at once (auth, audited)
  *
  *   POST /api/v2/events/:id/forms/register      → submit registration (public)
  *   POST /api/v2/events/:id/forms/checkin        → increment check-in (public)
@@ -465,6 +477,14 @@ import {
 import { handleCompetitionPage } from './handlers/competition-page';
 import { handleLeagueBoard } from './handlers/league-board';
 import { handleScoreScreen } from './handlers/competition-score-screen';
+import {
+  handleCreateRefereeSeat,
+  handleListRefereeSeats,
+  handleRefereeMatches,
+  handleRefereeResult,
+  handleRefereeScreen,
+  handleRevokeRefereeSeat,
+} from './handlers/referee';
 import { handleBoothListPage } from './handlers/booth-list-page';
 import { handleAdminBoothCounts } from './handlers/booth-counts';
 import {
@@ -631,6 +651,7 @@ import {
   RATE_LIMIT_ADMIN_MAX,
   RATE_LIMIT_BATCH_MAX,
   RATE_LIMIT_MINT_MAX,
+  RATE_LIMIT_REFEREE_MAX,
   RATE_LIMIT_MAX,
   RATE_LIMIT_FORM_MAX,
   bucketLimit,
@@ -2231,6 +2252,24 @@ export async function route(
       run: (cid) => handleScoreScreen(request, env, cid),
     },
     {
+      re: /^\/api\/v2\/admin\/competitions\/([^/]+)\/referee-seats$/,
+      method: 'GET',
+      action: null,
+      run: (cid) => handleListRefereeSeats(request, env, cid),
+    },
+    {
+      re: /^\/api\/v2\/admin\/competitions\/([^/]+)\/referee-seats$/,
+      method: 'POST',
+      action: 'CREATE_REFEREE_SEAT',
+      run: (cid) => handleCreateRefereeSeat(request, env, cid),
+    },
+    {
+      re: /^\/api\/v2\/admin\/competitions\/([^/]+)\/referee-seats\/([^/]+)$/,
+      method: 'DELETE',
+      action: 'REVOKE_REFEREE_SEAT',
+      run: (cid, sub) => handleRevokeRefereeSeat(request, env, cid, sub),
+    },
+    {
       re: /^\/api\/v2\/admin\/competitions\/([^/]+)\/entries$/,
       method: 'POST',
       action: 'CREATE_COMPETITION_ENTRY',
@@ -3607,6 +3646,30 @@ export async function route(
       return renderErrorPage(429, 'Too many requests', 'Give it a minute and try again.');
     }
     return handleBoothPage(request, env, boothPageMatch[1], boothPageMatch[2]);
+  }
+
+  // ── The referee screen and its two calls (Part of OSE-2239) ──────────────
+  // No account: the seat code in the JSON body is the key. One tight limit per
+  // caller across the screen and both calls, so a code cannot be guessed.
+  if (pathname === '/referee' && method === 'GET') {
+    if (await isPublicReadLimited(request, env, 'referee-screen')) {
+      return renderErrorPage(429, 'Too many requests', 'Give it a minute and try again.');
+    }
+    return handleRefereeScreen();
+  }
+  const refereeResultMatch = pathname.match(
+    /^\/api\/v2\/referee\/fixtures\/([^/]{1,128})\/result$/
+  );
+  if (
+    (pathname === '/api/v2/referee/matches' && method === 'POST') ||
+    (refereeResultMatch && method === 'PUT')
+  ) {
+    if (await checkRateLimit(env, `referee:${clientIp(request)}`, RATE_LIMIT_REFEREE_MAX)) {
+      return rateLimitResponse(RATE_LIMIT_REFEREE_MAX);
+    }
+    return refereeResultMatch
+      ? handleRefereeResult(request, env, refereeResultMatch[1])
+      : handleRefereeMatches(request, env);
   }
 
   // ── A league's schedule and standings (leagues phase 1, OSE-527) ─────────

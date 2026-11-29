@@ -121,6 +121,11 @@ const OUTSIDE_THE_FOLDER: Readonly<Record<string, { why: Why; reason: string }>>
     reason:
       "A league's schedule and standings (leagues phase 1). A league runs over many event nights, so it is not one event's screen; each night keeps its own event page and links stay there.",
   },
+  '/referee': {
+    why: 'site',
+    reason:
+      "The referee score screen (Part of OSE-2239). A referee's code opens a whole league, over many event nights, so it is not one event's screen.",
+  },
   '/': { why: 'site', reason: 'Landing.' },
   '/home': { why: 'site', reason: 'Landing alias.' },
   '/welcome': { why: 'site', reason: 'Landing alias.' },

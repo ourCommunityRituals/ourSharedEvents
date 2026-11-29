@@ -24,6 +24,11 @@ docs: |-
   token exists, OSE-1800). Seq 120 and 121 read the TV's league board (OSE-528)
   for practice nights 1 and 3: the latest scores, next up by court, and a walk
   of every key and number so the board carries no count of people and no id.
+  Referee seats (Part of OSE-2239): the referee screen
+  opens with no account (seq 130); a seat needs the 18+ confirmation and takes no
+  name (seq 131, 132); an unknown code is one 404 (seq 133). The practice brand
+  has no referee add-on, so no seat is made on staging; the mock-layer twin
+  makes seats and scores with them: tests/referee-seats.spec.ts.
 
   The requests run in `seq` order.
 

@@ -871,7 +871,9 @@ export async function writeResult(
   competitionId: string,
   fixtureId: string,
   score: { score_a: number; score_b: number; frames?: LineupRow[] },
-  enteredBy: 'host' | 'referee'
+  enteredBy: 'host' | 'referee',
+  /** The referee seat that entered it (migration 0134). Null for the host. */
+  seatId: string | null = null
 ): Promise<void> {
   const now = new Date().toISOString();
   const notFinal = `NOT EXISTS (SELECT 1 FROM fixture_results WHERE fixture_id = ? AND state = 'final')`;
@@ -896,14 +898,15 @@ export async function writeResult(
     ...lineup,
     db
       .prepare(
-        `INSERT INTO fixture_results (fixture_id, score_a, score_b, state, entered_by, updated_at)
-         VALUES (?, ?, ?, 'confirmed', ?, ?)
+        `INSERT INTO fixture_results (fixture_id, score_a, score_b, state, entered_by, entered_seat, updated_at)
+         VALUES (?, ?, ?, 'confirmed', ?, ?, ?)
          ON CONFLICT(fixture_id) DO UPDATE SET
            score_a = excluded.score_a, score_b = excluded.score_b,
-           state = 'confirmed', entered_by = excluded.entered_by, updated_at = excluded.updated_at
+           state = 'confirmed', entered_by = excluded.entered_by,
+           entered_seat = excluded.entered_seat, updated_at = excluded.updated_at
          WHERE fixture_results.state <> 'final'`
       )
-      .bind(fixtureId, score.score_a, score.score_b, enteredBy, now),
+      .bind(fixtureId, score.score_a, score.score_b, enteredBy, seatId, now),
     db
       .prepare(
         `UPDATE fixtures SET status = 'played', updated_at = ? WHERE id = ? AND competition_id = ?`

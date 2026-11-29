@@ -1,0 +1,34 @@
+info:
+  name: "Leagues | referee | the referee screen opens with no account"
+  type: http
+  seq: 130
+
+http:
+  method: GET
+  url: "{{baseUrl}}/referee"
+  headers:
+
+    - name: Content-Type
+      value: "application/json"
+
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('referee screen: 200, noindex, no-store, no cookie', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(String(res.getHeader('x-robots-tag'))).to.contain('noindex');
+          expect(String(res.getHeader('cache-control'))).to.contain('no-store');
+          expect(res.getHeader('set-cookie')).to.eql(undefined);
+          expect(String(res.getBody())).to.contain('data-testid="referee-code-form"');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

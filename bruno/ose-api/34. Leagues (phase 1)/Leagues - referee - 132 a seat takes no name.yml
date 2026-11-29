@@ -1,0 +1,36 @@
+info:
+  name: "Leagues | referee | a seat takes no name"
+  type: http
+  seq: 132
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/competitions/{{leagueId}}/referee-seats"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: "{\"adult\": true, \"name\": \"Pat Umpire\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('referee seat: a name field is refused', function () {
+          expect(res.getStatus()).to.eql(400);
+          expect(b.code).to.eql('UNKNOWN_FIELD');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

@@ -18,6 +18,12 @@ export const RATE_LIMIT_ADMIN_MAX = 60; // admin mutations: 60 req/min by CF-Ray
 export const RATE_LIMIT_BATCH_MAX = 30; // SharedReport batch: 30 req/min by service token
 export const RATE_LIMIT_MINT_MAX = 10; // mint endpoint: 10 req/min by actor+eventId
 /**
+ * The referee screen's two calls, per caller (Part of OSE-2239). A referee
+ * loads a round and saves a few scores a minute; 30 leaves room for a busy
+ * night and makes guessing a 59-bit seat code pointless.
+ */
+export const RATE_LIMIT_REFEREE_MAX = 30;
+/**
  * Public form POSTs + self-delete, per IP across all events (router.ts). 360/min
  * = 6/s: the OSE-1509 PO bar is that one person at ~5 requests a second is never
  * refused. Floods are refused within the first second by FORM_EDGE_LIMITER
