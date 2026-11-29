@@ -107,6 +107,10 @@ export const PAGE_SURFACES: Readonly<Record<string, PageSurface>> = {
     "A league's public schedule and standings (leagues phase 1): the page, or its 404 when unknown or not started.",
     '/competitions/cmp_00000000000000000000000000000000'
   ),
+  '/referee': page(
+    'The referee score screen (Part of OSE-2239): a code box, then the league round the code opens.',
+    '/referee'
+  ),
   '/events/:param/vote': page(
     'The voter page (OSE-2129): the vote page of a live event, or its 404 when unknown.',
     '/events/no-such-event/vote'
