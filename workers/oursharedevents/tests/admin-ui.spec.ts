@@ -816,11 +816,13 @@ describe('ADMIN-2: Events table phase column', () => {
     expect(html).toContain('data-phase="${safePhase}"');
   });
 
-  test('events table header includes the friendly event-type column', async () => {
+  test('event card shows the friendly event type', async () => {
     const html = await fetchAdminHtml();
-    // OSE-R-005/OSE-1344: "Phase" is an internal axis; the column is a
-    // human event-type label on the event row.
-    expect(html).toMatch(/<th[^>]*>Event type<\/th>/);
+    // OSE-R-005/OSE-1344: "Phase" is an internal axis; the card shows a
+    // human event-type label (owner 2026-11-29: cards, not a table).
+    expect(html).toMatch(
+      /<span data-testid="event-type"[^>]*> &middot; \$\{safeTypeLabel\}<\/span>/
+    );
   });
 
   test('event type cell renders event_type_name with event_type_id fallback', async () => {

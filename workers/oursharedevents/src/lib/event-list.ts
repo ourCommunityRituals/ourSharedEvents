@@ -280,9 +280,11 @@ export const EVENT_CARD_CSS_MARKER = '/*OCR_EVENT_CARD_CSS*/';
 // `font: inherit` on the search box and button: form controls do not inherit the
 // page font by default, which is why they rendered in Arial. The button stacks
 // under the text at phone width instead of squeezing the title.
-export const EVENT_CARD_CSS = `
-      #events, .view-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-      .event-card { min-height: var(--tap-min); position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 1.25rem 1.5rem; transition: background 0.15s; }
+/**
+ * The card itself: picture, name, meta line and its button (owner 2026-11-29:
+ * the admin's Your events uses these same cards, so one card everywhere).
+ */
+export const EVENT_CARD_CORE_CSS = `      .event-card { min-height: var(--tap-min); position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 1.25rem 1.5rem; transition: background 0.15s; }
       .event-card:hover { background: var(--surface-hover); }
       .event-card-link { position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-sm); }
       .event-card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -300,7 +302,11 @@ export const EVENT_CARD_CSS = `
         .event-card .event-info { flex: 1 1 0; }
         .event-card .cta { flex: 1 1 100%; }
       }
-      .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+`;
+
+export const EVENT_CARD_CSS = `
+      #events, .view-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+${EVENT_CARD_CORE_CSS}      .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
       .tag-wrapped { display: inline-block; margin-inline-start: 0.5rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; background: var(--bg); color: var(--text-muted); }
       .events-subheading { font-size: 1.1rem; font-weight: 600; color: var(--text-muted); margin: 0.75rem 0 0; }
       .empty { background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: 1.5rem 1rem; text-align: center; color: var(--text-muted); font-size: 1rem; }
@@ -317,12 +323,10 @@ export const EVENT_CARD_CSS = `
       .disc-summary { font-size: 0.95rem; color: var(--text-muted); margin: 0 0 0.75rem; }`;
 
 /**
- * The map's place panels (owner 2026-11-09; lib/map-place-panel.ts). Only the
- * landing carries them, so only the landing gets these rules; /events is
- * unchanged. Tokens only.
+ * A card's row of buttons, `.amap-acts` (owner 2026-11-09). The map's place
+ * panels and the admin's Your events (owner 2026-11-29) share it.
  */
-export const PLACE_PANEL_CSS = `
-      /* The map's place panel (owner 2026-11-09): the card's buttons in a grid,
+export const EVENT_CARD_ACTIONS_CSS = `      /* The map's place panel (owner 2026-11-09): the card's buttons in a grid,
          phone first. "Open event" across the top, the rest two to a row with
          12px between, 48px tall; a lone last button takes the row. Wider
          screens fit them on one row where they can. */
@@ -339,7 +343,15 @@ export const PLACE_PANEL_CSS = `
         .event-card .amap-acts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
         .event-card .amap-acts .cta:first-child, .event-card .amap-acts > :last-child:nth-child(even) { grid-column: auto; }
       }
-      /* The place panels themselves (lib/map-place-panel.ts): hidden until
+`;
+
+/**
+ * The map's place panels (owner 2026-11-09; lib/map-place-panel.ts). Only the
+ * landing carries them, so only the landing gets these rules; /events is
+ * unchanged. Tokens only.
+ */
+export const PLACE_PANEL_CSS = `
+${EVENT_CARD_ACTIONS_CSS}      /* The place panels themselves (lib/map-place-panel.ts): hidden until
          their dot is tapped; the tapped place's target sits at the top of the
          map, so the map stays on screen with the panel under it. */
       .amap-wrap { position: relative; }
@@ -360,6 +372,20 @@ export const PLACE_PANEL_CSS = `
 export function injectEventCardCss(html: string, extra = ''): string {
   return html.includes(EVENT_CARD_CSS_MARKER)
     ? injectMarker(html, EVENT_CARD_CSS_MARKER, EVENT_CARD_CSS + extra)
+    : html;
+}
+
+/** Where the admin's card styles go (inside admin.html's `<style>`). */
+export const ADMIN_CARD_CSS_MARKER = '/*OCR_ADMIN_CARD_CSS*/';
+
+/**
+ * The admin's Your events shows the same cards and buttons as /events and the
+ * map (owner 2026-11-29). Only the card and its buttons, not the list page's
+ * search and chips, which the admin has its own of.
+ */
+export function injectAdminCardCss(html: string): string {
+  return html.includes(ADMIN_CARD_CSS_MARKER)
+    ? injectMarker(html, ADMIN_CARD_CSS_MARKER, EVENT_CARD_CORE_CSS + EVENT_CARD_ACTIONS_CSS)
     : html;
 }
 

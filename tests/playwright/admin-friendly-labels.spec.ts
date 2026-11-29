@@ -66,7 +66,7 @@ test.describe('OSE-R-005 — friendly admin labels in browser', () => {
     await gotoAdmin(page);
     // Wait for the events table to render. If there are no events, the
     // table won't render — that's a valid empty state, skip the rest.
-    const tableLocator = page.locator('table.events-table');
+    const tableLocator = page.locator('[data-testid="events-table"]');
     const tableVisible = await tableLocator.isVisible().catch(() => false);
     test.skip(!tableVisible, 'No events table rendered (empty admin state)');
 
@@ -78,7 +78,7 @@ test.describe('OSE-R-005 — friendly admin labels in browser', () => {
     page,
   }) => {
     await gotoAdmin(page);
-    const tableLocator = page.locator('table.events-table');
+    const tableLocator = page.locator('[data-testid="events-table"]');
     const tableVisible = await tableLocator.isVisible().catch(() => false);
     test.skip(!tableVisible, 'No events table rendered (empty admin state)');
 
@@ -95,7 +95,7 @@ test.describe('OSE-R-005 — friendly admin labels in browser', () => {
     page,
   }) => {
     await gotoAdmin(page);
-    const tableLocator = page.locator('table.events-table');
+    const tableLocator = page.locator('[data-testid="events-table"]');
     const tableVisible = await tableLocator.isVisible().catch(() => false);
     test.skip(!tableVisible, 'No events table rendered (empty admin state)');
 
