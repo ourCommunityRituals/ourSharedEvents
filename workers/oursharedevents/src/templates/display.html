@@ -101,6 +101,16 @@
       .qr { gap: 1vh; }
       .qr img, .league-card img { width: max(160px, min(26vh, 20vw)); height: max(160px, min(26vh, 20vw)); border-radius: 0.4em; image-rendering: pixelated; }
       .link { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
+      /* League board (OSE-528): labels, courts, times and scores, readable at 10 feet. */
+      .lb { display: flex; flex-direction: column; gap: 2.5vh; width: min(100%, 92vw); }
+      .lb-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap: 2vh 3vw; text-align: left; }
+      .lb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1.2vh; }
+      .lb-row { display: grid; grid-template-columns: auto 1fr; gap: 0 1.5vw; align-items: baseline; padding: 1vh 1.5vw; background: var(--surface); border: 1px solid var(--border); border-radius: 0.5em; font-size: max(18px, 2.2vw); }
+      .lb-row > :only-child { grid-column: 1 / -1; }
+      @media (max-width: 600px) { .lb-row { grid-template-columns: 1fr; } }
+      .lb-when { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+      .lb-score { font-weight: 800; font-variant-numeric: tabular-nums; }
+      .lb-champ { font-size: max(20px, 2.4vw); font-weight: 800; color: var(--accent); }
       .next-card { display: grid; grid-template-columns: auto 1fr; gap: 0 2vw; align-items: center; text-align: left; width: min(100%, 70vw); padding: 1.4vh 2vw; background: var(--surface); border: 1px solid var(--border); border-radius: 0.5em; }
       .next-card .name { font-size: max(30px, 2.4vw); font-weight: 700; }
       .next-card .thumb { grid-row: 1 / span 3; width: max(56px, 7vh); height: max(56px, 7vh); object-fit: cover; border-radius: 0.4em; }
@@ -317,7 +327,7 @@
       // board.topSponsors: the same shape, for the strip under the featured title.
       // board.config: the last display-config body, board.configEtag its ETag.
       // board.sponsorsFor: the event whose sponsors are on screen (loadDisplaySponsors).
-      var board = { items: null, sponsors: [], topSponsors: [], rotation: null, config: null, configEtag: null, configFor: null, sponsorsFor: null, sponsorTitles: {}, listedIds: [], stopSideRail: null, sideRailVisibility: null, leadTurns: [], leadStep: 0 };
+      var board = { items: null, sponsors: [], topSponsors: [], rotation: null, config: null, configEtag: null, configFor: null, league: null, leagueEtag: null, leagueFor: null, sponsorsFor: null, sponsorTitles: {}, listedIds: [], stopSideRail: null, sideRailVisibility: null, leadTurns: [], leadStep: 0 };
       // OSE-1991 (owner 2026-11-12): on a phone the title and the sponsor lead
       // the screen. The side rail is not drawn (it squeezed the title into a
       // column); the strip under the title becomes one sponsor block at a time,
@@ -509,14 +519,24 @@
         // tools; we link out). Each card: label, scan-to-open QR, short link.
         const league = (cfg && Array.isArray(cfg.league) ? cfg.league : [])
           .filter(l => l && typeof l.url === 'string');
-        if (league.length) {
+        // OSE-528: the league board for this night (next matches by court, the
+        // latest scores, the brackets), read from /league-board every 30 seconds.
+        // Labels, courts, times and scores only: no count of people, ever.
+        const boardComps = board.leagueFor === featured.id && board.league && Array.isArray(board.league.competitions)
+          ? board.league.competitions : [];
+        const boardHtml = boardComps.map(leagueBoardHtml).join('');
+        if (league.length || boardHtml) {
           paneHtml.league = '<section data-pane="league" data-testid="display-pane-league" aria-label="League" hidden>' +
-            '<div class="next-events"><h2 class="hd hd-m" data-testid="display-league-heading">League</h2><div class="sponsor-wall">' +
-            league.map(l => '<div class="league-card" data-testid="display-league-item">' +
-              (isQrDataUri(l.qr) ? '<img src="' + escAttr(l.qr) + '" alt="Scan for the ' + escAttr(l.label) + '" data-testid="display-league-qr">' : '') +
-              '<strong data-testid="display-league-label">' + escAttr(l.label) + '</strong>' +
-              '<span data-testid="display-league-url">' + escAttr(shortUrl(l.url)) + '</span></div>').join('') +
-            '</div></div></section>';
+            boardHtml +
+            (league.length
+              ? '<div class="next-events">' + (boardHtml ? '' : '<h2 class="hd hd-m" data-testid="display-league-heading">League</h2>') + '<div class="sponsor-wall">' +
+                league.map(l => '<div class="league-card" data-testid="display-league-item">' +
+                  (isQrDataUri(l.qr) ? '<img src="' + escAttr(l.qr) + '" alt="Scan for the ' + escAttr(l.label) + '" data-testid="display-league-qr">' : '') +
+                  '<strong data-testid="display-league-label">' + escAttr(l.label) + '</strong>' +
+                  '<span data-testid="display-league-url">' + escAttr(shortUrl(l.url)) + '</span></div>').join('') +
+                '</div></div>'
+              : '') +
+            '</section>';
         }
         // Donate: the organiser's saved link as a QR, and nothing numeric (the
         // display shows no counts, so no amount, goal or progress).
@@ -554,6 +574,61 @@
         board.rotation.start(Math.max(panes.indexOf(keepType), 0), keepPaused);
         applyLead();
       }
+      // One competition's board. Every value is escaped as text; numbers are
+      // game scores and clock times only (the display shows no counts).
+      function leagueBoardHtml(c) {
+        const n = v => (typeof v === 'number' && isFinite(v) ? String(v) : '');
+        const where = m => [m.time, m.court].filter(x => typeof x === 'string' && x).map(escAttr).join(' · ');
+        const pair = m => escAttr(m.a || 'Team') + (m.score_a !== null && m.score_a !== undefined
+          ? ' <span class="lb-score" data-testid="display-board-score">' + n(m.score_a) + '–' + n(m.score_b) + '</span> '
+          : ' vs ') + escAttr(m.b || 'Team');
+        const row = (m, testid) => '<li class="lb-row" data-testid="' + testid + '">' + (where(m) ? '<span class="lb-when">' + where(m) + '</span>' : '') + '<span>' + pair(m) + '</span></li>';
+        const list = (title, items, testid) => items.length
+          ? '<div><p class="label">' + title + '</p><ol class="lb-list" data-testid="' + testid + '">' + items.map(m => row(m, testid + '-row')).join('') + '</ol></div>'
+          : '';
+        const roundName = (r, rounds) => r === rounds ? 'Final' : r === rounds - 1 ? 'Semi-finals' : r === rounds - 2 ? 'Quarter-finals' : 'Round ' + r;
+        const brackets = (Array.isArray(c.brackets) ? c.brackets : []).map(b => {
+          const title = b.bracket === 'gold' ? 'Gold bracket' : b.bracket === 'silver' ? 'Silver bracket' : 'Bracket';
+          if (b.champion) return '<div data-testid="display-board-bracket"><p class="label">' + title + '</p><p class="lb-champ" data-testid="display-board-champion">Champion: ' + escAttr(b.champion) + '</p></div>';
+          const games = Array.isArray(b.games) ? b.games : [];
+          // The round being played: the first with a game still to decide.
+          const open = games.filter(g => !g.bye && !g.winner);
+          if (!open.length) return '';
+          const r = Math.min.apply(null, open.map(g => g.round));
+          const shown = games.filter(g => g.round === r && !g.bye)
+            .map(g => ({ a: g.a || 'To be decided', b: g.b || 'To be decided', score_a: g.score_a, score_b: g.score_b }));
+          return list(title + ' · ' + roundName(r, b.rounds), shown, 'display-board-bracket');
+        }).join('');
+        const cols = list('Next up', Array.isArray(c.next) ? c.next : [], 'display-board-next') +
+          list('Latest scores', Array.isArray(c.latest) ? c.latest : [], 'display-board-latest') + brackets;
+        if (!cols) return '';
+        return '<div class="lb" data-testid="display-board"><h2 class="hd hd-m" data-testid="display-board-name">' + escAttr(c.name || 'League') + '</h2>' +
+          '<div class="lb-cols">' + cols + '</div></div>';
+      }
+      // The featured event's league board. Strong ETag + no-cache, as for the
+      // config: a check while no score changed is a bodiless 304 and repaints
+      // nothing. A failed check keeps the last board.
+      async function loadLeagueBoard() {
+        const items = board.items;
+        if (!items || !items.length || document.hidden) return;
+        const f = items[Math.max(requestedEventIndex(items), 0)];
+        const id = f && f.id;
+        if (!id) return;
+        try {
+          const res = await fetch('/api/v2/events/' + encodeURIComponent(id) + '/league-board', { cache: 'no-cache' });
+          if (!res.ok) return;
+          const etag = res.headers.get('ETag');
+          if (etag && etag === board.leagueEtag && board.leagueFor === id) return;
+          const data = await res.json();
+          const now = board.items || [];
+          const still = now[Math.max(requestedEventIndex(now), 0)];
+          if (!still || still.id !== id || !data || !Array.isArray(data.competitions)) return;
+          board.league = data;
+          board.leagueEtag = etag;
+          board.leagueFor = id;
+          renderBoard();
+        } catch { /* keep the last board */ }
+      }
       // Nothing is featured any more (the list came back empty): drop every
       // piece of state that belonged to the previous event, so its sponsors
       // and saved config are not left on screen or polled.
@@ -564,6 +639,9 @@
         board.config = null;
         board.configEtag = null;
         board.configFor = null;
+        board.league = null;
+        board.leagueEtag = null;
+        board.leagueFor = null;
         board.configSeq = (board.configSeq || 0) + 1; // drop any check in flight
         if (board.stopSideRail) board.stopSideRail();
         board.stopSideRail = null;
@@ -610,6 +688,7 @@
           board.listedIds = (data.items || []).map(e => e.id);
           renderBoard();
           loadDisplayConfig();
+          loadLeagueBoard();
           loadDisplaySponsors();
         } catch {
           // A failed refresh keeps the last good board (rotation, sponsors,
@@ -684,6 +763,8 @@
       // Auto-refresh every 5 minutes; the TV config is re-checked every minute.
       setInterval(loadEvents, 5 * 60 * 1000);
       setInterval(loadDisplayConfig, 60 * 1000);
+      // A score saved on the score screen reaches the TV within about 30 seconds.
+      setInterval(loadLeagueBoard, 30 * 1000);
 
       // ── Display sponsor loading + rotation ──
       // Called by loadEvents() on every refresh, with the events it just read.
