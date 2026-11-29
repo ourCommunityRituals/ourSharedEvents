@@ -7,7 +7,7 @@
 This document covers all migrations applied to both D1 databases bound to
 the OSE Worker:
 
-- `DB` — main / anonymous public surface (highest migration: 0131; the entries below do not cover every migration after 0083, see the note at 0104)
+- `DB` — main / anonymous public surface (highest migration: 0133; the entries below do not cover every migration after 0083, see the note at 0104)
 - `FORMS_DB` — identified-user surface (13 migrations: 0001–0013)
 
 > **Three structural restructures land in the 0062–0067 window — read their reverse
@@ -110,7 +110,7 @@ so roll the Worker back first (`docs/runbooks/ROLLBACK.md`).
 #### B.1 — `DB` (main database)
 
 ```sql
--- 0131: competition_stages.bracket, fixtures.bracket_game, the table
+-- 0133: competition_stages.bracket, fixtures.bracket_game, the table
 -- bracket_seeds and the partial index idx_fixtures_bracket_game (knockout
 -- brackets, OSE-530). Additive: two nullable columns, one table, one index.
 -- THE ROLLBACK IS: revert the Worker and LEAVE THEM. The older Worker never
@@ -124,6 +124,24 @@ DROP INDEX IF EXISTS idx_fixtures_bracket_game;
 ALTER TABLE fixtures DROP COLUMN bracket_game;
 DROP TABLE IF EXISTS bracket_seeds;
 ALTER TABLE competition_stages DROP COLUMN bracket;
+
+-- 0132: events.skipped_at (skip one date of a series, OSE-2252). Additive:
+-- one nullable TEXT column. No row is rewritten. THE ROLLBACK IS: revert the
+-- Worker and LEAVE THE COLUMN. The older Worker does not read it, so a skipped
+-- date shows in the listings again until it is archived by hand.
+--
+-- Surgical reverse, only if the column itself must go:
+ALTER TABLE events DROP COLUMN skipped_at;
+
+-- 0131: events.run_position and event_series.run_length ("Session 2 of
+-- 6", OSE-2250). Additive: two nullable INTEGER columns, each with a CHECK of
+-- 1 to 999. No row is rewritten. THE ROLLBACK IS: revert the Worker and LEAVE
+-- BOTH COLUMNS. The older Worker does not read them. Nothing is lost but the
+-- label: "Session 2 of 6" goes away with the newer Worker.
+--
+-- Surgical reverse, only if the columns themselves must go:
+ALTER TABLE events DROP COLUMN run_position;
+ALTER TABLE event_series DROP COLUMN run_length;
 
 -- 0129: events.event_format ('one_time', 'weekly', 'league', 'workshop' or
 -- 'class'; owner request 2026-11-28). Additive: NOT NULL with the default

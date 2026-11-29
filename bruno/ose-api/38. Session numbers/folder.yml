@@ -1,0 +1,14 @@
+info:
+  name: Session numbers
+  type: folder
+request: {}
+docs: |-
+  OSE-2250. "Session 2 of 6": an event carries its place in its series
+  (run_position) and the series carries its length (run_length). A number above
+  the length is refused, the length can never drop below a number in use, and
+  the event page reads "Session 2 of 6". Neither value is a person or a count
+  of people.
+
+  No fixture. One synthetic, unlisted workshop is made (seq 10), anchors its own
+  series (seq 11), and is detached and archived at the end (a series anchor is
+  never deleted).

@@ -120,6 +120,7 @@ import {
 } from '../lib/data-provider.js';
 import { enrichWithPhase, eventPhaseOf } from '../lib/event-enrich.js';
 import { fetchPublicSeriesOf, type PublicSeries } from '../lib/public-series';
+import { sessionLabel } from '../lib/session-number';
 import { attendanceModeLabel, attendanceModeOf, withoutLinkOnly } from '../lib/attendance-mode';
 import { archivedBeforeStart } from '../lib/archived-before-start.js';
 import { flooredRatePct, roundForPublish } from '../lib/count-floor.js';
@@ -661,6 +662,10 @@ export interface PublicEventRow {
   where_address: string | null;
   /** 0108 (OSE-2012): 'in_person', 'online' or 'both'. */
   attendance_mode?: string | null;
+  /** OSE-2250 (migration 0131): which meeting of a run, or null. */
+  run_position?: number | null;
+  /** OSE-2252: set when the organizer skipped this date of its series. */
+  skipped_at?: string | null;
   // OSE-664: rich WHO / WHAT supply for the pre-event funnel.
   who_story: string | null;
   who_image_url: string | null;
@@ -1353,6 +1358,35 @@ function renderSuggestionItems(
 }
 
 /**
+ * OSE-2250: "Session 2 of 6" (or "Session 2" when the run's length is not
+ * said), one line under the date. Nothing without a session number.
+ */
+/**
+ * OSE-2252: "No session this week" on a skipped date of a series. The page
+ * still opens at its link; the series line beside it points to the next date.
+ * Nothing when the date goes ahead.
+ */
+export function renderSkippedLine(
+  row: Pick<PublicEventRow, 'skipped_at'>,
+  testId: string,
+  lang: Lang = DEFAULT_LANG
+): string {
+  return row.skipped_at
+    ? `<p class="ose-meta" data-testid="${testId}"><strong>${esc(fmt(lang, 'series.skipped', {}))}</strong></p>`
+    : '';
+}
+
+export function renderSessionLine(
+  row: Pick<PublicEventRow, 'run_position'>,
+  series: PublicSeries | null | undefined,
+  testId: string,
+  lang: Lang = DEFAULT_LANG
+): string {
+  const label = sessionLabel(row.run_position, series?.run_length ?? null, lang);
+  return label ? `<p class="ose-meta" data-testid="${testId}">${esc(label)}</p>` : '';
+}
+
+/**
  * OSE-2251: one line under the date, "Part of Thursday Trivia · Next: Thu,
  * Dec 5", when the event sits on a confirmed series (lib/public-series). The
  * name is the organizer's, escaped; the next date links to its own public page.
@@ -1688,7 +1722,7 @@ ${SPONSOR_LIST_CSS}
       <h1 id="event-title" data-testid="event-title">${isolateTyped(lang, title)}</h1>
       ${renderEventTypeMeta(row, 'event-type', lang)}
       ${startHuman ? `<p class="ose-meta" data-testid="event-when">${esc(startHuman)}${countdown.html}</p>${countdown.script}` : ''}
-      ${preview ? '' : renderSeriesLine(opts?.series, 'event-series', lang)}${renderTrustLine(row, 'event-trust', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners', lang) : ''}
+      ${renderSkippedLine(row, 'event-skipped', lang)}${renderSessionLine(row, opts?.series, 'event-session', lang)}${preview ? '' : renderSeriesLine(opts?.series, 'event-series', lang)}${renderTrustLine(row, 'event-trust', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners', lang) : ''}
     </header>
     ${social ? renderSponsorStrip('pre-sponsor-strip', social.sponsors, msg(lang, 'sponsors.supportedBy'), lang) : ''}
 
@@ -1919,7 +1953,7 @@ ${SPONSOR_LIST_CSS}
       <h1 id="event-title" data-testid="event-title-live">${isolateTyped(lang, title)}</h1>
       ${renderEventTypeMeta(row, 'event-type-live', lang)}
       ${liveWhen ? `<p class="ose-meta" data-testid="event-when-live">${esc(liveWhen)}</p>` : ''}
-      ${renderSeriesLine(opts?.series, 'event-series-live', lang)}${renderTrustLine(row, 'event-trust-live', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners-live', lang) : ''}
+      ${renderSkippedLine(row, 'event-skipped-live', lang)}${renderSessionLine(row, opts?.series, 'event-session-live', lang)}${renderSeriesLine(opts?.series, 'event-series-live', lang)}${renderTrustLine(row, 'event-trust-live', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners-live', lang) : ''}
     </header>
     ${social ? renderSponsorStrip('live-sponsor-strip', social.sponsors, msg(lang, 'sponsors.supportedBy'), lang) : ''}
 
@@ -2220,7 +2254,7 @@ ${SPONSOR_LIST_CSS}
     <span class="ose-phase-chip" data-testid="event-phase-chip">${msg(lang, calledOff ? 'recap.chipCalledOff' : 'recap.chip')}</span>
     <h1 id="event-title-post" data-testid="event-title-post">${isolateTyped(lang, title)}</h1>
     ${renderEventTypeMeta(row, 'event-type-post', lang)}
-    <p class="ose-when" data-testid="event-when-post">${whenLine}${venueDisplay ? ` &middot; ${venueDisplay}` : ''}</p>${renderSeriesLine(opts?.series, 'event-series-post', lang)}
+    <p class="ose-when" data-testid="event-when-post">${whenLine}${venueDisplay ? ` &middot; ${venueDisplay}` : ''}</p>${renderSkippedLine(row, 'event-skipped-post', lang)}${renderSessionLine(row, opts?.series, 'event-session-post', lang)}${renderSeriesLine(opts?.series, 'event-series-post', lang)}
     ${
       // OSE-1513: sponsors sit by the title on every phase. Still spend-blind
       // here (names/links only, no tier/spend).
@@ -2625,7 +2659,7 @@ export async function handlePublicEventPage(
               who_story, who_image_url, what_video_url, what_url,
               what_url_enabled, what_url_type, e.settings_json,
               e.h3_res9, e.h3_res7, price_cents, price_model, price_note, is_published,
-              e.attendance_mode,
+              e.attendance_mode, e.run_position, e.skipped_at,
               e.event_type_id, etr.name AS event_type_name, e.listed_from,
               ec.code AS share_code
        FROM events e
@@ -2886,7 +2920,7 @@ export async function handleAdminEventPreviewPage(
               who_story, who_image_url, what_video_url, what_url,
               what_url_enabled, what_url_type, e.settings_json,
               e.h3_res9, e.h3_res7, price_cents, price_model, price_note, is_published,
-              e.attendance_mode,
+              e.attendance_mode, e.run_position, e.skipped_at,
               e.event_type_id, etr.name AS event_type_name
        FROM events e
        LEFT JOIN event_type_registry etr ON etr.id = e.event_type_id

@@ -320,9 +320,9 @@ describe('standings: computed, ordered, ties share a rank', () => {
 
 // ── no person ─────────────────────────────────────────────────────────────────
 
-// ── brackets in the schema (migration 0131) ───────────────────────────────────
+// ── brackets in the schema (migration 0133) ───────────────────────────────────
 
-describe('knockout brackets: the schema holds seeds and game ids only (0131)', () => {
+describe('knockout brackets: the schema holds seeds and game ids only (0133)', () => {
   const run = (sql: string, ...binds: unknown[]) =>
     tenv.DB.prepare(sql)
       .bind(...binds)

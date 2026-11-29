@@ -1441,7 +1441,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
-      "testCount": 61
+      "testCount": 76
     },
     {
       "file": "workers/oursharedevents/tests/event-start-datetime.spec.ts",
@@ -2848,7 +2848,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
-      "testCount": 13
+      "testCount": 19
     },
     {
       "file": "workers/oursharedevents/tests/public-event-stakeholder-surfaces.spec.ts",
@@ -3432,11 +3432,25 @@
       "testCount": 9
     },
     {
+      "file": "workers/oursharedevents/tests/series-skip.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 10
+    },
+    {
       "file": "workers/oursharedevents/tests/series-weekly-and-next.spec.ts",
       "bucket": "node",
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
       "testCount": 19
+    },
+    {
+      "file": "workers/oursharedevents/tests/session-number.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 14
     },
     {
       "file": "workers/oursharedevents/tests/shared-report-actions.spec.ts",

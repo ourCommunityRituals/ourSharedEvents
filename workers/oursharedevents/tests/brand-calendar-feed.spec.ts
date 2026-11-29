@@ -267,7 +267,7 @@ describe('OSE-2013 brand calendar feed: born-red checks', () => {
       const projected = new Set<string>(PUBLIC_EVENT_COLUMNS);
       // Columns the list query itself filters on: changing them would take the
       // row out of the feed instead of testing the feed.
-      const filters = new Set(['is_published', 'listed_from']);
+      const filters = new Set(['is_published', 'listed_from', 'skipped_at']);
       const marked: string[] = [];
       for (const { name } of results) {
         if (projected.has(name) || filters.has(name)) continue;

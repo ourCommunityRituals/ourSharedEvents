@@ -1,5 +1,5 @@
 /**
- * Knockout brackets: the admin API (OSE-530, migration 0131).
+ * Knockout brackets: the admin API (OSE-530, migration 0133).
  *
  * Seeds from a list or from table places; byes; a game goes on a night only
  * once both teams are known; a tie is refused; undo runs from the final

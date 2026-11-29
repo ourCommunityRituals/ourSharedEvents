@@ -1,0 +1,40 @@
+info:
+  name: "Session numbers | setup | a workshop that is session 2"
+  type: http
+  seq: 10
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/session-number.spec.ts.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/events"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"attendance_mode":"in_person","location":"Session Fixture Hall","title":"Session numbers walk (staging, synthetic)","status":"active","event_type_id":"etr-rec-bocce","is_published":false,"data_class":"synthetic","start_date":"2099-02-04","start_time":"18:00","timezone":"America/Chicago","event_format":"workshop","run_position":2}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Session numbers setup: 201, session 2', function () {
+          expect(res.getStatus()).to.eql(201);
+          expect(b.run_position).to.eql(2);
+        });
+        bru.setVar('sessionEventId', b.id || 'missing-session-event');
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

@@ -101,7 +101,7 @@ export async function handleCompetitionPage(
     const c = await readCompetition(db, rawId);
     if (!c || (c.status !== 'active' && c.status !== 'finished')) return competitionNotFound();
     const entries = await readEntries(db, c.id);
-    // The round robin only: knockout games (migration 0131) are the bracket's,
+    // The round robin only: knockout games (migration 0133) are the bracket's,
     // not a round of the schedule, and never count in the table.
     const fixtures = roundRobinOnly(await readFixtures(db, c.id));
     const ruleset = rulesetOf(c.ruleset, c.rules);
