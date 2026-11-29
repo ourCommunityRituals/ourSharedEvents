@@ -1,0 +1,29 @@
+info:
+  name: "Weekly series | public | the last date has no next"
+  type: http
+  seq: 31
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-weekly-and-next.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/events/{{weeklySecondId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Weekly series public: the last date has next null', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(b.series.next).to.eql(null);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

@@ -93,6 +93,11 @@ const SITES: Record<string, { kind: Kind; count: number; why: string }> = {
     count: 2,
     why: 'Event create (deny unless isDevOpenAdmin) and the "only mine" list (scope).',
   },
+  'handlers/event-series.ts: const actor = extractAdminActor(request, env);': {
+    kind: 'dev-open-retest',
+    count: 1,
+    why: 'GET /api/v2/admin/series (OSE-2249): a null actor gets an empty list unless isDevOpenAdmin; otherwise the actor goes to resolveAdminBrandScopeAsync, as the event create does.',
+  },
   'handlers/events.ts: const createdBy = extractAdminActor(request, env);': {
     kind: 'attribution-only',
     count: 1,

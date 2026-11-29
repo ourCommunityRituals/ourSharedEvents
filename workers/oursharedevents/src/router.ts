@@ -108,6 +108,7 @@
  *   PUT    /api/v2/admin/events/:id → update event (auth required)
  *   DELETE /api/v2/admin/events/:id → hard-delete event, scan-guarded (auth, OSE-982)
  *   POST   /api/v2/admin/events/:id/repeat → draft copy of a finished event, new date, nothing about who took part (auth, rate-limited, audited, OSE-1531)
+ *   GET    /api/v2/admin/series → the confirmed series a new event can join, in the brand a create lands in (auth, OSE-2249)
  *   GET    /api/v2/admin/events/:id/series → the event's series and the brand's pending suggestions (auth, OSE ADR-029)
  *   POST   /api/v2/admin/events/:id/series → declare a series anchored on this event: name, cadence, day, hour; `event_ids` join it (auth, audited)
  *   PUT    /api/v2/admin/events/:id/series → attach this event to a confirmed series of its brand (auth, audited)
@@ -369,6 +370,7 @@ import {
   handleDeclareEventSeries,
   handleDetachEventSeries,
   handleGetEventSeries,
+  handleListBrandSeries,
   handleRejectEventSeries,
 } from './handlers/event-series';
 import {
@@ -1704,6 +1706,16 @@ export async function route(
       _audit(reqId, 'UPDATE_EVENT', 'denied', 'event', adminEventMatch[1]);
     }
     return response;
+  }
+
+  // GET /api/v2/admin/series — OSE-2249: the series the create form's Weekly
+  // choice offers. No object in the path: the handler resolves the brand from
+  // the verified actor, as a create does. A read, so not audited.
+  if (pathname === '/api/v2/admin/series' && method === 'GET') {
+    const reqId = crypto.randomUUID?.() ?? `req-${Date.now()}`;
+    const deny = await requireAdmin(request, env, reqId);
+    if (deny) return deny;
+    return handleListBrandSeries(request, env);
   }
 
   // /api/v2/admin/events/:id/series — a series an organizer declares (OSE ADR-029).

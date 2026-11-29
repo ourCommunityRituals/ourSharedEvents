@@ -74,6 +74,8 @@ export const tl: Record<MessageKey, string> = {
   'format.league': 'Liga',
   'format.workshop': 'Pagsasanay',
   'format.class': 'Klase',
+  'series.partOf': 'Bahagi ng {name}',
+  'series.next': 'Susunod: {date}',
   'countdown.now': 'Magsisimula na',
   'countdown.today': 'Magsisimula ngayong araw',
   'countdown.tomorrow': 'Magsisimula bukas',

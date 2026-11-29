@@ -166,6 +166,15 @@ export const MATRIX_ROUTES: readonly MatrixRoute[] = [
     path: '/api/v2/admin/sponsors',
     expectOwnMarker: true,
   },
+  // OSE-2249: the confirmed series the create form offers. The brand comes from
+  // the verified actor, never the request, so another brand's series never shows.
+  {
+    shape: 'list',
+    pattern: '/api/v2/admin/series',
+    method: 'GET',
+    path: '/api/v2/admin/series',
+    expectOwnMarker: false,
+  },
   {
     shape: 'create',
     pattern: '/api/v2/admin/events',

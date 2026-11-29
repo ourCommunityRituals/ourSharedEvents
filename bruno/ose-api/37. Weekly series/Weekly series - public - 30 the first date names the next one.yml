@@ -1,0 +1,33 @@
+info:
+  name: "Weekly series | public | the first date carries its series and next date"
+  type: http
+  seq: 30
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-weekly-and-next.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/events/{{weeklyFirstId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Weekly series public: the series and its next date, no count', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(b.series.name).to.eql('Weekly series walk');
+          expect(b.series.next.id).to.eql(bru.getVar('weeklySecondId'));
+          expect(b.series.next.start_date).to.eql('2099-01-14');
+          expect(Object.keys(b.series.next).sort()).to.eql(['id', 'start_date', 'starts_at']);
+          expect(b.item).to.not.have.property('series_id');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
