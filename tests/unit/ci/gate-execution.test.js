@@ -183,3 +183,30 @@ describe('OSE-1255 — findViolations (legit-skip rule)', () => {
     ).toBe(true);
   });
 });
+
+describe('a main push replaced by a newer waiting push', () => {
+  const main = { eventName: 'push', ref: 'refs/heads/main' };
+  const stagingSkipped = {
+    security: 'success',
+    gate: 'success',
+    'deploy-staging': 'skipped',
+    'contract-staging': 'skipped',
+    'smoke-staging': 'skipped',
+    'functional-staging': 'skipped',
+  };
+
+  test('superseded: T1–T4 are not expected, so their skip is not a violation', () => {
+    const e = expectedGates({ ...main, superseded: true });
+    expect([...e].sort()).toEqual(['gate', 'security']);
+    expect(findViolations(e, stagingSkipped).violation).toBe(false);
+  });
+
+  test('not superseded: the same skip is still a violation', () => {
+    expect(findViolations(expectedGates(main), stagingSkipped).violation).toBe(true);
+  });
+
+  test('superseded never relaxes a tag, a dispatch or a full-pipeline PR', () => {
+    expect(expectedGates({ eventName: 'workflow_dispatch', inputs: { deploy_staging: 'true' }, superseded: true }).has('deploy-staging')).toBe(true);
+    expect(expectedGates({ eventName: 'pull_request', headRef: 'full-pipeline/x', superseded: true }).has('deploy-staging')).toBe(true);
+  });
+});
