@@ -15,7 +15,13 @@
  */
 import { escapeHtml as esc } from './html-escape';
 
-export function deeperDive(topic: string, text: string, testId?: string): string {
+export function deeperDive(
+  topic: string,
+  text: string,
+  testId?: string,
+  /** The button's word in the page's language (OSE-2257); English by default. */
+  label = 'Deeper Dive'
+): string {
   const id = testId ? ` data-testid="${esc(testId)}"` : '';
-  return `<details class="deeper-dive"><summary class="btn btn-outline" aria-label="Deeper Dive: ${esc(topic)}">Deeper Dive ›</summary><p class="detail-card-sub"${id}>${esc(text)}</p></details>`;
+  return `<details class="deeper-dive"><summary class="btn btn-outline" aria-label="${esc(label)}: ${esc(topic)}">${esc(label)} ›</summary><p class="detail-card-sub"${id}>${esc(text)}</p></details>`;
 }

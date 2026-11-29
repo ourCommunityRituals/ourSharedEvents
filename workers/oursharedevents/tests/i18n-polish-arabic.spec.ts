@@ -294,7 +294,11 @@ describe('isolateTyped (<bdi>)', () => {
 // Words that are the same as the English, by language: a unit, a slot pair,
 // or a word the language borrowed. Anything else the same is English left over.
 const SAME_AS_ENGLISH: Partial<Record<Lang, MessageKey[]>> = {
-  es: ['err.status', 'map.miles', 'map.openNamed'],
+  // OSE-2257: "vs" is the sports word in Spanish and Indonesian too; the one-letter
+  // table headings T (Tabla) and W (Wygrane) happen to be the English letter.
+  es: ['err.status', 'map.miles', 'map.openNamed', 'league.vs'],
+  id: ['league.vs'],
+  tl: ['league.tiedShort'],
   hi: ['map.openNamed'],
   pt: ['map.miles'],
   bn: ['map.openNamed'],
@@ -302,7 +306,7 @@ const SAME_AS_ENGLISH: Partial<Record<Lang, MessageKey[]>> = {
   de: ['map.openNamed'],
   ko: ['map.openNamed'],
   it: ['map.miles', 'map.openNamed'],
-  pl: ['menu.label', 'mode.online', 'area.online', 'provenance.demoChip'],
+  pl: ['menu.label', 'mode.online', 'area.online', 'provenance.demoChip', 'league.wonShort'],
 };
 
 describe('every catalog but English', () => {

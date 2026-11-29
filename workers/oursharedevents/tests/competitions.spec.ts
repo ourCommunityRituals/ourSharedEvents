@@ -639,6 +639,28 @@ describe('the public schedule and standings page', () => {
     expect(odd).toContain('data-testid="competition-next"');
   });
 
+  test('under /es/ the same league reads in Spanish, sets no cookie, and a draft is still a 404 (OSE-2257)', async () => {
+    const id = await season();
+    expect((await call('GET', `/es/competitions/${id}`, {})).status).toBe(404);
+    await start(id);
+    const r = await call('GET', `/es/competitions/${id}?tab=table`, {});
+    expect(r.status).toBe(200);
+    expect(r.res.headers.get('Set-Cookie')).toBeNull();
+    expect(r.res.headers.get('Cache-Control')).toContain('private');
+    expect(r.text).toContain('<html lang="es" dir="ltr"');
+    expect(r.text).toContain('Clasificación');
+    expect(r.text).toContain('Fall Bar League');
+    expect(r.text).not.toContain('>Standings<');
+    expect(r.text).not.toContain(OWNER_A);
+    const ar = await call('GET', `/ar/competitions/${id}`, {});
+    expect(ar.text).toContain('dir="rtl"');
+    // A prefix that is not a language, and the English prefix, are not pages.
+    expect((await call('GET', `/xx/competitions/${id}`, {})).status).toBe(404);
+    expect((await call('GET', `/en/competitions/${id}`, {})).status).toBe(404);
+    // The prefix never reaches the admin side of a competition.
+    expect((await call('GET', `/es/api/v2/admin/competitions/${id}`, A)).status).toBe(404);
+  });
+
   test('a label in markup shape is escaped', async () => {
     const { id } = await league(0);
     await call('POST', `${P}/${id}/entries`, A, { label: '<b>Rollers</b>' });
