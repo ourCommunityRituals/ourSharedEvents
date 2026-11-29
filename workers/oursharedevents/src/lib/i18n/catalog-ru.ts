@@ -78,6 +78,7 @@ export const ru: Record<MessageKey, string> = {
   'series.next': 'Следующее: {date}',
   'session.ofCount': 'Занятие {n} из {count}',
   'session.number': 'Занятие {n}',
+  'series.skipped': 'На этой неделе занятия нет. Серия продолжается.',
   'countdown.now': 'Начинается сейчас',
   'countdown.today': 'Начинается сегодня',
   'countdown.tomorrow': 'Начинается завтра',

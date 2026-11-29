@@ -333,3 +333,61 @@ describe('run_position and run_length: "Session 2 of 6" on the public side', () 
     expect(await page(SESS)).not.toContain('data-testid="event-session"');
   });
 });
+
+// OSE-2252: a skipped date leaves the list and the "Next:" pointer; its own
+// page still opens and says there is no session that week.
+describe('a skipped date on the public side', () => {
+  const WK1 = 'evt-pubser-skip1';
+  const WK2 = 'evt-pubser-skip2';
+  const WK3 = 'evt-pubser-skip3';
+
+  async function onSeries(id: string, date: string, skipped: string | null) {
+    await tenv.DB.prepare(
+      `INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, series_id, skipped_at)
+       VALUES (?, ?, ?, ?, 'active', 1, ?, ?, 'America/Chicago', 'srs-pubser-ok', ?)`
+    )
+      .bind(id, BRAND_A, `Public series fixture ${id}`, id, date, date, skipped)
+      .run();
+  }
+
+  async function page(id: string): Promise<string> {
+    const ctx = createExecutionContext();
+    const res = await route(
+      new Request(`https://ose.test/events/${id}`, {
+        headers: { 'CF-Connecting-IP': `203.0.113.${nextIp++ % 250}` },
+      }),
+      routerEnv,
+      ctx
+    );
+    await waitOnExecutionContext(ctx);
+    return res.text();
+  }
+
+  beforeEach(async () => {
+    await onSeries(WK1, '2099-08-05', null);
+    await onSeries(WK2, '2099-08-12', '2026-11-28T12:00:00.000Z');
+    await onSeries(WK3, '2099-08-19', null);
+  });
+
+  test('"Next:" passes over the skipped week', async () => {
+    expect((await get(`/api/v2/events/${WK1}`)).json.series.next.id).toBe(WK3);
+    const list = await get(`/api/v2/events?brand=${BRAND_A}`);
+    expect(list.json.series[WK1].next.id).toBe(WK3);
+  });
+
+  test('the list leaves the skipped date out; the others stay', async () => {
+    const list = await get(`/api/v2/events?brand=${BRAND_A}`);
+    const ids = (list.json.items as Array<{ id: string }>).map((e) => e.id);
+    expect(ids).toContain(WK1);
+    expect(ids).toContain(WK3);
+    expect(ids).not.toContain(WK2);
+  });
+
+  test('its own page still opens and says there is no session that week', async () => {
+    const html = await page(WK2);
+    expect(html).toContain('data-testid="event-skipped"');
+    expect(html).toContain('No session this week. The series goes on.');
+    expect(html).toContain('data-testid="event-series"');
+    expect(await page(WK1)).not.toContain('data-testid="event-skipped"');
+  });
+});

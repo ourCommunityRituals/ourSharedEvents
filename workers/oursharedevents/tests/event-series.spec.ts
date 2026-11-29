@@ -1097,3 +1097,82 @@ describe('session numbers: an event’s place in its series, and the series’ l
     expect(rows.length).toBe(1);
   });
 });
+
+/**
+ * OSE-2252: skip one date of a series without ending it.
+ *
+ * @born-red OSE-2252 | method: planted one at a time in the handler: the
+ * state check removed (a pending suggestion could be skipped); the brand
+ * predicate taken out of the UPDATE; `skipped_at IS NULL` taken out of the
+ * SharedReport trend's instance read | date: 2026-11-28
+ */
+describe('skip one date: the series goes on', () => {
+  const skipPath = (id: string) => seriesPath(id, '/skip');
+  const skippedAt = async (id: string) =>
+    (await all('SELECT skipped_at FROM events WHERE id = ?', id))[0]?.skipped_at ?? null;
+
+  test('skip marks this date only; the series and its other dates stay', async () => {
+    const made = await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2, A3] });
+    const before = await seriesRows();
+    const res = await call('POST', skipPath(A2), A);
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ event_id: A2, skipped: true });
+    expect(res.json.series.id).toBe(made.json.series.id);
+    expect(await skippedAt(A2)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(await skippedAt(A1)).toBeNull();
+    expect(await skippedAt(A3)).toBeNull();
+    expect(await seriesIdOf(A2)).toBe(made.json.series.id);
+    expect(await seriesRows()).toEqual(before);
+  });
+
+  test('GET …/series says the date is skipped, and DELETE brings it back', async () => {
+    await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2] });
+    await call('POST', skipPath(A2), A);
+    expect((await call('GET', seriesPath(A2), A)).json.skipped).toBe(true);
+    const back = await call('DELETE', skipPath(A2), A);
+    expect(back.status).toBe(200);
+    expect(back.json.skipped).toBe(false);
+    expect(await skippedAt(A2)).toBeNull();
+    expect((await call('GET', seriesPath(A2), A)).json.skipped).toBe(false);
+  });
+
+  test('a date on no series, or on a pending suggestion, cannot be skipped', async () => {
+    expect((await call('POST', skipPath(A4), A)).status).toBe(404);
+    await seedPending('srs-ser-pending', A2);
+    await tenv.DB.prepare(`UPDATE events SET series_id = 'srs-ser-pending' WHERE id = ?`)
+      .bind(A2)
+      .run();
+    expect((await call('POST', skipPath(A2), A)).status).toBe(404);
+    expect(await skippedAt(A2)).toBeNull();
+  });
+
+  test('another brand can never skip a date', async () => {
+    await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2] });
+    const res = await call('POST', skipPath(A2), B);
+    expect([403, 404]).toContain(res.status);
+    expect(await skippedAt(A2)).toBeNull();
+  });
+
+  test('both writes are audited', async () => {
+    await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2] });
+    await call('POST', skipPath(A2), A);
+    await call('DELETE', skipPath(A2), A);
+    const rows = await all(
+      `SELECT action FROM admin_audit_log WHERE resource_id = ? AND action IN ('SKIP_SERIES_DATE', 'UNSKIP_SERIES_DATE') ORDER BY action`,
+      A2
+    );
+    expect(rows.map((r) => r.action)).toEqual(['SKIP_SERIES_DATE', 'UNSKIP_SERIES_DATE']);
+  });
+
+  test('the SharedReport trend leaves a skipped date out', async () => {
+    await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2, A3] });
+    const ids = async () => {
+      const r = await buildSharedReport(tenv.DB, A3);
+      if (!r.ok) throw new Error('report did not build');
+      return r.report.scan_trend.instances.map((i) => i.event_id);
+    };
+    expect(await ids()).toEqual([A1, A2, A3]);
+    await call('POST', skipPath(A2), A);
+    expect(await ids()).toEqual([A1, A3]);
+  });
+});

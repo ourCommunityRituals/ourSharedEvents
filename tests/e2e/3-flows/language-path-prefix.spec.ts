@@ -587,9 +587,25 @@ test.describe('Language path prefix — /es/ on staging (OSE-1761)', () => {
       // F2: a tap on the current language leaves the menu open.
       await page.locator('[data-testid="site-menu-language-es"]').click();
       expect(await isOpen(), 'a tap on the current language keeps it open').toBe(true);
-      // F5: a tap outside closes it. The spot is inside <main> (the title), to
-      // the right of the open panel (it is at most 18rem wide), and not a link.
-      await page.locator('main').click({ position: { x: 330, y: 4 } });
+      // F5: a tap outside closes it. The spot comes from the live layout: inside
+      // <main>, outside the open panel (the phone Language list is two columns
+      // and can be nearly the screen's width), and not on a link or control.
+      const spot = await page.evaluate(() => {
+        const panel = document.querySelector('[data-testid="site-menu"]');
+        const main = document.querySelector('main');
+        if (!panel || !main) return null;
+        for (let y = 8; y < innerHeight - 8; y += 8) {
+          for (let x = 8; x < innerWidth - 8; x += 8) {
+            const el = document.elementFromPoint(x, y);
+            if (!el || !main.contains(el) || panel.contains(el)) continue;
+            if (el.closest('a, button, input, select, textarea, summary, label')) continue;
+            return { x, y };
+          }
+        }
+        return null;
+      });
+      expect(spot, 'a spot in <main> outside the open panel').not.toBeNull();
+      await page.mouse.click(spot!.x, spot!.y);
       expect(await isOpen(), 'a tap outside closes it').toBe(false);
 
       // F6: Escape closes it and focus returns to the menu button.

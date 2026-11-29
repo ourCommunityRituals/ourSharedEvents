@@ -99,6 +99,7 @@ export const ar: Record<MessageKey, string> = {
   'series.next': 'القادم: {date}',
   'session.ofCount': 'الجلسة {n} من {count}',
   'session.number': 'الجلسة {n}',
+  'series.skipped': 'لا توجد جلسة هذا الأسبوع. السلسلة مستمرة.',
   'countdown.now': 'تبدأ الآن',
   'countdown.today': 'تبدأ اليوم',
   'countdown.tomorrow': 'تبدأ غدًا',
