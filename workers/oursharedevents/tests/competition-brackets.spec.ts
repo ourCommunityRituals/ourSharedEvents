@@ -350,6 +350,22 @@ describe('brackets and the round robin stay apart', () => {
   });
 });
 
+describe('the public league page shows the round robin only', () => {
+  test('a scored bracket game is not a round and not in the table', async () => {
+    const { id, teams } = await weekend(4);
+    await call('POST', `${P}/${id}/schedule`, A, { event_ids: [NIGHT, NIGHT, NIGHT] });
+    const stage = (await call('POST', `${P}/${id}/brackets`, A, { bracket: 'main', seeds: teams }))
+      .json.id;
+    const g1 = (await schedule(id, stage, 'r1g1')).json.id;
+    await score(id, g1, 12, 7);
+    const table = (await call('GET', `/competitions/${id}?tab=table`, {})).text;
+    expect(table).toContain('data-testid="competition-standings"');
+    expect(table).not.toMatch(/>1<\/td>\s*<td[^>]*>1<\/td>/);
+    const rounds = (await call('GET', `/competitions/${id}?tab=rounds&round=1`, {})).text;
+    expect(rounds).not.toContain('data-score="12-7"');
+  });
+});
+
 describe('the brand wall and no person', () => {
   test('another brand sees and changes nothing', async () => {
     const { id, teams } = await weekend(4);

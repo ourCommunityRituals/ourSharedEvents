@@ -15,7 +15,7 @@
 
 import { html, renderErrorPage } from './pages';
 import { canRender, parseEventState } from '../domain/event-state';
-import { readCompetition, readEntries, readFixtures } from './competitions';
+import { readCompetition, readEntries, readFixtures, roundRobinOnly } from './competitions';
 import { byesOf, computeStandings, rulesetOf } from '../lib/competitions';
 import { eventPagePath } from '../lib/canonical';
 import { zonedDatePart } from '../lib/event-datetime';
@@ -101,7 +101,9 @@ export async function handleCompetitionPage(
     const c = await readCompetition(db, rawId);
     if (!c || (c.status !== 'active' && c.status !== 'finished')) return competitionNotFound();
     const entries = await readEntries(db, c.id);
-    const fixtures = await readFixtures(db, c.id);
+    // The round robin only: knockout games (migration 0131) are the bracket's,
+    // not a round of the schedule, and never count in the table.
+    const fixtures = roundRobinOnly(await readFixtures(db, c.id));
     const ruleset = rulesetOf(c.ruleset, c.rules);
     const labels = new Map(entries.map((e) => [e.id, e.label]));
     const nights = await readNights(db, c.brand_id, [
