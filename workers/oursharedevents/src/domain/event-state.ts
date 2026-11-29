@@ -178,6 +178,8 @@ export interface RoutableEvent {
   status?: string | null;
   is_published?: number | null;
   listed_from?: string | null;
+  /** OSE-2252: a skipped date of a series (migration 0132). Unset reads as not skipped. */
+  skipped_at?: string | null;
 }
 
 /**
@@ -191,7 +193,8 @@ export interface RoutableEvent {
  *   2. on the map: `is_published = 1` (off map, "unlisted", is 0);
  *   3. past its publish grace: `listed_from` is unset or has passed
  *      (lib/publish-grace.ts). Inside the window the event is still off the
- *      map, so it is not routable either.
+ *      map, so it is not routable either;
+ *   4. not a skipped date of a series: `skipped_at` is unset (OSE-2252).
  *
  * Those are every private marker the events table has (status, is_published,
  * listed_from). An off-map event still opens at its link (PO 2026-10-07); it
@@ -207,6 +210,8 @@ export function isRoutable(
   opts: { now?: Date; asPublished?: boolean } = {}
 ): boolean {
   if (e.is_published !== 1) return false;
+  // OSE-2252: a skipped date has no session to go to, preview or not.
+  if (e.skipped_at != null) return false;
   if (opts.asPublished) return true;
   // The stored state exactly, as eventLiveSql compares it: no case folding or
   // trimming, so the TS and SQL forms can never disagree (a stray 'ACTIVE' is
@@ -229,7 +234,9 @@ export function isRoutable(
  */
 export function eventRoutableSql(alias = ''): string {
   const pub = alias ? `${alias}.is_published` : 'is_published';
-  return `${pub} = 1 AND ${eventLiveSql(alias)} AND ${listedSql(alias)}`;
+  // OSE-2252: a skipped date of a series is off the list and the map.
+  const skipped = alias ? `${alias}.skipped_at` : 'skipped_at';
+  return `${pub} = 1 AND ${eventLiveSql(alias)} AND ${listedSql(alias)} AND ${skipped} IS NULL`;
 }
 
 // ── Transitions ───────────────────────────────────────────────────────────────

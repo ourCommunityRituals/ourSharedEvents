@@ -1,0 +1,14 @@
+info:
+  name: Weekly series
+  type: folder
+request: {}
+docs: |-
+  OSE-2249 and OSE-2251. Weekly on the create form offers a series: the form
+  lists the brand's confirmed series (GET /api/v2/admin/series), then starts
+  one (POST .../series) or joins one (PUT .../series) right after the create.
+  The public event answer carries the series and its next live date, and the
+  event page says "Part of <name> · Next: <date>".
+
+  No fixture. Two synthetic, unlisted events are made (seq 10, 12) and cleaned
+  up at the end: the second is deleted; the first anchors the series, so it is
+  detached and archived (a series anchor is never deleted).

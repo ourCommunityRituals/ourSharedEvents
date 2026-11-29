@@ -13,7 +13,13 @@
  *   - known tracking parameters are taken off (utm_*, fbclid, gclid and the
  *     like), so OurSharedEvents never forwards a campaign or click id, even one
  *     the host pasted in by accident. The host's own parameters stay;
- *   - at most 500 characters, the What link's write limit.
+ *   - at most 500 characters, the What link's write limit;
+ *   - no control characters or spaces anywhere in what was typed;
+ *   - a named public host only: no localhost, no bare IP address of any
+ *     kind, no single-label or .local/.internal name.
+ *     The Worker never fetches the link, so this is not the only guard; it
+ *     keeps a link to someone's own network off a public page;
+ *   - no punycode (xn--) label, so a look-alike name cannot pass as another.
  *
  * Used on write (handlers/events.ts stores the clean form) and again on render
  * (handlers/pages.ts), so a row written before this rule is cleaned on the way
@@ -54,6 +60,18 @@ const TRACKING_PARAMS = new Set([
 /** Prefixes whose every parameter tracks (utm_source, utm_medium, …). */
 const TRACKING_PREFIXES = ['utm_', 'pk_', 'mtm_', 'hsa_'];
 
+/** Hosts a sign-up link may not name: private networks and bare addresses. */
+function isBlockedHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/\.$/, '');
+  if (!h.includes('.') && !h.startsWith('[')) return true; // single label, localhost
+  if (/\.(localhost|local|internal|intranet|lan|home\.arpa)$/.test(h)) return true;
+  if (h.startsWith('[')) return true; // a raw IPv6 address is never a host's sign-up page
+  // Any IPv4 address, public or private: a host's sign-up page is never a bare
+  // IP. The URL parser has already turned decimal and hex forms into dotted.
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return true;
+  return false;
+}
+
 export function isTrackingParam(name: string): boolean {
   const n = name.toLowerCase();
   return TRACKING_PARAMS.has(n) || TRACKING_PREFIXES.some((p) => n.startsWith(p));
@@ -67,6 +85,8 @@ export function outboundLink(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_OUTBOUND_LINK_LEN) {
     return null;
   }
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0020\u007f-\u009f\u2028\u2029]/.test(raw)) return null;
   let u: URL;
   try {
     u = new URL(raw);
@@ -74,6 +94,10 @@ export function outboundLink(raw: unknown): string | null {
     return null;
   }
   if (u.protocol !== 'https:' || !u.hostname || u.username || u.password) return null;
+  if (u.port || isBlockedHost(u.hostname)) return null;
+  // An internationalised name can imitate another site letter for letter, so
+  // a punycode label (xn--) is refused for now (security review 2026-11-28).
+  if (u.hostname.split('.').some((l) => l.startsWith('xn--'))) return null;
   for (const name of [...u.searchParams.keys()]) {
     if (isTrackingParam(name)) u.searchParams.delete(name);
   }

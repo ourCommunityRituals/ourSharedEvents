@@ -1,0 +1,39 @@
+info:
+  name: "Session numbers | series | a series of 6 sessions"
+  type: http
+  seq: 11
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/session-number.spec.ts.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/events/{{sessionEventId}}/series"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"name":"Session numbers walk","cadence":"as-announced","run_length":6}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Session numbers series: 201, six sessions', function () {
+          expect(res.getStatus()).to.eql(201);
+          expect(b.series.run_length).to.eql(6);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

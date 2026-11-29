@@ -1,0 +1,39 @@
+info:
+  name: "Session numbers | refuse | a number above the length is refused"
+  type: http
+  seq: 12
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/session-number.spec.ts.
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v2/admin/events/{{sessionEventId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"run_position":7}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Session numbers refuse: 409 SESSION_ABOVE_COUNT', function () {
+          expect(res.getStatus()).to.eql(409);
+          expect(JSON.stringify(b)).to.include('SESSION_ABOVE_COUNT');
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

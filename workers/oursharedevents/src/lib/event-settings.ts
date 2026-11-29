@@ -145,7 +145,9 @@ export function usesPassport(settings: EventSettings): boolean {
 // 5Ws link, `events.what_url`) becomes the page's one call to action, and
 // OurSharedEvents takes nothing in for the event: no registration, check-in,
 // survey or email form answers for it (router.ts refuses the submit,
-// form-pages.ts sends the page back to the event). Any partner type can use it
+// form-pages.ts sends the page back to the event), and no vote (EVENT_LIVE in
+// lib/event-live.ts is false for it, and qr-scan.ts reads its vote code as a
+// plain poster code, so no vote path sets the anonymous cookie). Any partner type can use it
 // (a library, a rec centre, a league that keeps its own sign-up); a class for
 // children, listed for their parents, is the case that needs it most, because
 // sign-up, children's names and payment then stay with the host.

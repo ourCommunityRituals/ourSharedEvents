@@ -7,6 +7,8 @@
  *   DELETE /api/v2/admin/events/:id/series          detach it
  *   POST   /api/v2/admin/events/:id/series/confirm  accept a detector suggestion
  *   POST   /api/v2/admin/events/:id/series/reject   turn one down
+ *   PUT    /api/v2/admin/events/:id/series/sessions the run's length: run_length (OSE-2250)
+ *   GET    /api/v2/admin/series                     the confirmed series a new event can join (OSE-2249)
  *
  * THE ANCHOR IS AN EVENT. `event_series.venue_id` has always held an event id
  * (migration 0033), so a series needs no venue: an online programme declares
@@ -30,16 +32,22 @@
  * tests/event-series.spec.ts.
  */
 
-import { type AdminEnv } from '../auth/admin';
-import { PUBLIC_BRAND_ID, type AdminBrandScopeEnv } from '../lib/admin-brand-scope';
+import { extractAdminActor, isDevOpenAdmin, type AdminEnv } from '../auth/admin';
+import {
+  PUBLIC_BRAND_ID,
+  resolveAdminBrandScopeAsync,
+  type AdminBrandScopeEnv,
+} from '../lib/admin-brand-scope';
 import { resolveOwnerRule } from '../lib/admin-owner-scope';
 import { corsHeaders } from '../lib/cors';
 import { errorLabel } from '../lib/error-label';
+import { SESSION_ABOVE_COUNT_MESSAGE, withinCount } from '../lib/session-number';
 import {
   parseAttach,
   parseConfirm,
   parseDeclare,
   parseReject,
+  parseSessionCount,
   projectSeries,
   type Parsed,
   type SeriesRow,
@@ -76,12 +84,17 @@ function creatorClause(reach: Reach, col: string): { sql: string; binds: string[
 }
 
 const SERIES_SELECT = `es.id, es.venue_id, es.series_name, es.cadence, es.day_of_week,
-  es.hour_of_day, es.state, es.detected_at, es.confirmed_at, es.rejected_reason`;
+  es.hour_of_day, es.state, es.detected_at, es.confirmed_at, es.rejected_reason,
+  es.run_length`;
 
 interface EventRef {
   id: string;
   brand_id: string;
   series_id: string | null;
+  /** OSE-2250: held to the series' count on attach. */
+  run_position?: number | null;
+  /** OSE-2252: set when this date of its series is skipped. */
+  skipped_at?: string | null;
 }
 
 function requestId(): string {
@@ -117,7 +130,7 @@ async function readBody<T>(
 
 async function eventRef(db: D1Database, id: string): Promise<EventRef | null> {
   return db
-    .prepare(`SELECT id, brand_id, series_id FROM events WHERE id = ?`)
+    .prepare(`SELECT id, brand_id, series_id, run_position, skipped_at FROM events WHERE id = ?`)
     .bind(id)
     .first<EventRef>();
 }
@@ -152,7 +165,7 @@ async function eventsInBrand(db: D1Database, ids: string[], reach: Reach): Promi
   const mine = creatorClause(reach, 'created_by');
   const rows = await db
     .prepare(
-      `SELECT id, brand_id, series_id FROM events WHERE id IN (${marks}) AND brand_id = ?${mine.sql}`
+      `SELECT id, brand_id, series_id, run_position FROM events WHERE id IN (${marks}) AND brand_id = ?${mine.sql}`
     )
     .bind(...ids, reach.brandId, ...mine.binds)
     .all<EventRef>();
@@ -204,6 +217,8 @@ const noEvent = (request: Request, id: string) =>
 const noSeries = (request: Request) => fail(request, 404, 'SERIES_NOT_FOUND', 'Series not found');
 const noAttachTarget = (request: Request) =>
   fail(request, 404, 'EVENT_NOT_FOUND', 'An event to attach was not found');
+const aboveCount = (request: Request) =>
+  fail(request, 409, 'SESSION_ABOVE_COUNT', SESSION_ABOVE_COUNT_MESSAGE);
 const taken = (request: Request) =>
   fail(request, 409, 'ALREADY_IN_SERIES', 'An event is already part of a series; detach it first');
 
@@ -235,6 +250,7 @@ export async function handleGetEventSeries(
     return reply(request, 200, {
       event_id: event.id,
       series: own ? projectSeries(own) : null,
+      skipped: own ? event.skipped_at != null : false,
       suggestions: (pending.results ?? []).map(projectSeries),
     });
   });
@@ -262,6 +278,8 @@ export async function handleDeclareEventSeries(
     const found = await eventsInBrand(db, others, reach);
     if (found.length !== others.length) return noAttachTarget(request);
     if (anchor.series_id || found.some((e) => e.series_id)) return taken(request);
+    if (![anchor, ...found].every((e) => withinCount(e.run_position, input.value.run_length)))
+      return aboveCount(request);
 
     const id = `evtsrs_${crypto.randomUUID()}`;
     const now = new Date().toISOString();
@@ -271,8 +289,8 @@ export async function handleDeclareEventSeries(
         .prepare(
           `INSERT INTO event_series
              (id, venue_id, series_name, cadence, day_of_week, hour_of_day,
-              state, detected_at, confirmed_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'confirmed', NULL, ?, ?, ?)`
+              state, detected_at, confirmed_at, created_at, updated_at, run_length)
+           VALUES (?, ?, ?, ?, ?, ?, 'confirmed', NULL, ?, ?, ?, ?)`
         )
         .bind(
           id,
@@ -283,7 +301,8 @@ export async function handleDeclareEventSeries(
           input.value.hour_of_day,
           now,
           now,
-          now
+          now,
+          input.value.run_length
         ),
       attachStatement(db, id, joining, reach, 'unattached'),
     ]);
@@ -315,8 +334,88 @@ export async function handleAttachEventSeries(
     if (!series) return noSeries(request);
     if (series.state !== 'confirmed')
       return fail(request, 409, 'SERIES_NOT_CONFIRMED', 'Only a confirmed series takes events');
+    if (!withinCount(event.run_position, series.run_length)) return aboveCount(request);
     await attachStatement(db, series.id, [event.id], reach, 'any').run();
     return reply(request, 200, { series: projectSeries(series), attached: [event.id] });
+  });
+}
+
+/**
+ * PUT …/series/sessions (OSE-2250): set or clear how many meetings the event's own series has.
+ * Writes `event_series.run_length` and nothing else. A count below a
+ * session number already on the series is refused, so no page ever reads
+ * "Session 7 of 6".
+ */
+export async function handleSetSeriesSessionCount(
+  request: Request,
+  env: EventSeriesEnv,
+  eventId: string
+): Promise<Response> {
+  const db = env.DB;
+  if (!db) return noDb(request);
+  const input = await readBody(request, parseSessionCount);
+  if (!input.ok) return fail(request, 400, input.code, input.error);
+  return guarded(request, 'handleSetSeriesSessionCount', async () => {
+    const event = await eventRef(db, eventId);
+    if (!event) return noEvent(request, eventId);
+    if (!event.series_id) return noSeries(request);
+    const reach = await reachOf(request, env, event.brand_id);
+    const series = await seriesInBrand(db, event.series_id, reach);
+    if (!series) return noSeries(request);
+    const count = input.value.run_length;
+    if (count !== null) {
+      const top = await db
+        .prepare(`SELECT MAX(run_position) AS top FROM events WHERE series_id = ? AND brand_id = ?`)
+        .bind(series.id, reach.brandId)
+        .first<{ top: number | null }>();
+      if (!withinCount(top?.top ?? null, count)) return aboveCount(request);
+    }
+    await db
+      .prepare(
+        `UPDATE event_series SET run_length = ?, updated_at = ?
+          WHERE id = ? AND venue_id IN (SELECT id FROM events WHERE brand_id = ?)`
+      )
+      .bind(count, new Date().toISOString(), series.id, reach.brandId)
+      .run();
+    const now = await seriesInBrand(db, series.id, reach);
+    if (!now) return noSeries(request);
+    return reply(request, 200, { series: projectSeries(now) });
+  });
+}
+
+/**
+ * POST / DELETE …/series/skip (OSE-2252): skip this one date of its series, or
+ * bring it back. Writes `events.skipped_at` on this event and nothing else: the
+ * series and every other date on it stay as they are. A skipped date leaves
+ * the listings, the map, the series' "Next:" date and the SharedReport trend;
+ * its own page still opens and says there is no session that week.
+ * Only a date on a confirmed series of the caller's brand can be skipped.
+ */
+export async function handleSkipSeriesDate(
+  request: Request,
+  env: EventSeriesEnv,
+  eventId: string,
+  skip: boolean
+): Promise<Response> {
+  const db = env.DB;
+  if (!db) return noDb(request);
+  return guarded(request, 'handleSkipSeriesDate', async () => {
+    const event = await eventRef(db, eventId);
+    if (!event) return noEvent(request, eventId);
+    if (!event.series_id) return noSeries(request);
+    const reach = await reachOf(request, env, event.brand_id);
+    const series = await seriesInBrand(db, event.series_id, reach);
+    if (!series || series.state !== 'confirmed') return noSeries(request);
+    const at = skip ? new Date().toISOString() : null;
+    await db
+      .prepare(`UPDATE events SET skipped_at = ? WHERE id = ? AND brand_id = ? AND series_id = ?`)
+      .bind(at, event.id, reach.brandId, series.id)
+      .run();
+    return reply(request, 200, {
+      event_id: event.id,
+      skipped: skip,
+      series: projectSeries(series),
+    });
   });
 }
 
@@ -413,5 +512,55 @@ export async function handleRejectEventSeries(
       .run();
     const saved = await seriesInBrand(db, series.id, reach);
     return reply(request, 200, { series: projectSeries(saved ?? series) });
+  });
+}
+
+/** The most series the create form's list offers. */
+export const BRAND_SERIES_LIST_MAX = 100;
+
+/**
+ * GET /api/v2/admin/series (OSE-2249): the confirmed series a NEW event can
+ * join, for the create form's "Weekly" choice. There is no event in the path
+ * yet, so the brand is the one a create from this caller lands in, resolved
+ * exactly as handleCreateEvent resolves it: the caller's first brand, or
+ * 'root' for a caller whose scope is every brand. A caller with no brand gets
+ * an empty list. Inside the public brand a caller held to their own rows sees
+ * only series anchored on events they created.
+ *
+ * Names and schedules only: projectSeries, never a row spread; no count.
+ */
+export async function handleListBrandSeries(
+  request: Request,
+  env: EventSeriesEnv
+): Promise<Response> {
+  const db = env.DB;
+  if (!db) return noDb(request);
+  return guarded(request, 'handleListBrandSeries', async () => {
+    const actor = extractAdminActor(request, env);
+    const scope =
+      actor !== null
+        ? await resolveAdminBrandScopeAsync(actor, env)
+        : isDevOpenAdmin(env)
+          ? ({ mode: 'all' } as const)
+          : ({ mode: 'deny' } as const);
+    if (scope.mode === 'deny') return reply(request, 200, { brand_id: null, series: [] });
+    const brandId = scope.mode === 'scoped' ? scope.brandIds[0] : 'root';
+    const reach = await reachOf(request, env, brandId);
+    const mine = creatorClause(reach, 'anchor.created_by');
+    const rows = await db
+      .prepare(
+        `SELECT ${SERIES_SELECT}
+           FROM event_series es
+           JOIN events anchor ON anchor.id = es.venue_id
+          WHERE es.state = 'confirmed' AND anchor.brand_id = ?${mine.sql}
+          ORDER BY es.series_name COLLATE NOCASE, es.id
+          LIMIT ${BRAND_SERIES_LIST_MAX}`
+      )
+      .bind(reach.brandId, ...mine.binds)
+      .all<SeriesRow>();
+    return reply(request, 200, {
+      brand_id: reach.brandId,
+      series: (rows.results ?? []).map(projectSeries),
+    });
   });
 }

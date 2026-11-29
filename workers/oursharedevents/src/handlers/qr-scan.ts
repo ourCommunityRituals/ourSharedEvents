@@ -47,6 +47,7 @@
 
 import { eventLiveSql } from '../domain/event-state';
 import { passportStopSql, stampTarget } from '../lib/passport';
+import { linkOutSql } from '../lib/event-settings';
 import { isValidQrTokenShape } from '../lib/qr-token';
 import { getOrCreateAnonId, setAnonCookie, type AnonCookieValue } from '../lib/anonymous-id';
 import { scanHourOf, takePosterHourPlace } from '../lib/poster-hour-cap';
@@ -115,6 +116,7 @@ interface ScanDeploymentRow {
   id: string;
   event_id: string;
   is_vote_code: number | null;
+  link_out?: number | null;
   /** The stop's number when the event's passport is on, else null (lib/passport.ts). */
   stamp_stop: string | null;
 }
@@ -164,7 +166,8 @@ export async function handleQrScan(
   const lookupDeployment = () =>
     env.DB.prepare(
       `SELECT pd.id AS id, pd.event_id AS event_id, pd.is_vote_code AS is_vote_code,
-              ${passportStopSql('pd', 'e')} AS stamp_stop
+              ${passportStopSql('pd', 'e')} AS stamp_stop,
+              ${linkOutSql('e')} AS link_out
          FROM poster_deployments pd
          JOIN events e ON e.id = pd.event_id
         WHERE pd.qr_token = ? AND pd.is_active = 1 AND ${eventLiveSql('e')} LIMIT 1`
@@ -218,7 +221,9 @@ export async function handleQrScan(
   const nowDate = new Date(nowMs);
   const bucket = scanBucket(nowDate);
   const url = new URL(request.url);
-  const isVoteCode = deployment.is_vote_code === 1;
+  // A link-out listing takes nothing in (lib/event-settings.ts): its vote code
+  // is read as a plain poster code, so it sets no cookie and mints no pass.
+  const isVoteCode = deployment.is_vote_code === 1 && deployment.link_out !== 1;
 
   // CCR F7 and F12 (OSE-2234): with voting on, a vote scan whose stamp is not
   // this minute's or the last (a photo, a shared link, an old tab) counts

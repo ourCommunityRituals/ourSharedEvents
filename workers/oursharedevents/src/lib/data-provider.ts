@@ -255,7 +255,7 @@ export class DataProvider {
               start_date, end_date, timezone, starts_at, cover_image_url, created_at, updated_at,
               legal_clearance_tier,
               what_short, who_host, why_purpose, how_details, where_address,
-              lat, lon, corridor_id, h3_res9, h3_res7, attendance_mode, event_format
+              lat, lon, corridor_id, h3_res9, h3_res7, attendance_mode, event_format, run_position
        FROM events WHERE id = ?1 LIMIT 1`
     )
       .bind(eventId)
@@ -293,7 +293,7 @@ export class DataProvider {
               start_date, end_date, timezone, starts_at, cover_image_url, created_at, updated_at,
               legal_clearance_tier, template_id, event_type_id,
               what_short, who_host, why_purpose, how_details, where_address, zip_code,
-              lat, lon, corridor_id, h3_res9, h3_res7, place_kind, attendance_mode, event_format
+              lat, lon, corridor_id, h3_res9, h3_res7, place_kind, attendance_mode, event_format, run_position
        FROM events
        WHERE ${eventRoutableSql()} AND brand_id = ?
        ORDER BY start_date ASC, starts_at ASC

@@ -21,7 +21,7 @@
  *   4. Event Schema — retired (reference/gas-mvp/scripts/test-event-schema.js)
  *   5. Service Tests (test-services.js)
  *   6. URL Routing (test-url-routing.js) - requires BASE_URL
- *   7. Dead Exports (check-dead-code.js)
+ *   7. Dead Exports (retired: the Apps Script code it checked is gone)
  *   8. Schema Fields — retired (reference/gas-mvp/scripts/check-schema-fields.js)
  *   9. Analytics Schema — retired (reference/gas-mvp/scripts/test-analytics-schema.js)
  *   10. Triangle Happy-Path (test:triangle:happy-path) - requires BASE_URL + ADMIN_KEY, non-blocking
@@ -372,16 +372,9 @@ async function main() {
     results.summary.total++;
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // GATE 7: Dead Export Guard (check-dead-code.js)
-  // Detects unused api_* functions in Code.gs
-  // ═══════════════════════════════════════════════════════════════
-  log(`\n${c.bold}[7/9] Dead Exports${c.reset}`, c.cyan);
-  if (
-    !runCheck('Dead Exports', 'node scripts/check-dead-code.js --fail-on-dead', { critical: true })
-  ) {
-    allCriticalPassed = false;
-  }
+  // GATE 7 (Dead Exports) RETIRED: it checked Code.gs, the Apps Script backend,
+  // which left the repo with archive/ (see docs/ARCHIVE.md).
+  log(`\n${c.dim}[7/9] Dead Exports — retired (Apps Script code removed)${c.reset}`, c.cyan);
 
   // GATES 8 & 9 (Schema Fields, Analytics Schema) RETIRED — OSE-882 (X-17).
   // Same reason as gates 3-4: they enforced the abandoned zeventbook schemas.

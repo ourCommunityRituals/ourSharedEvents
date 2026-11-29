@@ -1,5 +1,5 @@
 info:
-  name: OSE-2014 | sunny | public | the public read of a try carries its series, five fields
+  name: OSE-2014 | sunny | public | the public read of a try carries its series, five fields and next
   type: http
   seq: 75
 
@@ -13,9 +13,17 @@ runtime:
     - type: after-response
       code: |-
         const b = res.getBody() || {};
-        test('OSE-2014 sunny: public: the series is exactly id, name, cadence, day and hour', function () {
+        test('OSE-2014 sunny: public: the series is exactly id, name, cadence, day and hour, plus next (OSE-2251) and run_length, unset (OSE-2250)', function () {
           expect(res.getStatus()).to.eql(200);
-          expect(b.series).to.eql({ id: bru.getVar('declaredSeriesId'), name: 'The daily room', cadence: 'weekly', day_of_week: 1, hour_of_day: 17 });
+          const s = Object.assign({}, b.series || {});
+          const next = s.next;
+          delete s.next;
+          expect(s.run_length).to.eql(null);
+          delete s.run_length;
+          expect(s).to.eql({ id: bru.getVar('declaredSeriesId'), name: 'The daily room', cadence: 'weekly', day_of_week: 1, hour_of_day: 17 });
+          expect(b.series).to.have.property('next');
+          expect(b.series).to.have.property('run_length');
+          if (next !== null) expect(next).to.have.all.keys('id', 'start_date', 'starts_at');
         });
         test('OSE-2014 sunny: public: the event item itself has no series key and no series_id', function () { expect(b.item).to.not.have.property('series'); expect(b.item).to.not.have.property('series_id'); });
 
