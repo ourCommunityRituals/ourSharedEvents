@@ -1427,7 +1427,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
-      "testCount": 56
+      "testCount": 70
     },
     {
       "file": "workers/oursharedevents/tests/event-start-datetime.spec.ts",
@@ -2106,7 +2106,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 9
+      "testCount": 19
     },
     {
       "file": "workers/oursharedevents/tests/list-landing-language-golden.spec.ts",
@@ -2834,7 +2834,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
-      "testCount": 9
+      "testCount": 16
     },
     {
       "file": "workers/oursharedevents/tests/public-event-stakeholder-surfaces.spec.ts",
@@ -3416,6 +3416,20 @@
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
       "testCount": 9
+    },
+    {
+      "file": "workers/oursharedevents/tests/series-weekly-and-next.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 19
+    },
+    {
+      "file": "workers/oursharedevents/tests/session-number.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 14
     },
     {
       "file": "workers/oursharedevents/tests/shared-report-actions.spec.ts",
@@ -4304,7 +4318,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch, createExecutionContext, waitOnExecutionContext",
-      "testCount": 28
+      "testCount": 31
     },
     {
       "file": "workers/oursharedevents/tests/vote-flood.spec.ts",

@@ -93,6 +93,11 @@ const SITES: Record<string, { kind: Kind; count: number; why: string }> = {
     count: 2,
     why: 'Event create (deny unless isDevOpenAdmin) and the "only mine" list (scope).',
   },
+  'handlers/event-series.ts: const actor = extractAdminActor(request, env);': {
+    kind: 'dev-open-retest',
+    count: 1,
+    why: 'GET /api/v2/admin/series (OSE-2249): a null actor gets an empty list unless isDevOpenAdmin; otherwise the actor goes to resolveAdminBrandScopeAsync, as the event create does.',
+  },
   'handlers/events.ts: const createdBy = extractAdminActor(request, env);': {
     kind: 'attribution-only',
     count: 1,
@@ -100,8 +105,8 @@ const SITES: Record<string, { kind: Kind; count: number; why: string }> = {
   },
   'handlers/events.ts: actor: extractAdminActor(request, env),': {
     kind: 'attribution-only',
-    count: 1,
-    why: 'Audit attribution for a write of the sponsors switch (recordSponsorsSwitch, OSE-1900), called only after the create or update it records has passed requireAdmin and the brand scope.',
+    count: 2,
+    why: 'Audit attribution for a write of the sponsors switch (recordSponsorsSwitch, OSE-1900) and of the link-out switch (recordLinkOutSwitch, owner 2026-11-28), each called only after the create or update it records has passed requireAdmin and the brand scope.',
   },
   'handlers/sponsors.ts: const scope = await resolveAdminBrandScopeAsync(extractAdminActor(request, env), env);':
     { kind: 'scope-denies-null', count: 3, why: 'Sponsor list, pool brand, sponsor reads.' },
