@@ -35,7 +35,7 @@
  *   Derived from the templates, so it can never claim an id the app does not
  *   emit. Dynamically-built ids (`data-testid="row-' + id + '"`) are excluded
  *   on purpose: t() would accept one while nothing ever renders it.
- * Generated 2026-11-28 — 853 ids.
+ * Generated 2026-11-29 — 878 ids.
  */
 (function (root, factory) {
   const api = factory();
@@ -43,7 +43,7 @@
   root.OCR_TESTID = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const TESTID = Object.freeze({
-    // admin.html — 624 ids
+    // admin.html — 649 ids
     ADMIN: Object.freeze([
       'add-poster-deployment-toggle',
       'add-sponsor-toggle',
@@ -109,6 +109,12 @@
       'create-msg',
       'create-published',
       'create-published-hint',
+      'create-series-field',
+      'create-series-name',
+      'create-series-name-field',
+      'create-series-pick',
+      'create-session-field',
+      'create-session-number',
       'create-slot-chip-public',
       'create-slot-chip-typed',
       'create-slot-preview',
@@ -145,6 +151,12 @@
       'event-id',
       'event-inbox',
       'event-inbox-list',
+      'event-link-out-hint',
+      'event-link-out-setting',
+      'event-link-out-state',
+      'event-link-out-tag',
+      'event-link-out-toggle',
+      'event-link-out-url',
       'event-live-link',
       'event-map-state',
       'event-map-toggle',
@@ -347,6 +359,11 @@
       'series-name',
       'series-on',
       'series-reattach',
+      'series-sessions',
+      'series-sessions-save',
+      'series-sessions-set',
+      'series-skip',
+      'series-skip-note',
       'series-suggestion-list',
       'series-suggestions',
       'series-summary',
@@ -643,6 +660,12 @@
       'wizard-review-missing',
       'wizard-save-draft-btn',
       'wizard-save-edit-btn',
+      'wizard-series-field',
+      'wizard-series-name',
+      'wizard-series-name-field',
+      'wizard-series-pick',
+      'wizard-session-field',
+      'wizard-session-number',
       'wizard-signup-create',
       'wizard-signup-dive',
       'wizard-signup-none',

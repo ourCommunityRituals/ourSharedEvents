@@ -1,0 +1,31 @@
+info:
+  name: "Weekly series | page | the event page says Part of and links the next date"
+  type: http
+  seq: 32
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-weekly-and-next.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/events/{{weeklyFirstId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const html = String(res.getBody() || '');
+        test('Weekly series page: the Part of line links the next date', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(html).to.include('data-testid="event-series"');
+          expect(html).to.include('Weekly series walk');
+          expect(html).to.include('/events/' + bru.getVar('weeklySecondId'));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

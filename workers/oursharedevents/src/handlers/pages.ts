@@ -22,6 +22,7 @@ import { renderEventNav } from '../lib/event-nav';
 import { formatEventPrice } from '../lib/event-price';
 import { validateLogoUrl } from '../lib/sponsor-logo';
 import { outboundLink } from '../lib/outbound-link';
+import { isVettedFor } from '../lib/brand-vetting';
 import { isLinkOut, parseEventSettings } from '../lib/event-settings';
 import { sponsorTitle, sponsorCardPath } from '../lib/sponsor-card';
 import { fetchSponsorTitles } from '../lib/sponsor-titles';
@@ -118,6 +119,8 @@ import {
   type DataProviderCtx,
 } from '../lib/data-provider.js';
 import { enrichWithPhase, eventPhaseOf } from '../lib/event-enrich.js';
+import { fetchPublicSeriesOf, type PublicSeries } from '../lib/public-series';
+import { sessionLabel } from '../lib/session-number';
 import { attendanceModeLabel, attendanceModeOf, withoutLinkOnly } from '../lib/attendance-mode';
 import { archivedBeforeStart } from '../lib/archived-before-start.js';
 import { flooredRatePct, roundForPublish } from '../lib/count-floor.js';
@@ -659,6 +662,10 @@ export interface PublicEventRow {
   where_address: string | null;
   /** 0108 (OSE-2012): 'in_person', 'online' or 'both'. */
   attendance_mode?: string | null;
+  /** OSE-2250 (migration 0131): which meeting of a run, or null. */
+  run_position?: number | null;
+  /** OSE-2252: set when the organizer skipped this date of its series. */
+  skipped_at?: string | null;
   // OSE-664: rich WHO / WHAT supply for the pre-event funnel.
   who_story: string | null;
   who_image_url: string | null;
@@ -671,6 +678,11 @@ export interface PublicEventRow {
   what_url_type: string | null;
   /** 0085 per-event settings; read here only for `linkOut` (lib/event-settings.ts). */
   settings_json?: string | null;
+  /**
+   * Set after the read, for a link-out listing only: 1 while the event's brand
+   * is vetted for link-out (lib/brand-vetting.ts). Anything else shows no link.
+   */
+  link_out_vetted?: number;
   // OSE-2196 (owner 2026-11-19, "it should resolve to the H3"): the page reads
   // the event's cells, never its stored lat and lon. Directions go to the
   // res-9 cell's point (lib/cell-point.ts, lib/geo-link.ts eventDirections).
@@ -762,6 +774,18 @@ function whatLinkOut(
   return { url, label: msg(lang, `what.${key}`) };
 }
 
+/**
+ * Owner 2026-11-28: the host's link shows only while the brand is vetted for
+ * link-out. Re-checked on every render, so revoking vetting takes the button
+ * off at once; the forms stay closed either way (router.ts reads the switch
+ * alone). One read, and only for a link-out listing; a failure reads as not
+ * vetted.
+ */
+async function markLinkOutVetting(db: D1Database, row: PublicEventRow): Promise<void> {
+  row.link_out_vetted =
+    rowIsLinkOut(row) && (await isVettedFor(db, row.brand_id, 'link_out')) ? 1 : 0;
+}
+
 /** Is this row a link-out listing (owner 2026-11-28, lib/event-settings.ts)? */
 function rowIsLinkOut(row: PublicEventRow): boolean {
   return isLinkOut(parseEventSettings(row.settings_json));
@@ -804,10 +828,18 @@ function preWhatParts(
  * line shows. In the admin draft preview the button is inert, like the others.
  */
 function renderLinkOutChoice(row: PublicEventRow, lang: Lang, inert: boolean): string {
-  const out = whatLinkOut(row.what_url, row.what_url_enabled, row.what_url_type, lang);
+  const out =
+    row.link_out_vetted === 1
+      ? whatLinkOut(row.what_url, row.what_url_enabled, row.what_url_type, lang)
+      : null;
   const note = `<p class="ose-choice-note" id="choice-note-link-out" data-testid="event-link-out-note">${msg(lang, 'linkOut.note')}</p>`;
+  // The link's site, under the button, so a visitor sees where it goes before
+  // tapping. The host name as the URL parser gives it (punycode stays as is).
+  const domain = out
+    ? `<p class="ose-choice-note" data-testid="event-link-out-domain">${esc(new URL(out.url).hostname)}</p>\n      `
+    : '';
   const button = out
-    ? `<a class="ose-choice-btn ose-choice-primary" data-testid="event-link-out"${inert ? ' data-preview-inert="true" aria-disabled="true"' : ` href="${esc(out.url)}" target="_blank" rel="noopener noreferrer nofollow"`} aria-describedby="choice-note-link-out">${out.label}</a>\n      `
+    ? `<a class="ose-choice-btn ose-choice-primary" data-testid="event-link-out"${inert ? ' data-preview-inert="true" aria-disabled="true"' : ` href="${esc(out.url)}" target="_blank" rel="noopener noreferrer nofollow"`} aria-describedby="choice-note-link-out">${out.label}</a>\n      ${domain}`
     : '';
   return `<section class="ose-choices" data-testid="event-choices-link-out" data-listing="link-out" aria-label="${esc(msg(lang, 'choices.heading'))}">
     <div class="ose-choice">
@@ -1326,6 +1358,57 @@ function renderSuggestionItems(
 }
 
 /**
+ * OSE-2250: "Session 2 of 6" (or "Session 2" when the run's length is not
+ * said), one line under the date. Nothing without a session number.
+ */
+/**
+ * OSE-2252: "No session this week" on a skipped date of a series. The page
+ * still opens at its link; the series line beside it points to the next date.
+ * Nothing when the date goes ahead.
+ */
+export function renderSkippedLine(
+  row: Pick<PublicEventRow, 'skipped_at'>,
+  testId: string,
+  lang: Lang = DEFAULT_LANG
+): string {
+  return row.skipped_at
+    ? `<p class="ose-meta" data-testid="${testId}"><strong>${esc(fmt(lang, 'series.skipped', {}))}</strong></p>`
+    : '';
+}
+
+export function renderSessionLine(
+  row: Pick<PublicEventRow, 'run_position'>,
+  series: PublicSeries | null | undefined,
+  testId: string,
+  lang: Lang = DEFAULT_LANG
+): string {
+  const label = sessionLabel(row.run_position, series?.run_length ?? null, lang);
+  return label ? `<p class="ose-meta" data-testid="${testId}">${esc(label)}</p>` : '';
+}
+
+/**
+ * OSE-2251: one line under the date, "Part of Thursday Trivia · Next: Thu,
+ * Dec 5", when the event sits on a confirmed series (lib/public-series). The
+ * name is the organizer's, escaped; the next date links to its own public page.
+ * Nothing renders without a series, and no count or person is ever in it.
+ */
+export function renderSeriesLine(
+  series: PublicSeries | null | undefined,
+  testId: string,
+  lang: Lang = DEFAULT_LANG
+): string {
+  if (!series || !series.name) return '';
+  const name = `<strong>${isolateTyped(lang, esc(series.name))}</strong>`;
+  const next = series.next;
+  const nextDate = next ? formatHumanDate(next.start_date, lang) : '';
+  const nextHtml =
+    next && nextDate
+      ? ` · <a data-testid="${testId}-next" href="${withLangPrefix(lang, `/events/${esc(next.id)}`)}">${esc(fmt(lang, 'series.next', { date: nextDate }))}</a>`
+      : '';
+  return `<p class="ose-meta" data-testid="${testId}">${fmt(lang, 'series.partOf', { name })}${nextHtml}</p>`;
+}
+
+/**
  * OSE-1518: a curated few other events at this venue, as a quiet aside below
  * the deeper detail (the recap has had the same since OSE-657). Nothing renders
  * when there are none: no empty heading.
@@ -1550,6 +1633,8 @@ export function renderPreEventHtml(
     pageQuery?: string;
     /** OSE-1998: the fair's stall list, when it has a stall in use. */
     stallsHref?: string;
+    /** OSE-2251: the confirmed series the event sits on, and its next date. */
+    series?: PublicSeries | null;
   }
 ): string {
   const nonce = opts?.nonce ?? '';
@@ -1637,7 +1722,7 @@ ${SPONSOR_LIST_CSS}
       <h1 id="event-title" data-testid="event-title">${isolateTyped(lang, title)}</h1>
       ${renderEventTypeMeta(row, 'event-type', lang)}
       ${startHuman ? `<p class="ose-meta" data-testid="event-when">${esc(startHuman)}${countdown.html}</p>${countdown.script}` : ''}
-      ${renderTrustLine(row, 'event-trust', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners', lang) : ''}
+      ${renderSkippedLine(row, 'event-skipped', lang)}${renderSessionLine(row, opts?.series, 'event-session', lang)}${preview ? '' : renderSeriesLine(opts?.series, 'event-series', lang)}${renderTrustLine(row, 'event-trust', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners', lang) : ''}
     </header>
     ${social ? renderSponsorStrip('pre-sponsor-strip', social.sponsors, msg(lang, 'sponsors.supportedBy'), lang) : ''}
 
@@ -1771,6 +1856,8 @@ export function renderEventLiveHtml(
     pageQuery?: string;
     /** OSE-1998: the fair's stall list, when it has a stall in use. */
     stallsHref?: string;
+    /** OSE-2251: the confirmed series the event sits on, and its next date. */
+    series?: PublicSeries | null;
   }
 ): string {
   const nonce = opts?.nonce ?? '';
@@ -1866,7 +1953,7 @@ ${SPONSOR_LIST_CSS}
       <h1 id="event-title" data-testid="event-title-live">${isolateTyped(lang, title)}</h1>
       ${renderEventTypeMeta(row, 'event-type-live', lang)}
       ${liveWhen ? `<p class="ose-meta" data-testid="event-when-live">${esc(liveWhen)}</p>` : ''}
-      ${renderTrustLine(row, 'event-trust-live', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners-live', lang) : ''}
+      ${renderSkippedLine(row, 'event-skipped-live', lang)}${renderSessionLine(row, opts?.series, 'event-session-live', lang)}${renderSeriesLine(opts?.series, 'event-series-live', lang)}${renderTrustLine(row, 'event-trust-live', lang)}${social?.partners?.length ? renderPartnerLine(social.partners, 'event-partners-live', lang) : ''}
     </header>
     ${social ? renderSponsorStrip('live-sponsor-strip', social.sponsors, msg(lang, 'sponsors.supportedBy'), lang) : ''}
 
@@ -2040,6 +2127,8 @@ export function renderPostEventHtml(
     pageQuery?: string;
     /** OSE-1998: the fair's stall list, when it has a stall in use. */
     stallsHref?: string;
+    /** OSE-2251: the confirmed series the event sits on, and its next date. */
+    series?: PublicSeries | null;
   }
 ): string {
   const nonce = opts?.nonce ?? '';
@@ -2165,7 +2254,7 @@ ${SPONSOR_LIST_CSS}
     <span class="ose-phase-chip" data-testid="event-phase-chip">${msg(lang, calledOff ? 'recap.chipCalledOff' : 'recap.chip')}</span>
     <h1 id="event-title-post" data-testid="event-title-post">${isolateTyped(lang, title)}</h1>
     ${renderEventTypeMeta(row, 'event-type-post', lang)}
-    <p class="ose-when" data-testid="event-when-post">${whenLine}${venueDisplay ? ` &middot; ${venueDisplay}` : ''}</p>
+    <p class="ose-when" data-testid="event-when-post">${whenLine}${venueDisplay ? ` &middot; ${venueDisplay}` : ''}</p>${renderSkippedLine(row, 'event-skipped-post', lang)}${renderSessionLine(row, opts?.series, 'event-session-post', lang)}${renderSeriesLine(opts?.series, 'event-series-post', lang)}
     ${
       // OSE-1513: sponsors sit by the title on every phase. Still spend-blind
       // here (names/links only, no tier/spend).
@@ -2570,7 +2659,7 @@ export async function handlePublicEventPage(
               who_story, who_image_url, what_video_url, what_url,
               what_url_enabled, what_url_type, e.settings_json,
               e.h3_res9, e.h3_res7, price_cents, price_model, price_note, is_published,
-              e.attendance_mode,
+              e.attendance_mode, e.run_position, e.skipped_at,
               e.event_type_id, etr.name AS event_type_name, e.listed_from,
               ec.code AS share_code
        FROM events e
@@ -2587,6 +2676,7 @@ export async function handlePublicEventPage(
   if (!row) {
     return eventClosedPage(request, pathLang, 'notFound');
   }
+  await markLinkOutVetting(env.DB, row);
 
   // State-machine gate: a draft or ready event is NOT renderable to public.
   // 404 (not 403) so an attacker can't probe to discover unpublished events.
@@ -2657,10 +2747,13 @@ export async function handlePublicEventPage(
   // (OSE-1518) in parallel; both fail open, so the page always renders.
   // OSE-1998: the stall list opens only for a live event with a stall in use
   // (handlers/booth-list-page.ts), so the link is offered under that same rule.
-  const [social, nextEvents, hasStalls] = await Promise.all([
+  // OSE-2251: the confirmed series and its next date, for the "Part of" line;
+  // fails to null like the rest.
+  const [social, nextEvents, hasStalls, series] = await Promise.all([
     fetchEventPageSocialData(env, row.id),
     nextEventsAtVenue(env, row),
     status === 'active' ? hasPublicBooths(env.DB, row.id, row.brand_id) : Promise.resolve(false),
+    fetchPublicSeriesOf(env.DB, row.id),
   ]);
   const stallsHref = hasStalls ? boothListPath(row.id) : undefined;
 
@@ -2673,6 +2766,7 @@ export async function handlePublicEventPage(
       nextEvents,
       pageQuery,
       stallsHref,
+      series,
     });
   } else if (phase === 'event') {
     body = renderEventLiveHtml(row, shareUrl, social, {
@@ -2682,6 +2776,7 @@ export async function handlePublicEventPage(
       nextEvents,
       pageQuery,
       stallsHref,
+      series,
     });
   } else {
     // post_event: real recap + return loop (OSE-245 ose-client-ready package).
@@ -2695,6 +2790,7 @@ export async function handlePublicEventPage(
       lang,
       pageQuery,
       stallsHref,
+      series,
     });
   }
 
@@ -2824,7 +2920,7 @@ export async function handleAdminEventPreviewPage(
               who_story, who_image_url, what_video_url, what_url,
               what_url_enabled, what_url_type, e.settings_json,
               e.h3_res9, e.h3_res7, price_cents, price_model, price_note, is_published,
-              e.attendance_mode,
+              e.attendance_mode, e.run_position, e.skipped_at,
               e.event_type_id, etr.name AS event_type_name
        FROM events e
        LEFT JOIN event_type_registry etr ON etr.id = e.event_type_id
@@ -2847,6 +2943,7 @@ export async function handleAdminEventPreviewPage(
       'This admin preview link no longer points to an event.'
     );
   }
+  await markLinkOutVetting(env.DB, row);
 
   const status = (row.status || 'draft').toLowerCase();
   // Live: the public page IS the preview, on the map or off it (a live event's

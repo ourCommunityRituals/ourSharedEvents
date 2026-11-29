@@ -1,0 +1,29 @@
+info:
+  name: "Skip a date | public | the first date's next is the second again"
+  type: http
+  seq: 33
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-skip.spec.ts.
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/events/{{skipDate1Id}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Skip a date public: the date brought back is next again', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(b.series.next.id).to.eql(bru.getVar('skipDate2Id'));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

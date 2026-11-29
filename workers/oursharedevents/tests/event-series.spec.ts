@@ -917,3 +917,262 @@ describe('confirming a suggestion asks for a name (OSE-2041)', () => {
     expect(confirmed.every((r) => !/auto-detected/i.test(String(r.series_name)))).toBe(true);
   });
 });
+
+// OSE-2249: "Weekly" on the create form offers a series. The form lists the
+// brand's confirmed series from GET /api/v2/admin/series, then starts or joins
+// one through the routes above right after the create.
+describe('GET /api/v2/admin/series: the series a new event can join', () => {
+  test('lists the caller brand’s confirmed series, by name, as projected', async () => {
+    await call('POST', seriesPath(A1), A, DECLARE);
+    await call('POST', seriesPath(B1), B, { ...DECLARE, name: 'Brand B night' });
+    await seedPending('srs-ser-pending', A2);
+    const res = await call('GET', '/api/v2/admin/series', A);
+    expect(res.status).toBe(200);
+    expect(res.json.brand_id).toBe(BRAND_A);
+    expect(res.json.series.map((s: Json) => s.name)).toEqual(['The daily room']);
+    expect(res.json.series[0]).toMatchObject({ state: 'confirmed', cadence: 'weekly' });
+    expect(bannedKeysIn(res.json)).toEqual([]);
+  });
+
+  test('another brand’s series never shows, and its name is not in the body', async () => {
+    await call('POST', seriesPath(B1), B, { ...DECLARE, name: 'Brand B night' });
+    const res = await call('GET', '/api/v2/admin/series', A);
+    expect(res.status).toBe(200);
+    expect(res.json.series).toEqual([]);
+    expect(JSON.stringify(res.json)).not.toContain('Brand B night');
+  });
+
+  test('a pending or rejected series is not offered', async () => {
+    await seedPending('srs-ser-pending', A2);
+    const res = await call('GET', '/api/v2/admin/series', A);
+    expect(res.json.series).toEqual([]);
+  });
+
+  test('a caller with no brand gets an empty list, never the table', async () => {
+    await call('POST', seriesPath(A1), A, DECLARE);
+    const res = await call('GET', '/api/v2/admin/series', asEmail('nobody-ser@example.test'));
+    expect([200, 401, 403]).toContain(res.status);
+    if (res.status === 200) expect(res.json.series).toEqual([]);
+    expect(JSON.stringify(res.json)).not.toContain('The daily room');
+  });
+
+  test('a Weekly create then joins its brand’s series; another brand’s series is refused', async () => {
+    const made = await call('POST', seriesPath(A1), A, DECLARE);
+    const seriesId = made.json.series.id as string;
+    const foreign = await call('POST', seriesPath(B1), B, { ...DECLARE, name: 'Brand B night' });
+    const created = await call('POST', '/api/v2/admin/events', A, {
+      title: 'Weekly fixture evt-ser-new',
+      attendance_mode: 'online',
+      event_format: 'weekly',
+    });
+    expect(created.status).toBe(201);
+    const id = created.json.id as string;
+    try {
+      const cross = await call('PUT', seriesPath(id), A, { series_id: foreign.json.series.id });
+      expect(cross.status).toBe(404);
+      expect(await seriesIdOf(id)).toBeNull();
+      const join = await call('PUT', seriesPath(id), A, { series_id: seriesId });
+      expect(join.status).toBe(200);
+      expect(await seriesIdOf(id)).toBe(seriesId);
+    } finally {
+      await tenv.DB.prepare(`UPDATE events SET series_id = NULL WHERE id = ?`).bind(id).run();
+    }
+  });
+});
+
+/**
+ * OSE-2250: "Session 2 of 6". The event holds its place in the run
+ * (`events.run_position`), the series holds the run's length
+ * (`event_series.run_length`). Neither is a person or a count of people.
+ *
+ * @born-red OSE-2250 | method: each fault planted in the handler, one at a
+ * time, and the named test watched red: the withinCount check removed from the
+ * event update; from attach; from declare; the MAX(run_position) check removed
+ * from PUT …/series/sessions; the brand predicate taken out of its UPDATE
+ * | date: 2026-11-28
+ */
+describe('session numbers: an event’s place in its series, and the series’ length', () => {
+  const eventPath = (id: string) => `/api/v2/admin/events/${id}`;
+  const runPositionOf = async (id: string) =>
+    (await all('SELECT run_position FROM events WHERE id = ?', id))[0]?.run_position ?? null;
+  const runLengthOf = async (seriesId: string) =>
+    (await all('SELECT run_length FROM event_series WHERE id = ?', seriesId))[0]?.run_length ??
+    null;
+
+  test('a create takes a session number, and refuses one out of range', async () => {
+    const ok = await call('POST', '/api/v2/admin/events', A, {
+      title: 'Session fixture evt-ser-s1',
+      attendance_mode: 'online',
+      event_format: 'workshop',
+      run_position: 2,
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.json.run_position).toBe(2);
+    expect(await runPositionOf(ok.json.id)).toBe(2);
+    for (const bad of [0, -1, 1000, 2.5, '2']) {
+      const res = await call('POST', '/api/v2/admin/events', A, {
+        title: 'Session fixture bad',
+        attendance_mode: 'online',
+        run_position: bad,
+      });
+      expect(res.status, String(bad)).toBe(400);
+      expect(res.json.code ?? res.json.error?.code).toBe('INVALID_SESSION');
+    }
+  });
+
+  test('an update sets, changes and clears the number', async () => {
+    expect((await call('PUT', eventPath(A1), A, { run_position: 3 })).status).toBe(200);
+    expect(await runPositionOf(A1)).toBe(3);
+    expect((await call('PUT', eventPath(A1), A, { run_position: null })).status).toBe(200);
+    expect(await runPositionOf(A1)).toBeNull();
+    const bad = await call('PUT', eventPath(A1), A, { run_position: 0 });
+    expect(bad.status).toBe(400);
+  });
+
+  test('declare with a length; an update above it is refused, at it is fine', async () => {
+    const made = await call('POST', seriesPath(A1), A, { ...DECLARE, run_length: 6 });
+    expect(made.status).toBe(201);
+    expect(made.json.series.run_length).toBe(6);
+    const above = await call('PUT', eventPath(A1), A, { run_position: 7 });
+    expect(above.status).toBe(409);
+    expect(above.json.code ?? above.json.error?.code).toBe('SESSION_ABOVE_COUNT');
+    expect(await runPositionOf(A1)).toBeNull();
+    expect((await call('PUT', eventPath(A1), A, { run_position: 6 })).status).toBe(200);
+  });
+
+  test('declare refuses a length below a number its events already carry', async () => {
+    await tenv.DB.prepare('UPDATE events SET run_position = 8 WHERE id = ?').bind(A1).run();
+    const res = await call('POST', seriesPath(A1), A, { ...DECLARE, run_length: 6 });
+    expect(res.status).toBe(409);
+    expect(await seriesRows()).toEqual([]);
+  });
+
+  test('attach refuses an event whose number is above the series’ length', async () => {
+    const made = await call('POST', seriesPath(A1), A, { ...DECLARE, run_length: 4 });
+    await tenv.DB.prepare('UPDATE events SET run_position = 5 WHERE id = ?').bind(A2).run();
+    const res = await call('PUT', seriesPath(A2), A, { series_id: made.json.series.id });
+    expect(res.status).toBe(409);
+    expect(await seriesIdOf(A2)).toBeNull();
+  });
+
+  test('PUT …/series/sessions sets and clears the length, never below a number in use', async () => {
+    const made = await call('POST', seriesPath(A1), A, DECLARE);
+    const id = made.json.series.id as string;
+    const set = await call('PUT', seriesPath(A1, '/sessions'), A, { run_length: 6 });
+    expect(set.status).toBe(200);
+    expect(set.json.series.run_length).toBe(6);
+    expect(await runLengthOf(id)).toBe(6);
+    await call('PUT', eventPath(A1), A, { run_position: 5 });
+    const below = await call('PUT', seriesPath(A1, '/sessions'), A, { run_length: 4 });
+    expect(below.status).toBe(409);
+    expect(await runLengthOf(id)).toBe(6);
+    const cleared = await call('PUT', seriesPath(A1, '/sessions'), A, { run_length: null });
+    expect(cleared.status).toBe(200);
+    expect(await runLengthOf(id)).toBeNull();
+    const bad = await call('PUT', seriesPath(A1, '/sessions'), A, { run_length: 0 });
+    expect(bad.status).toBe(400);
+    const extra = await call('PUT', seriesPath(A1, '/sessions'), A, { run_length: 3, name: 'x' });
+    expect(extra.status).toBe(400);
+  });
+
+  test('PUT …/series/sessions on an event with no series is 404', async () => {
+    const res = await call('PUT', seriesPath(A2, '/sessions'), A, { run_length: 6 });
+    expect(res.status).toBe(404);
+  });
+
+  test('another brand can never set the length of a series', async () => {
+    const made = await call('POST', seriesPath(A1), A, DECLARE);
+    const res = await call('PUT', seriesPath(A1, '/sessions'), B, { run_length: 6 });
+    expect([403, 404]).toContain(res.status);
+    expect(await runLengthOf(made.json.series.id)).toBeNull();
+  });
+
+  test('the write is audited in the event’s brand', async () => {
+    await call('POST', seriesPath(A1), A, DECLARE);
+    await call('PUT', seriesPath(A1, '/sessions'), A, { run_length: 6 });
+    const rows = await all(
+      `SELECT action, brand_id FROM admin_audit_log WHERE resource_id = ? AND action = 'SET_SERIES_SESSION_COUNT'`,
+      A1
+    );
+    expect(rows.length).toBe(1);
+  });
+});
+
+/**
+ * OSE-2252: skip one date of a series without ending it.
+ *
+ * @born-red OSE-2252 | method: planted one at a time in the handler: the
+ * state check removed (a pending suggestion could be skipped); the brand
+ * predicate taken out of the UPDATE; `skipped_at IS NULL` taken out of the
+ * SharedReport trend's instance read | date: 2026-11-28
+ */
+describe('skip one date: the series goes on', () => {
+  const skipPath = (id: string) => seriesPath(id, '/skip');
+  const skippedAt = async (id: string) =>
+    (await all('SELECT skipped_at FROM events WHERE id = ?', id))[0]?.skipped_at ?? null;
+
+  test('skip marks this date only; the series and its other dates stay', async () => {
+    const made = await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2, A3] });
+    const before = await seriesRows();
+    const res = await call('POST', skipPath(A2), A);
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ event_id: A2, skipped: true });
+    expect(res.json.series.id).toBe(made.json.series.id);
+    expect(await skippedAt(A2)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(await skippedAt(A1)).toBeNull();
+    expect(await skippedAt(A3)).toBeNull();
+    expect(await seriesIdOf(A2)).toBe(made.json.series.id);
+    expect(await seriesRows()).toEqual(before);
+  });
+
+  test('GET …/series says the date is skipped, and DELETE brings it back', async () => {
+    await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2] });
+    await call('POST', skipPath(A2), A);
+    expect((await call('GET', seriesPath(A2), A)).json.skipped).toBe(true);
+    const back = await call('DELETE', skipPath(A2), A);
+    expect(back.status).toBe(200);
+    expect(back.json.skipped).toBe(false);
+    expect(await skippedAt(A2)).toBeNull();
+    expect((await call('GET', seriesPath(A2), A)).json.skipped).toBe(false);
+  });
+
+  test('a date on no series, or on a pending suggestion, cannot be skipped', async () => {
+    expect((await call('POST', skipPath(A4), A)).status).toBe(404);
+    await seedPending('srs-ser-pending', A2);
+    await tenv.DB.prepare(`UPDATE events SET series_id = 'srs-ser-pending' WHERE id = ?`)
+      .bind(A2)
+      .run();
+    expect((await call('POST', skipPath(A2), A)).status).toBe(404);
+    expect(await skippedAt(A2)).toBeNull();
+  });
+
+  test('another brand can never skip a date', async () => {
+    await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2] });
+    const res = await call('POST', skipPath(A2), B);
+    expect([403, 404]).toContain(res.status);
+    expect(await skippedAt(A2)).toBeNull();
+  });
+
+  test('both writes are audited', async () => {
+    await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2] });
+    await call('POST', skipPath(A2), A);
+    await call('DELETE', skipPath(A2), A);
+    const rows = await all(
+      `SELECT action FROM admin_audit_log WHERE resource_id = ? AND action IN ('SKIP_SERIES_DATE', 'UNSKIP_SERIES_DATE') ORDER BY action`,
+      A2
+    );
+    expect(rows.map((r) => r.action)).toEqual(['SKIP_SERIES_DATE', 'UNSKIP_SERIES_DATE']);
+  });
+
+  test('the SharedReport trend leaves a skipped date out', async () => {
+    await call('POST', seriesPath(A1), A, { ...DECLARE, event_ids: [A2, A3] });
+    const ids = async () => {
+      const r = await buildSharedReport(tenv.DB, A3);
+      if (!r.ok) throw new Error('report did not build');
+      return r.report.scan_trend.instances.map((i) => i.event_id);
+    };
+    expect(await ids()).toEqual([A1, A2, A3]);
+    await call('POST', skipPath(A2), A);
+    expect(await ids()).toEqual([A1, A3]);
+  });
+});

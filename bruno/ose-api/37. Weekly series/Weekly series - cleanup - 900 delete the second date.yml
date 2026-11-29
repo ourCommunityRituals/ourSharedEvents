@@ -1,0 +1,30 @@
+info:
+  name: "Weekly series | cleanup | the second date is deleted"
+  type: http
+  seq: 900
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-weekly-and-next.spec.ts.
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v2/admin/events/{{weeklySecondId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('Weekly series cleanup: 200', function () { expect(res.getStatus()).to.eql(200); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

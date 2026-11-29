@@ -39,6 +39,7 @@ import {
 import { enrichWithPhase } from '../lib/event-enrich.js';
 import {
   clearMapDefaultSql,
+  linkOutSql,
   mapStillDefaultSql,
   useSponsorsSql,
   validateSettingsPatch,
@@ -95,6 +96,7 @@ const INVALID_COVER_MESSAGE =
   'cover_image_url must be an uploaded file under /api/v2/uploads/ (upload it in Poster art), or null to clear';
 import { WHAT_URL_TYPES, isValidWhatUrlType } from '../lib/what-url-types';
 import { outboundLink } from '../lib/outbound-link';
+import { LINK_OUT_NOT_VETTED_WORDS, isVettedFor } from '../lib/brand-vetting';
 import { isEventTypeIdShape } from '../lib/event-type-catalog';
 import { readEventTypeCatalog } from '../lib/event-type-catalog-read';
 import { resolveAllowedMaxTier, type ClearanceEnv } from '../lib/template-clearance';
@@ -115,6 +117,7 @@ import {
   placeRuleFault,
   type AttendanceMode,
 } from '../lib/attendance-mode';
+import { parseSessionValue, SESSION_ABOVE_COUNT_MESSAGE, withinCount } from '../lib/session-number';
 import {
   DEFAULT_EVENT_FORMAT,
   INVALID_EVENT_FORMAT_MESSAGE,
@@ -484,7 +487,11 @@ export async function handleAdminListEvents(request: Request, env: EventsEnv): P
       ` CASE WHEN ${mapStillDefaultSql('e')} THEN 1 ELSE 0 END AS map_default,` +
       // OSE-1900 — has the event opted in to sponsors (absent means off)? A
       // flag for the admin's switch, not the raw settings blob.
-      ` CASE WHEN ${useSponsorsSql('e')} THEN 1 ELSE 0 END AS use_sponsors`;
+      ` CASE WHEN ${useSponsorsSql('e')} THEN 1 ELSE 0 END AS use_sponsors,` +
+      // Link-out listing (owner 2026-11-28): is the switch on, and the host's
+      // link it needs, for the admin's link-out control. Admin only.
+      ` CASE WHEN ${linkOutSql('e')} THEN 1 ELSE 0 END AS link_out,` +
+      ' e.what_url, e.what_url_enabled, e.what_url_type';
 
     // WHERE is composed from server-derived scope, the allowlisted lifecycle
     // filters, and the opaque cursor only — never a caller-chosen brand.
@@ -662,6 +669,43 @@ async function recordSponsorsSwitch(
 }
 
 /**
+ * Link-out listing (owner 2026-11-28): the switch is only on while the event
+ * has a host link that can leave (switched on, https, clean). Without one the
+ * page would have no way to sign up at all, so the write is refused.
+ */
+function linkOutHasLink(enabled: unknown, url: unknown): boolean {
+  return (enabled === 1 || enabled === true) && outboundLink(url) !== null;
+}
+
+/** The event's brand, host link and link-out switch, read before a write that touches them. */
+const LINK_OUT_CURRENT_SQL =
+  'SELECT brand_id, what_url, what_url_enabled,' +
+  ` CASE WHEN ${linkOutSql()} THEN 1 ELSE 0 END AS link_out` +
+  ' FROM events WHERE id = ?';
+
+const LINK_OUT_NEEDS_LINK_WORDS =
+  "A link-out listing needs the host's own sign-up link (https), switched on.";
+
+/** Audit row for the link-out switch, like the sponsors switch above. */
+async function recordLinkOutSwitch(
+  request: Request,
+  env: EventsEnv,
+  eventId: string,
+  on: boolean,
+  rid: string
+): Promise<void> {
+  await logAdminAction(env as { DB: D1Database }, {
+    action: 'EVENT_LINK_OUT_SWITCH',
+    actor: extractAdminActor(request, env),
+    resource_type: 'event',
+    resource_id: eventId,
+    request_id: rid,
+    outcome: 'success',
+    details: { link_out: on },
+  });
+}
+
+/**
  * POST /api/v2/admin/events
  *
  * Creates a new event. Required: title. Optional: all other fields.
@@ -800,6 +844,15 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
       return errorResponse('INVALID_EVENT_FORMAT', INVALID_EVENT_FORMAT_MESSAGE, 400, rid);
     }
     eventFormat = body.event_format;
+  }
+
+  // OSE-2250: which meeting of a run this is ("Session 2 of 6"). Optional; a
+  // new event sits on no series yet, so there is no count to hold it to here.
+  let runPosition: number | null = null;
+  if (body.run_position !== undefined) {
+    const parsed = parseSessionValue(body.run_position, 'run_position');
+    if (!parsed.ok) return errorResponse(parsed.code, parsed.error, 400, rid);
+    runPosition = parsed.value;
   }
 
   const id = `evt_${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
@@ -997,6 +1050,8 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
   let settingsJson = '{}';
   // OSE-1900: set when the create names the sponsors switch (true or false).
   let useSponsorsAtCreate: boolean | undefined;
+  // Link-out listing: set when the create turns the switch on.
+  let linkOutAtCreate = false;
   if ('settings' in body && body.settings !== undefined) {
     const v = validateSettingsPatch(body.settings);
     if (!v.ok) return errorResponse('INVALID_SETTINGS', v.error, 400, rid);
@@ -1009,6 +1064,15 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
     }
     settingsJson = JSON.stringify(v.value);
     useSponsorsAtCreate = v.value.useSponsors;
+    linkOutAtCreate = v.value.linkOut === true;
+    // Owner 2026-11-28: only a brand the company vetted (mid or enterprise)
+    // may turn link-out on. Checked first, so an unvetted brand learns that.
+    if (linkOutAtCreate && !(await isVettedFor(env.DB, brandId, 'link_out'))) {
+      return errorResponse('LINK_OUT_NOT_VETTED', LINK_OUT_NOT_VETTED_WORDS, 403, rid);
+    }
+    if (linkOutAtCreate && !linkOutHasLink(whatUrlEnabled, whatUrl)) {
+      return errorResponse('LINK_OUT_NEEDS_LINK', LINK_OUT_NEEDS_LINK_WORDS, 400, rid);
+    }
   }
 
   // OSE-489: capture-time H3 tagging — computation happens here (admin create),
@@ -1073,9 +1137,9 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
                              what_url_enabled, what_url_type,
                              lat, lon, h3_res9, h3_res7, is_published, created_by,
                              event_type_id, settings_json, listed_from, data_class,
-                             attendance_mode, event_format,
+                             attendance_mode, event_format, run_position,
                              qr_verified, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
         .bind(
           id,
@@ -1119,6 +1183,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
           dataClass,
           attendanceMode,
           eventFormat,
+          runPosition,
           // OSE-1425: live means verified, in the same write.
           status === 'active' ? 1 : 0,
           now,
@@ -1156,6 +1221,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
   if (useSponsorsAtCreate !== undefined) {
     await recordSponsorsSwitch(request, env, id, useSponsorsAtCreate, rid);
   }
+  if (linkOutAtCreate) await recordLinkOutSwitch(request, env, id, true, rid);
 
   // OSE-240: generate a shortlink for every newly-created event. The
   // shortlinks table FK is TEXT REFERENCES events(id), matching the
@@ -1260,6 +1326,7 @@ export async function handleCreateEvent(request: Request, env: EventsEnv): Promi
       place,
       attendance_mode: attendanceMode,
       event_format: eventFormat,
+      run_position: runPosition,
       data_class: dataClass,
       // OSE-1425 — the lifecycle state the row was written in, so a caller sees
       // that a person's create is a draft whatever it asked for, and automation
@@ -1328,6 +1395,28 @@ export async function handleUpdateEvent(
       return errorResponse('INVALID_EVENT_FORMAT', INVALID_EVENT_FORMAT_MESSAGE, 400, rid);
     }
     formatWrite = body.event_format;
+  }
+
+  // OSE-2250: the session number can be set, changed or cleared (null). A
+  // number above the count of the event's own series is refused: the count
+  // lives on the series, so it is read here, by the event's series_id.
+  let sessionWrite: { value: number | null } | null = null;
+  if ('run_position' in body) {
+    const parsed = parseSessionValue(body.run_position, 'run_position');
+    if (!parsed.ok) return errorResponse(parsed.code, parsed.error, 400, rid);
+    if (parsed.value !== null) {
+      const run = await env.DB.prepare(
+        `SELECT es.run_length AS run_length
+           FROM events e JOIN event_series es ON es.id = e.series_id
+          WHERE e.id = ?`
+      )
+        .bind(eventId)
+        .first<{ run_length: number | null }>();
+      if (!withinCount(parsed.value, run?.run_length ?? null)) {
+        return errorResponse('SESSION_ABOVE_COUNT', SESSION_ABOVE_COUNT_MESSAGE, 409, rid);
+      }
+    }
+    sessionWrite = { value: parsed.value };
   }
 
   // W1 (OSE-2095): the ZIP can be set, changed or cleared; malformed is refused
@@ -1452,6 +1541,10 @@ export async function handleUpdateEvent(
   let settingsPatchJson: string | null = null;
   // OSE-1900 — set when this PUT names the sponsors switch (true or false).
   let useSponsorsWrite: boolean | undefined;
+  // Link-out listing: set when this PUT names the switch (true or false).
+  let linkOutWrite: boolean | undefined;
+  // The host link as stored (tracking tags off), echoed so the admin shows it.
+  let whatUrlStored: string | null | undefined;
   if ('settings' in body) {
     const v = validateSettingsPatch(body.settings);
     if (!v.ok) return errorResponse('INVALID_SETTINGS', v.error, 400, rid);
@@ -1466,6 +1559,36 @@ export async function handleUpdateEvent(
     }
     settingsPatchJson = JSON.stringify(v.value);
     useSponsorsWrite = v.value.useSponsors;
+    linkOutWrite = v.value.linkOut;
+  }
+
+  // Link-out listing (owner 2026-11-28): after this PUT, an event with the
+  // switch on must still have its host link, switched on and clean. Checked
+  // whenever the PUT touches the switch or the link. The link itself is
+  // validated again below (INVALID_URL) before anything is written.
+  if (linkOutWrite === true || 'what_url' in body || 'what_url_enabled' in body) {
+    const cur = await env.DB.prepare(LINK_OUT_CURRENT_SQL).bind(eventId).first<{
+      brand_id: string | null;
+      what_url: string | null;
+      what_url_enabled: number | null;
+      link_out: number;
+    }>();
+    if (cur) {
+      // Owner 2026-11-28: turning link-out on needs a vetted brand (mid or
+      // enterprise). Turning it off, or editing the link, never does.
+      if (linkOutWrite === true && !(await isVettedFor(env.DB, cur.brand_id, 'link_out'))) {
+        return errorResponse('LINK_OUT_NOT_VETTED', LINK_OUT_NOT_VETTED_WORDS, 403, rid);
+      }
+      const on = linkOutWrite ?? cur.link_out === 1;
+      const url = 'what_url' in body ? body.what_url : cur.what_url;
+      const enabled =
+        'what_url_enabled' in body
+          ? body.what_url_enabled === true || body.what_url_enabled === 1
+          : cur.what_url_enabled;
+      if (on && !linkOutHasLink(enabled, url)) {
+        return errorResponse('LINK_OUT_NEEDS_LINK', LINK_OUT_NEEDS_LINK_WORDS, 400, rid);
+      }
+    }
   }
 
   // Set when this PUT turns listing on (see the grace window below).
@@ -1629,6 +1752,10 @@ export async function handleUpdateEvent(
     sets.push('event_format = ?');
     values.push(formatWrite);
   }
+  if (sessionWrite !== null) {
+    sets.push('run_position = ?');
+    values.push(sessionWrite.value);
+  }
   if (becomesOnline) {
     // No place at all: the point, both cells, the kind and the lookup stamp go
     // in this same statement. A column is SET once, so only what this PUT has
@@ -1720,6 +1847,7 @@ export async function handleUpdateEvent(
     }
     sets.push('what_url = ?');
     values.push(check.url);
+    whatUrlStored = check.url;
   }
 
   // R3 (OSE-1319) — typed external-link controls. Mirrors handleCreateEvent:
@@ -2040,6 +2168,9 @@ export async function handleUpdateEvent(
     if (useSponsorsWrite !== undefined) {
       await recordSponsorsSwitch(request, env, eventId, useSponsorsWrite, rid);
     }
+    if (linkOutWrite !== undefined) {
+      await recordLinkOutSwitch(request, env, eventId, linkOutWrite, rid);
+    }
 
     // OSE-489: if lat or lon changed, re-fetch merged coords and recompute H3.
     // Two-step avoids a read-modify-write race on partial coord updates.
@@ -2095,10 +2226,13 @@ export async function handleUpdateEvent(
       status: 200,
       id: eventId,
       ...(useSponsorsWrite !== undefined ? { sponsors: { on: useSponsorsWrite } } : {}),
+      ...(linkOutWrite !== undefined ? { linkOut: { on: linkOutWrite } } : {}),
+      ...(whatUrlStored !== undefined ? { what_url: whatUrlStored } : {}),
       ...(place !== undefined ? { place } : {}),
       ...(becomesOnline ? { place: 'no_place' as PlaceState } : {}),
       ...(modeWrite !== null ? { attendance_mode: modeWrite } : {}),
       ...(formatWrite !== null ? { event_format: formatWrite } : {}),
+      ...(sessionWrite !== null ? { run_position: sessionWrite.value } : {}),
       // A status write says the status it moved FROM (the one the guarded
       // UPDATE matched), so the admin's Undo returns there even when its own
       // panel was showing an older status.

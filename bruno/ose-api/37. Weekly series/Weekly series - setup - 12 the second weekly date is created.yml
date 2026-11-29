@@ -1,0 +1,37 @@
+info:
+  name: "Weekly series | setup | the second weekly date, unlisted"
+  type: http
+  seq: 12
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-weekly-and-next.spec.ts.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/events"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"attendance_mode":"in_person","location":"Series Fixture Hall","title":"Weekly series walk 2 (staging, synthetic)","status":"active","event_type_id":"etr-rec-bocce","is_published":false,"data_class":"synthetic","start_date":"2099-01-14","start_time":"18:00","timezone":"America/Chicago","event_format":"weekly"}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Weekly series second date: 201', function () { expect(res.getStatus()).to.eql(201); });
+        bru.setVar('weeklySecondId', b.id || 'missing-weekly-second');
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

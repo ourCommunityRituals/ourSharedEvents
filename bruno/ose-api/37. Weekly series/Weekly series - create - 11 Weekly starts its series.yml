@@ -1,0 +1,43 @@
+info:
+  name: "Weekly series | create | the form starts a weekly series on it"
+  type: http
+  seq: 11
+
+# Mock-layer twins: workers/oursharedevents/tests/event-series.spec.ts,
+# tests/public-event-series.spec.ts and tests/series-weekly-and-next.spec.ts.
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/events/{{weeklyFirstId}}/series"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: '{"name":"Weekly series walk","cadence":"weekly","day_of_week":4,"hour_of_day":18}'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('Weekly series: 201, confirmed, weekly on Thursday at 6 PM', function () {
+          expect(res.getStatus()).to.eql(201);
+          expect(b.series.state).to.eql('confirmed');
+          expect(b.series.cadence).to.eql('weekly');
+          expect(b.series.day_of_week).to.eql(4);
+          expect(b.series.hour_of_day).to.eql(18);
+        });
+        bru.setVar('weeklySeriesId', (b.series && b.series.id) || 'missing-weekly-series');
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

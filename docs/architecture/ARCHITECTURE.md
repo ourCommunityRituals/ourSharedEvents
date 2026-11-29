@@ -313,7 +313,7 @@ No action needed on MIGRATION_EPICS.md — it is an accurate historical record a
 - **[SCALING-WATCH-ITEMS.md](./SCALING-WATCH-ITEMS.md)** — Tracked non-actioned scaling risks (SharedReport D1 fan-out, BigQuery egress)
 - **[DEPLOYMENT.md](./DEPLOYMENT.md)** — Deployment and CI/CD
 - **[docs/deployment/MIGRATION_EPICS.md](../deployment/MIGRATION_EPICS.md)** — Closed planning doc (GAS→CF migration history)
-- **[archive/gas/README.md](../../archive/gas/README.md)** — GAS restoration guide (emergency only)
+- **[ARCHIVE.md](../ARCHIVE.md)** — where the archived GAS backend sits in git history, and how to restore it (emergency only)
 - **[CLAUDE.md](../../CLAUDE.md)** — Persistent project brain
 
 ---
