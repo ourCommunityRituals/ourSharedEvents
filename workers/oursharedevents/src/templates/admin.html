@@ -78,29 +78,23 @@
         background: #ffe0e0;
         color: #c92a2a;
       }
-      /* OSE-R-005: ID column is hidden by default. Toggle via the
-       "Show internal IDs" checkbox above the events table. */
       .events-toolbar {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.5rem;
-        margin: 0.5rem 0 0.75rem;
+        gap: 0 0.75rem;
+        margin: 0 0 0.5rem;
         font-size: 0.85rem;
         color: var(--text-muted);
       }
-      /* WCAG 2.5.5 sizes the TARGET, not the painted control: the 13x13
-         checkbox is fine so long as the label around it is tappable, which is
-         how the whole row toggles. Without this the label was ~19px and the
-         mobile audit was right to flag it (OSE-1239).
-
-         Only visible once events exist, which is why no run had ever seen it:
-         the events table renders empty for a key actor without ADMIN_SCOPE_ALL,
-         and the blocking gate only started setting that here. */
+      /* WCAG 2.5.5: the label is the 44px target, not the 13px box (OSE-1239). */
       .events-toolbar label {
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
         min-height: 44px;
+        margin: 0;
+        white-space: nowrap;
         cursor: pointer;
       }
       .events-toolbar input[type='checkbox'] {
@@ -109,6 +103,8 @@
       .events-table .col-internal-id { display: none; }
       .events-table.show-internal-ids .col-internal-id { display: inline; }
       .event-card .badge { vertical-align: middle; }
+      .events-table .event-card { padding: 1rem; }
+      .events-table .view-list .event-card .amap-acts > .cta { grid-column: auto; }
       /* OSE-668: brand-group nodes in the events list. */
       .brand-group-header { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; border-radius: var(--radius-sm); cursor: pointer; background: var(--surface-hover); font-weight: 600; }
       .brand-group-header:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -120,16 +116,14 @@
       /* Lifecycle filters on the events list. Chips are real buttons with a
          44px target (WCAG 2.5.5); aria-pressed carries the active state so a
          screen reader hears "Drafts, pressed", not just a colour change. */
-      .events-filters {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem;
-        margin: 0.5rem 0;
-      }
+      .events-filters { display: grid; gap: 0.5rem; margin: 0.5rem 0; }
+      .events-filter-status, .events-filter-opts { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; }
+      .events-filter-toggle { border: 1px solid var(--border-strong); border-radius: 999px; padding: 0 0.75rem; }
+      .events-filter-toggle:has(input:checked) { border-color: var(--accent); color: var(--text); }
       .events-filter-chip {
+        flex: 0 0 auto;
         min-height: 44px;
-        padding: 0.4rem 0.9rem;
+        padding: 0.4rem 0.75rem;
         border: 1px solid var(--border-strong);
         border-radius: 999px;
         background: var(--surface);
@@ -164,7 +158,7 @@
       .events-count {
         font-size: 0.85rem;
         color: var(--text-muted);
-        margin: 0.25rem 0 0.5rem;
+        margin: 0;
       }
       .badge.draft {
         background: var(--warn);
@@ -4294,13 +4288,17 @@
         </div>
       </div>
       <div class="events-filters" role="group" aria-label="Filter events" data-testid="events-filters">
+        <div class="events-filter-status">
         <button type="button" class="events-filter-chip" data-action="events-filter" data-status="all" aria-pressed="true" data-testid="events-filter-all">All</button>
         <button type="button" class="events-filter-chip" data-action="events-filter" data-status="draft" aria-pressed="false" data-testid="events-filter-draft">Drafts</button>
         <button type="button" class="events-filter-chip" data-action="events-filter" data-status="ready" aria-pressed="false" data-testid="events-filter-ready">Ready</button>
         <button type="button" class="events-filter-chip" data-action="events-filter" data-status="active" aria-pressed="false" data-testid="events-filter-active">Published</button>
         <button type="button" class="events-filter-chip" data-action="events-filter" data-status="archived" aria-pressed="false" data-testid="events-filter-archived">Archived</button>
-        <label class="events-filter-mine"><input type="checkbox" id="events-filter-mine" data-testid="events-filter-mine" /> Only mine</label>
-        <label class="events-filter-mine"><input type="checkbox" id="events-sort-upcoming" data-testid="events-sort-upcoming" /> Soonest first</label>
+        </div>
+        <div class="events-filter-opts">
+        <label class="events-filter-mine events-filter-toggle"><input type="checkbox" id="events-filter-mine" data-testid="events-filter-mine" checked /> Only mine</label>
+        <label class="events-filter-mine events-filter-toggle"><input type="checkbox" id="events-sort-upcoming" data-testid="events-sort-upcoming" checked /> Soonest first</label>
+        </div>
       </div>
       <div id="events" data-testid="events-container">
         <div class="skeleton-table" data-testid="skeleton-events">
@@ -9774,7 +9772,9 @@
       // wider set down (the list is brand-scoped per request, #9). Cursor
       // pagination replaces the old silent 50-row cap: the API always paged,
       // the UI just never asked for page two.
-      window._oseList = { status: 'all', mine: false, sort: 'created', cursor: null, items: [], byId: Object.create(null), loading: false };
+      // Only mine + Soonest first are on by default (owner, 2026-11-28); a key
+      // actor has no personal identity, so the server ignores mine for it.
+      window._oseList = { status: 'all', mine: true, sort: 'upcoming', cursor: null, items: [], byId: Object.create(null), loading: false };
 
       window.setEventsFilter = function (status) {
         window._oseList.status = status || 'all';
@@ -11173,11 +11173,12 @@
       (function () {
         try {
           var savedFilter = sessionStorage.getItem('ose_events_filter');
-          var savedMine = sessionStorage.getItem('ose_events_mine') === '1';
+          // Both toggles start on; only an explicit "off" this browser chose
+          // turns them off again.
           var mineEl = document.getElementById('events-filter-mine');
-          if (mineEl && savedMine) { mineEl.checked = true; window._oseList.mine = true; }
+          if (mineEl && sessionStorage.getItem('ose_events_mine') === '0') { mineEl.checked = false; window._oseList.mine = false; }
           var sortEl = document.getElementById('events-sort-upcoming');
-          if (sortEl && sessionStorage.getItem('ose_events_sort') === 'upcoming') { sortEl.checked = true; window._oseList.sort = 'upcoming'; }
+          if (sortEl && sessionStorage.getItem('ose_events_sort') === 'created') { sortEl.checked = false; window._oseList.sort = 'created'; }
           if (savedFilter && ['all', 'draft', 'ready', 'active', 'archived'].indexOf(savedFilter) >= 0) {
             window._oseList.status = savedFilter;
             document.querySelectorAll('[data-action="events-filter"]').forEach(function (b) {

@@ -840,7 +840,7 @@ describe('admin: a refused status change', () => {
     const p = admin({
       scripts: [EVENTS],
       answer: (call) => {
-        if (call.method === 'GET' && call.url === '/api/v2/admin/events') {
+        if (call.method === 'GET' && call.url.split('?')[0] === '/api/v2/admin/events') {
           return jsonReply(200, {
             ok: true,
             items: [{ id: 'evt_1', name: 'Bocce Night', status: 'draft', brand_id: 'root' }],

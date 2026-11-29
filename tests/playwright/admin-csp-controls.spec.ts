@@ -102,6 +102,15 @@ async function waitForEventInAdminList(page: Page, id: string): Promise<void> {
 
 test.describe('OSE-1239 admin controls fire under the nonce CSP', () => {
   test.skip(!ADMIN_BEARER, 'needs OSE_ADMIN_BEARER; the blocking PR gate supplies a local one');
+  // The list opens Soonest first (owner, 2026-11-28). These specs find a
+  // just-seeded event on page one, which only newest-created order promises,
+  // so they ask for it the way a viewer who unticked the box would.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      if (location.pathname.startsWith('/admin'))
+        sessionStorage.setItem('ose_events_sort', 'created');
+    });
+  });
 
   test('Copy URL reports back — the button was dead, not just untested', async ({ page }) => {
     const csp = watchCsp(page);
@@ -257,14 +266,17 @@ test.describe('OSE-1239 admin controls fire under the nonce CSP', () => {
     const near = await seedDated('near', 2);
     const far = await seedDated('far', 300); // created LAST → first under the default sort
     await waitForEventInAdminList(page, far);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.click('[data-testid="admin-path-advanced"]');
-
+    // Soonest first is on by default (owner, 2026-11-28): the first list
+    // request after a load already asks for it, with no tap.
+    await page.addInitScript(() => sessionStorage.removeItem('ose_events_sort'));
     const listed = page.waitForRequest(
       (r) => r.url().includes('/api/v2/admin/events?') && r.url().includes('sort=upcoming')
     );
-    await page.check('[data-testid="events-sort-upcoming"]');
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await listed;
+    await page.click('[data-testid="admin-path-advanced"]');
+    await expect(page.getByTestId('events-sort-upcoming')).toBeChecked();
+    await expect(page.getByTestId('events-filter-mine')).toBeChecked();
     // Wait for the SORTED list first: `near` is on the default page too, so
     // checking its row before the label flips could pass on the stale list.
     await expect(page.getByTestId('events-count')).toContainText('soonest first', {
