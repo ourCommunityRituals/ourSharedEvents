@@ -52,12 +52,17 @@ export type LanguagePage =
   // OSE-1850: an event's form screens (register, check in, feedback, updates).
   | { kind: 'form'; id: string; screen: EventFormScreen }
   // The public sponsor card (owner 2026-11-28: a tap on a sponsor keeps the language).
-  | { kind: 'sponsor'; id: string };
+  | { kind: 'sponsor'; id: string }
+  // A league's public schedule and standings (OSE-2257): `/es/competitions/<id>`.
+  | { kind: 'competition'; id: string };
 
 const EVENT_PAGE = /^\/events\/([A-Za-z0-9_-]{1,128})$/;
 const EVENT_PAGE_NAMED = /^\/events\/([A-Za-z0-9_-]{1,128})\/([a-z0-9-]{1,100})$/;
 const SHARE_LINK = /^\/e\/([^/]{1,40})$/;
 const SPONSOR_CARD = /^\/sponsors\/([A-Za-z0-9_-]{1,128})$/;
+// Only a well-formed competition id: anything else is the ordinary 404, and
+// nothing a visitor typed is written back into a page (security review, PR 1639).
+const COMPETITION_PAGE = /^\/competitions\/(cmp_[0-9a-f]{32})$/;
 // The same shape as the router's own form route: /events/<id>/<screen>.
 const EVENT_FORM = /^\/events\/([A-Za-z0-9_-]{1,128})\/(register|checkin|survey|updates)$/;
 
@@ -85,6 +90,8 @@ export function matchLanguagePage(rest: string): LanguagePage | null {
   if (share) return { kind: 'share', code: share[1] };
   const sponsor = rest.match(SPONSOR_CARD);
   if (sponsor) return { kind: 'sponsor', id: sponsor[1] };
+  const competition = rest.match(COMPETITION_PAGE);
+  if (competition) return { kind: 'competition', id: competition[1] };
   return null;
 }
 
