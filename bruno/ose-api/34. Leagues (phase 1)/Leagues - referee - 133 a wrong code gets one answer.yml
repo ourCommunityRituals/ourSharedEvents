@@ -1,0 +1,34 @@
+info:
+  name: "Leagues | referee | a wrong code gets one answer"
+  type: http
+  seq: 133
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/referee/matches"
+  headers:
+
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: "{\"code\": \"ABCD-EFGH-JKMN\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('referee code: an unknown code is one 404, no league named', function () {
+          expect(res.getStatus()).to.eql(404);
+          expect(b.code).to.eql('CODE_NOT_FOUND');
+          expect(JSON.stringify(b)).to.not.contain(bru.getVar('leagueId'));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

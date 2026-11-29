@@ -33,6 +33,9 @@ DELETE FROM fixture_results WHERE fixture_id IN (
    WHERE c.brand_id = 'lakeside-league' AND c.name = 'CI league (synthetic)');
 DELETE FROM fixtures WHERE competition_id IN (
   SELECT id FROM competitions WHERE brand_id = 'lakeside-league' AND name = 'CI league (synthetic)');
+-- referee_seats (migration 0134) points at competitions; results point at seats.
+DELETE FROM referee_seats WHERE competition_id IN (
+  SELECT id FROM competitions WHERE brand_id = 'lakeside-league' AND name = 'CI league (synthetic)');
 DELETE FROM competition_entries WHERE competition_id IN (
   SELECT id FROM competitions WHERE brand_id = 'lakeside-league' AND name = 'CI league (synthetic)');
 DELETE FROM competition_stages WHERE competition_id IN (

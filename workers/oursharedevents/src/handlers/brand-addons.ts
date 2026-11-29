@@ -1,7 +1,7 @@
 // /api/v2/admin/addons — turn a brand's paid add-on on or off (OSE-2232).
 //
-//   GET  ?brand_id=<id>                      → {ok, brand_id, addons: {skins: bool}}
-//   PUT  {"brand_id", "addon": "skins", "on"} → the same answer after the write
+//   GET  ?brand_id=<id>                      → {ok, brand_id, addons: {skins: bool, referees: bool}}
+//   PUT  {"brand_id", "addon", "on"}         → the same answer after the write
 //
 // Platform only: the router runs requireAdmin, then _platformOnly (a key actor
 // or the platform brand), and audits every PUT, refusals included. A brand
@@ -9,7 +9,7 @@
 // layout; its pages show the standard skin until it is on again.
 
 import { corsHeaders } from '../lib/cors';
-import { ADDONS, isAddon } from '../lib/brand-addons';
+import { ADDONS, addonTable, isAddon } from '../lib/brand-addons';
 
 export interface BrandAddonsEnv {
   DB: D1Database;
@@ -29,8 +29,11 @@ function json(request: Request, body: unknown, status = 200): Response {
 }
 
 async function read(env: BrandAddonsEnv, brandId: string): Promise<Record<string, boolean>> {
-  const rows = await env.DB.prepare('SELECT addon FROM brand_addons WHERE brand_id = ?')
-    .bind(brandId)
+  const rows = await env.DB.prepare(
+    `SELECT addon FROM brand_addons WHERE brand_id = ?
+     UNION SELECT addon FROM brand_addon_grants WHERE brand_id = ?`
+  )
+    .bind(brandId, brandId)
     .all<{ addon: string }>();
   const on = new Set((rows.results ?? []).map((r) => r.addon));
   return Object.fromEntries(ADDONS.map((a) => [a, on.has(a)]));
@@ -60,13 +63,13 @@ export async function handleAdminAddons(request: Request, env: BrandAddonsEnv): 
   if (typeof b.on !== 'boolean') return bad('on must be true or false');
   if (b.on) {
     await env.DB.prepare(
-      `INSERT OR IGNORE INTO brand_addons (brand_id, addon, granted_at, granted_by)
+      `INSERT OR IGNORE INTO ${addonTable(b.addon)} (brand_id, addon, granted_at, granted_by)
        VALUES (?, ?, ?, 'platform')`
     )
       .bind(b.brand_id, b.addon, new Date().toISOString())
       .run();
   } else {
-    await env.DB.prepare('DELETE FROM brand_addons WHERE brand_id = ? AND addon = ?')
+    await env.DB.prepare(`DELETE FROM ${addonTable(b.addon)} WHERE brand_id = ? AND addon = ?`)
       .bind(b.brand_id, b.addon)
       .run();
   }
