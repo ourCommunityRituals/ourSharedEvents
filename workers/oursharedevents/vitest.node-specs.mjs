@@ -296,6 +296,7 @@ export const NODE_SPECS = [
   // TV display pane rotation (ported from the GAS display's rotation engine):
   // the pure engine with fake timers + the display.html script run in jsdom
   // with a stubbed fetch; no cloudflare:test / D1.
+  'tests/display-league-board.spec.ts',
   'tests/display-pane-rotation.spec.ts',
   // TV display settings (order, seconds per screen, league links) — pure over
   // lib/event-settings.ts.

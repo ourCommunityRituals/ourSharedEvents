@@ -1,0 +1,61 @@
+info:
+  name: "Leagues | TV board | night 1 shows the latest scores"
+  type: http
+  seq: 120
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/events/lakeside-league-night-1/league-board"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: X-OCR-CI
+      value: "{{ocrCiEdgeToken}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        var edge = res.getStatus() === 403 && (res.getHeader('cf-mitigated') || '').length > 0;
+        if (edge) { test('EDGE: the board read was challenged before the Worker ran (OSE-939); nothing below was checked', function () { expect(edge).to.equal(true); }); }
+        if (!edge) {
+          var b = res.getBody() || {};
+          var c = (b.competitions || []).filter(function (x) { return x.name === 'Fall Bar League (practice)'; })[0];
+          test('league board: 200, the practice league with three latest scores and nothing next', function () {
+            expect(res.getStatus()).to.eql(200);
+            expect(res.getHeader('etag') || '').to.match(/^"/);
+            expect(c).to.be.an('object');
+            expect(c.latest.length).to.eql(3);
+            expect(c.next.length).to.eql(0);
+            var court1 = c.latest.filter(function (m) { return m.court === 'Court 1'; })[0];
+            expect(court1).to.include({ a: 'Rolling Thunder', b: 'Kiss the Jack', time: '19:00', score_a: 12, score_b: 7 });
+          });
+          // OSE-528 no-count gate, staging twin of workers/oursharedevents/tests/league-board.spec.ts.
+          var allowed = ['competitions','name','next','latest','brackets','a','b','court','time','score_a','score_b','bracket','rounds','champion','games','round','bye','through'];
+          var numeric = ['score_a','score_b','round','rounds'];
+          var bad = [];
+          (function walk(node, key, path) {
+            if (typeof node === 'number' && numeric.indexOf(key) < 0) bad.push(path + ' = ' + node);
+            if (Array.isArray(node)) node.forEach(function (x, i) { walk(x, key, path + '[' + i + ']'); });
+            else if (node && typeof node === 'object') Object.keys(node).forEach(function (k) {
+              if (allowed.indexOf(k) < 0) bad.push(path + '.' + k + ' (key not allowed)');
+              walk(node[k], k, path + '.' + k);
+            });
+          })(b, '', '$');
+          test('league board: no count of people and no id, only labels, courts, times and scores', function () {
+            expect(bad).to.eql([]);
+            var text = JSON.stringify(b);
+            expect(text).to.not.include('grp_');
+            expect(text).to.not.include('fix_');
+            expect(text).to.not.include('cmp_');
+            expect(text).to.not.include('@');
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

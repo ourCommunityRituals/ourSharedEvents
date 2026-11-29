@@ -35,7 +35,7 @@
  *   Derived from the templates, so it can never claim an id the app does not
  *   emit. Dynamically-built ids (`data-testid="row-' + id + '"`) are excluded
  *   on purpose: t() would accept one while nothing ever renders it.
- * Generated 2026-11-29 — 871 ids.
+ * Generated 2026-11-29 — 876 ids.
  */
 (function (root, factory) {
   const api = factory();
@@ -714,8 +714,13 @@
       'public-sponsor-section',
       'public-title',
     ]),
-    // display.html — 56 ids
+    // display.html — 61 ids
     DISPLAY: Object.freeze([
+      'display-board',
+      'display-board-bracket',
+      'display-board-champion',
+      'display-board-name',
+      'display-board-score',
       'display-consent',
       'display-donate-heading',
       'display-empty',
