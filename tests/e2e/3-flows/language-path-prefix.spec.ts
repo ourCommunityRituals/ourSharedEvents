@@ -587,24 +587,25 @@ test.describe('Language path prefix — /es/ on staging (OSE-1761)', () => {
       // F2: a tap on the current language leaves the menu open.
       await page.locator('[data-testid="site-menu-language-es"]').click();
       expect(await isOpen(), 'a tap on the current language keeps it open').toBe(true);
-      // F5: a tap outside closes it. The spot comes from the live layout: inside
-      // <main>, outside the open panel (the phone Language list is two columns
-      // and can be nearly the screen's width), and not on a link or control.
+      // F5: a tap outside closes it. The closing script listens on the whole
+      // document, so the spot comes from the live layout: anywhere on the page
+      // outside the open panel, and not on a link or control. On a phone the open
+      // two-column Language list can fill every row below the header, leaving no
+      // part of <main> in view, so the spot is not limited to <main>.
       const spot = await page.evaluate(() => {
         const panel = document.querySelector('[data-testid="site-menu"]');
-        const main = document.querySelector('main');
-        if (!panel || !main) return null;
+        if (!panel) return null;
         for (let y = 8; y < innerHeight - 8; y += 8) {
           for (let x = 8; x < innerWidth - 8; x += 8) {
             const el = document.elementFromPoint(x, y);
-            if (!el || !main.contains(el) || panel.contains(el)) continue;
+            if (!el || el === document.documentElement || panel.contains(el)) continue;
             if (el.closest('a, button, input, select, textarea, summary, label')) continue;
             return { x, y };
           }
         }
         return null;
       });
-      expect(spot, 'a spot in <main> outside the open panel').not.toBeNull();
+      expect(spot, 'a spot on the page outside the open panel').not.toBeNull();
       await page.mouse.click(spot!.x, spot!.y);
       expect(await isOpen(), 'a tap outside closes it').toBe(false);
 

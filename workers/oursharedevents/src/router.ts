@@ -1002,6 +1002,14 @@ export async function route(
       // keeps its own public read limit, so a prefix is no second allowance.
       return handleSponsorCardPage(request, env, page.id, langPrefix.lang);
     }
+    if (page?.kind === 'competition' && method === 'GET') {
+      // OSE-2257: the same league page as /competitions/<id>, in the path's
+      // language, in the same rate-limit scope, so a prefix is no second allowance.
+      if (await isPublicReadLimited(request, env, 'competition-page')) {
+        return pageLimitResponse(request, langPrefix.lang, langPrefix.rest);
+      }
+      return handleCompetitionPage(request, env, page.id, langPrefix.lang);
+    }
     if (page?.kind === 'share') {
       // The same count and per-caller limit as /e/<code>: a share open, what + when.
       return publicCountLimited('event-code-share', (req, e: typeof env, countable) =>
@@ -3589,7 +3597,7 @@ export async function route(
 
   // ── A league's schedule and standings (leagues phase 1, OSE-527) ─────────
   // Public, no cookie, rate-limited in its own scope; past the limit, the house
-  // page. Not on the language layer: under /es/ it is the ordinary 404.
+  // page. On the language layer since OSE-2257: `/es/competitions/<id>` above.
   const competitionPageMatch = pathname.match(/^\/competitions\/([^/]{1,200})$/);
   if (competitionPageMatch && method === 'GET') {
     if (await isPublicReadLimited(request, env, 'competition-page')) {

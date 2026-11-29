@@ -828,11 +828,18 @@
       "testCount": 14
     },
     {
+      "file": "workers/oursharedevents/tests/competition-page-language.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 16
+    },
+    {
       "file": "workers/oursharedevents/tests/competitions.spec.ts",
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
-      "testCount": 50
+      "testCount": 51
     },
     {
       "file": "workers/oursharedevents/tests/constraints.spec.ts",
