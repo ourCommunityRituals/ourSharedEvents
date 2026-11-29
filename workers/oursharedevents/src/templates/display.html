@@ -101,16 +101,6 @@
       .qr { gap: 1vh; }
       .qr img, .league-card img { width: max(160px, min(26vh, 20vw)); height: max(160px, min(26vh, 20vw)); border-radius: 0.4em; image-rendering: pixelated; }
       .link { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
-      /* League board (OSE-528): labels, courts, times and scores, readable at 10 feet. */
-      .lb { display: flex; flex-direction: column; gap: 2.5vh; width: min(100%, 92vw); }
-      .lb-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap: 2vh 3vw; text-align: left; }
-      .lb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1.2vh; }
-      .lb-row { display: grid; grid-template-columns: auto 1fr; gap: 0 1.5vw; align-items: baseline; padding: 1vh 1.5vw; background: var(--surface); border: 1px solid var(--border); border-radius: 0.5em; font-size: max(18px, 2.2vw); }
-      .lb-row > :only-child { grid-column: 1 / -1; }
-      @media (max-width: 600px) { .lb-row { grid-template-columns: 1fr; } }
-      .lb-when { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-      .lb-score { font-weight: 800; font-variant-numeric: tabular-nums; }
-      .lb-champ { font-size: max(20px, 2.4vw); font-weight: 800; color: var(--accent); }
       .next-card { display: grid; grid-template-columns: auto 1fr; gap: 0 2vw; align-items: center; text-align: left; width: min(100%, 70vw); padding: 1.4vh 2vw; background: var(--surface); border: 1px solid var(--border); border-radius: 0.5em; }
       .next-card .name { font-size: max(30px, 2.4vw); font-weight: 700; }
       .next-card .thumb { grid-row: 1 / span 3; width: max(56px, 7vh); height: max(56px, 7vh); object-fit: cover; border-radius: 0.4em; }
@@ -574,22 +564,25 @@
         board.rotation.start(Math.max(panes.indexOf(keepType), 0), keepPaused);
         applyLead();
       }
-      // One competition's board. Every value is escaped as text; numbers are
-      // game scores and clock times only (the display shows no counts).
+      // One competition's board (OSE-528), built from the page's own cards so
+      // the page grows no stylesheet. Every value is escaped as text; numbers
+      // are game scores and clock times only (the display shows no counts).
+      // A TV is not a report: a few rows of each, readable across the room.
       function leagueBoardHtml(c) {
         const n = v => (typeof v === 'number' && isFinite(v) ? String(v) : '');
         const where = m => [m.time, m.court].filter(x => typeof x === 'string' && x).map(escAttr).join(' · ');
         const pair = m => escAttr(m.a || 'Team') + (m.score_a !== null && m.score_a !== undefined
-          ? ' <span class="lb-score" data-testid="display-board-score">' + n(m.score_a) + '–' + n(m.score_b) + '</span> '
+          ? ' <strong data-testid="display-board-score">' + n(m.score_a) + '–' + n(m.score_b) + '</strong> '
           : ' vs ') + escAttr(m.b || 'Team');
-        const row = (m, testid) => '<li class="lb-row" data-testid="' + testid + '">' + (where(m) ? '<span class="lb-when">' + where(m) + '</span>' : '') + '<span>' + pair(m) + '</span></li>';
-        const list = (title, items, testid) => items.length
-          ? '<div><p class="label">' + title + '</p><ol class="lb-list" data-testid="' + testid + '">' + items.map(m => row(m, testid + '-row')).join('') + '</ol></div>'
+        const row = (m, testid) => '<div class="next-card" data-testid="' + testid + '">' +
+          (where(m) ? '<div class="date">' + where(m) + '</div>' : '') + '<div>' + pair(m) + '</div></div>';
+        const list = (title, items, max, testid) => items.length
+          ? '<p class="label" data-testid="' + testid + '">' + title + '</p>' + items.slice(0, max).map(m => row(m, testid + '-row')).join('')
           : '';
         const roundName = (r, rounds) => r === rounds ? 'Final' : r === rounds - 1 ? 'Semi-finals' : r === rounds - 2 ? 'Quarter-finals' : 'Round ' + r;
         const brackets = (Array.isArray(c.brackets) ? c.brackets : []).map(b => {
           const title = b.bracket === 'gold' ? 'Gold bracket' : b.bracket === 'silver' ? 'Silver bracket' : 'Bracket';
-          if (b.champion) return '<div data-testid="display-board-bracket"><p class="label">' + title + '</p><p class="lb-champ" data-testid="display-board-champion">Champion: ' + escAttr(b.champion) + '</p></div>';
+          if (b.champion) return '<p class="label" data-testid="display-board-bracket">' + title + '</p><p class="link" data-testid="display-board-champion">Champion: ' + escAttr(b.champion) + '</p>';
           const games = Array.isArray(b.games) ? b.games : [];
           // The round being played: the first with a game still to decide.
           const open = games.filter(g => !g.bye && !g.through);
@@ -597,13 +590,12 @@
           const r = Math.min.apply(null, open.map(g => g.round));
           const shown = games.filter(g => g.round === r && !g.bye)
             .map(g => ({ a: g.a || 'To be decided', b: g.b || 'To be decided', score_a: g.score_a, score_b: g.score_b }));
-          return list(title + ' · ' + roundName(r, b.rounds), shown, 'display-board-bracket');
+          return list(title + ' · ' + roundName(r, b.rounds), shown, 4, 'display-board-bracket');
         }).join('');
-        const cols = list('Next up', Array.isArray(c.next) ? c.next : [], 'display-board-next') +
-          list('Latest scores', Array.isArray(c.latest) ? c.latest : [], 'display-board-latest') + brackets;
-        if (!cols) return '';
-        return '<div class="lb" data-testid="display-board"><h2 class="hd hd-m" data-testid="display-board-name">' + escAttr(c.name || 'League') + '</h2>' +
-          '<div class="lb-cols">' + cols + '</div></div>';
+        const body = list('Next up', Array.isArray(c.next) ? c.next : [], 3, 'display-board-next') +
+          list('Latest scores', Array.isArray(c.latest) ? c.latest : [], 3, 'display-board-latest') + brackets;
+        if (!body) return '';
+        return '<div class="next-events" data-testid="display-board"><h2 class="hd hd-m" data-testid="display-board-name">' + escAttr(c.name || 'League') + '</h2>' + body + '</div>';
       }
       // The featured event's league board. Strong ETag + no-cache, as for the
       // config: a check while no score changed is a bodiless 304 and repaints

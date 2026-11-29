@@ -17,7 +17,7 @@ const EVENT = {
   startDateISO: '2099-06-06',
 };
 
-const LATEST = '[data-testid="display-board-latest"] [data-testid="display-board-score"]';
+const LATEST = '[data-testid="display-board-latest-row"] [data-testid="display-board-score"]';
 
 const BOARD = {
   competitions: [
@@ -152,12 +152,12 @@ describe('the TV league board', () => {
     expect(texts('[data-testid="display-board-next-row"]')[0]).toContain('10:00 · Court 1');
     expect(texts(LATEST)).toEqual(['12–7']);
     // Gold: round 1 still has a game to decide, so round 1 (the semi-finals) shows.
-    const gold = [...doc.querySelectorAll('[data-testid="display-board-bracket"]')]
-      .map((e) => (e.parentElement?.textContent || '').trim())
-      .find((t) => t.startsWith('Gold'));
-    expect(gold).toContain('Semi-finals');
-    expect(gold).toContain('Pallinos vs Bocce Bros');
-    expect(gold).toContain('12–4');
+    const titles = texts('[data-testid="display-board-bracket"]');
+    expect(titles).toContain('Gold bracket · Semi-finals');
+    const rows = texts('[data-testid="display-board-bracket-row"]');
+    expect(rows).toHaveLength(2);
+    expect(rows.join(' | ')).toContain('Pallinos vs Bocce Bros');
+    expect(rows.join(' | ')).toContain('12–4');
     expect(texts('[data-testid="display-board-champion"]')).toEqual(['Champion: Bocce Bros']);
   });
 

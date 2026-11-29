@@ -41,7 +41,6 @@ function asEmail(email: string): Record<string, string> {
   };
 }
 const A = asEmail(OWNER_A);
-const B = asEmail(OWNER_B);
 
 type Json = Record<string, any>;
 
