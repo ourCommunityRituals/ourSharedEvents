@@ -82,6 +82,7 @@ import {
   type FixtureRow,
   type ResultRow,
 } from '../lib/competitions';
+import { bracketWriteRefusal, pruneBracket } from './competition-brackets';
 
 export interface CompetitionsEnv extends AdminEnv, AdminBrandScopeEnv {
   DB?: D1Database;
@@ -98,7 +99,7 @@ function requestId(): string {
   return crypto.randomUUID ? crypto.randomUUID() : `req-${Date.now()}`;
 }
 
-function reply(request: Request, status: number, body: Record<string, unknown>): Response {
+export function reply(request: Request, status: number, body: Record<string, unknown>): Response {
   const rid = requestId();
   return Response.json(
     { ok: status < 400, status, ...body, requestId: rid, timestamp: new Date().toISOString() },
@@ -109,16 +110,18 @@ function reply(request: Request, status: number, body: Record<string, unknown>):
   );
 }
 
-const fail = (request: Request, status: number, code: string, error: string): Response =>
+export const fail = (request: Request, status: number, code: string, error: string): Response =>
   reply(request, status, { code, error });
 
-const noDb = (request: Request) =>
+export const noDb = (request: Request) =>
   fail(request, 503, 'DB_NOT_CONFIGURED', 'Database not available');
 /** The same words guardAdminObjectScope answers with, so the two cannot be told apart. */
 const noCompetition = (request: Request, id: string) =>
   fail(request, 404, 'NOT_FOUND', `Competition not found: ${id}`);
-const noEntry = (request: Request) => fail(request, 404, 'ENTRY_NOT_FOUND', 'Team entry not found');
-const noFixture = (request: Request) => fail(request, 404, 'FIXTURE_NOT_FOUND', 'Match not found');
+export const noEntry = (request: Request) =>
+  fail(request, 404, 'ENTRY_NOT_FOUND', 'Team entry not found');
+export const noFixture = (request: Request) =>
+  fail(request, 404, 'FIXTURE_NOT_FOUND', 'Match not found');
 const finished = (request: Request) =>
   fail(request, 409, 'COMPETITION_FINISHED', 'This competition is finished; its results are final');
 /**
@@ -126,7 +129,7 @@ const finished = (request: Request) =>
  * is final; a mirrored one takes them only from its mirror job (OSE-2240), so a
  * host's write would fight the sheet and is refused.
  */
-function closedToHost(request: Request, c: CompetitionRow): Response | null {
+export function closedToHost(request: Request, c: CompetitionRow): Response | null {
   if (c.status === 'finished') return finished(request);
   if (c.source === 'mirrored')
     return fail(
@@ -142,7 +145,9 @@ const labelTaken = (request: Request) =>
 
 const isUniqueClash = (err: unknown) => /UNIQUE constraint failed/i.test(String(err));
 
-async function readJson(request: Request): Promise<{ ok: true; body: unknown } | { ok: false }> {
+export async function readJson(
+  request: Request
+): Promise<{ ok: true; body: unknown } | { ok: false }> {
   try {
     const text = await request.text();
     if (text.length > MAX_BODY) return { ok: false };
@@ -152,7 +157,7 @@ async function readJson(request: Request): Promise<{ ok: true; body: unknown } |
   }
 }
 
-async function guarded(
+export async function guarded(
   request: Request,
   handler: string,
   work: () => Promise<Response>
@@ -202,6 +207,13 @@ export type FixtureWithResult = FixtureRow & {
   evidence_key: string | null;
 };
 
+/** The round-robin matches only: a knockout game (migration 0131) never counts in the table. */
+export function roundRobinOnly<T extends { bracket_game?: string | null }>(
+  fixtures: readonly T[]
+): T[] {
+  return fixtures.filter((f) => !f.bracket_game);
+}
+
 export async function readFixtures(
   db: D1Database,
   competitionId: string
@@ -220,7 +232,7 @@ export async function readFixtures(
   return rs.results ?? [];
 }
 
-function resultOf(f: FixtureWithResult): ResultRow | null {
+export function resultOf(f: FixtureWithResult): ResultRow | null {
   if (f.score_a === null || f.score_b === null || f.state === null) return null;
   return {
     fixture_id: f.id,
@@ -267,21 +279,21 @@ async function lineupOf(db: D1Database, fixtureId: string): Promise<LineupRow[]>
   return rs.results ?? [];
 }
 
-async function entryOf(db: D1Database, entryId: string, competitionId: string) {
+export async function entryOf(db: D1Database, entryId: string, competitionId: string) {
   return db
     .prepare(`SELECT ${ENTRY_SELECT} FROM competition_entries WHERE id = ? AND competition_id = ?`)
     .bind(entryId, competitionId)
     .first<EntryRow>();
 }
 
-async function fixtureOf(db: D1Database, fixtureId: string, competitionId: string) {
+export async function fixtureOf(db: D1Database, fixtureId: string, competitionId: string) {
   return db
     .prepare(`SELECT ${FIXTURE_SELECT} FROM fixtures WHERE id = ? AND competition_id = ?`)
     .bind(fixtureId, competitionId)
     .first<FixtureRow>();
 }
 
-async function resultRow(db: D1Database, fixtureId: string): Promise<ResultRow | null> {
+export async function resultRow(db: D1Database, fixtureId: string): Promise<ResultRow | null> {
   return db
     .prepare(`SELECT ${RESULT_SELECT} FROM fixture_results r WHERE r.fixture_id = ?`)
     .bind(fixtureId)
@@ -301,7 +313,7 @@ async function stageOf(db: D1Database, competitionId: string): Promise<string | 
  * the public brand the same organizer. Anything else is the same refusal, so a
  * caller learns nothing about an event outside their reach.
  */
-async function nightAllowed(
+export async function nightAllowed(
   db: D1Database,
   competition: CompetitionRow,
   eventId: string
@@ -316,7 +328,7 @@ async function nightAllowed(
   return !!row;
 }
 
-const badNight = (request: Request) =>
+export const badNight = (request: Request) =>
   fail(
     request,
     400,
@@ -344,13 +356,13 @@ async function detail(db: D1Database, competition: CompetitionRow) {
     fixtures: fixtures.map((f) => projectFixture(f, resultOf(f), lineups.get(f.id))),
     standings: computeStandings(
       entries,
-      fixtures,
+      roundRobinOnly(fixtures),
       rulesetOf(competition.ruleset, competition.rules)
     ),
   };
 }
 
-async function loaded(
+export async function loaded(
   request: Request,
   env: CompetitionsEnv,
   id: string,
@@ -665,7 +677,9 @@ export function handleGenerateSchedule(request: Request, env: CompetitionsEnv, i
       const teams = (await readEntries(db, c.id)).filter((e) => e.is_active === 1);
       if (teams.length < 2)
         return fail(request, 409, 'TOO_FEW_ENTRIES', 'A round robin needs at least two teams');
-      const fixtures = await readFixtures(db, c.id);
+      // Knockout games (migration 0131) are not the round robin's: never made
+      // again here, and their scores lock no round of it.
+      const fixtures = roundRobinOnly(await readFixtures(db, c.id));
       const locked = new Set(fixtures.filter((f) => f.state !== null).map((f) => f.round));
 
       const pairings = roundRobin(teams.map((t) => t.id)).filter((p) => !locked.has(p.round));
@@ -673,10 +687,10 @@ export function handleGenerateSchedule(request: Request, env: CompetitionsEnv, i
       const statements: D1PreparedStatement[] = [
         db
           .prepare(
-            `DELETE FROM fixtures WHERE competition_id = ?
+            `DELETE FROM fixtures WHERE competition_id = ? AND bracket_game IS NULL
                AND id NOT IN (SELECT fixture_id FROM fixture_results)
                AND round NOT IN (SELECT round FROM fixtures f JOIN fixture_results r ON r.fixture_id = f.id
-                                  WHERE f.competition_id = ?)`
+                                  WHERE f.competition_id = ? AND f.bracket_game IS NULL)`
           )
           .bind(c.id, c.id),
       ];
@@ -787,6 +801,18 @@ export function handleUpdateFixture(
       const shut = closedToHost(request, c);
       if (shut) return shut;
       const p = input.value;
+      // A knockout game's teams come from the bracket, and its round is its place
+      // in it: only its night, court, time and postponement move by hand.
+      if (
+        fixture.bracket_game &&
+        (p.entry_a !== undefined || p.entry_b !== undefined || p.round !== undefined)
+      )
+        return fail(
+          request,
+          409,
+          'BRACKET_GAME_FIXED',
+          'A bracket game keeps the teams and round the bracket gives it'
+        );
       const result = await resultRow(db, fixture.id);
       // A scored match keeps its teams and round; take the score back first.
       if (
@@ -925,7 +951,10 @@ export function handlePutResult(
           'COMPETITION_DRAFT',
           'Start the competition before entering scores'
         );
+      const held = await bracketWriteRefusal(request, db, fixture, input.value);
+      if (held) return held;
       await writeResult(db, c.id, fixture.id, input.value, 'host');
+      if (fixture.bracket_game) await pruneBracket(db, fixture.stage_id);
       const saved = await fixtureOf(db, fixture.id, c.id);
       return reply(request, 200, {
         fixture: projectFixture(
@@ -955,6 +984,8 @@ export function handleDeleteResult(
       if (!fixture) return noFixture(request);
       const shut = closedToHost(request, c);
       if (shut) return shut;
+      const held = await bracketWriteRefusal(request, db, fixture, null);
+      if (held) return held;
       const now = new Date().toISOString();
       await db.batch([
         // The lineup goes with its score; a final game keeps both.
@@ -974,6 +1005,7 @@ export function handleDeleteResult(
           )
           .bind(now, fixture.id, c.id),
       ]);
+      if (fixture.bracket_game) await pruneBracket(db, fixture.stage_id);
       const saved = await fixtureOf(db, fixture.id, c.id);
       return reply(request, 200, { fixture: projectFixture(saved ?? fixture, null) });
     },

@@ -164,6 +164,10 @@
  *   PUT    /api/v2/admin/competitions/:id/fixtures/:fixtureId → move, swap or postpone a match (auth, audited)
  *   PUT    /api/v2/admin/competitions/:id/fixtures/:fixtureId/result → the host's score, confirmed at once (auth, audited)
  *   DELETE /api/v2/admin/competitions/:id/fixtures/:fixtureId/result → take a mistaken score back (auth, audited)
+ *   GET    /api/v2/admin/competitions/:id/brackets → every knockout bracket: seeds, games, scores, winner (auth; OSE-530)
+ *   POST   /api/v2/admin/competitions/:id/brackets → seed a gold, silver or main bracket from teams or table places (auth, audited)
+ *   DELETE /api/v2/admin/competitions/:id/brackets/:stageId → remove a bracket with no score yet (auth, audited)
+ *   POST   /api/v2/admin/competitions/:id/brackets/:stageId/games/:game → put a game on a night once both teams are known (auth, audited)
  *   GET    /api/v2/admin/competitions/:id/score-screen → the host's one-handed score screen, HTML, no-store + noindex (auth)
  *
  *   POST /api/v2/events/:id/forms/register      → submit registration (public)
@@ -446,6 +450,12 @@ import {
   handleUpdateEntry,
   handleUpdateFixture,
 } from './handlers/competitions';
+import {
+  handleCreateBracket,
+  handleDeleteBracket,
+  handleListBrackets,
+  handleScheduleBracketGame,
+} from './handlers/competition-brackets';
 import { handleCompetitionPage } from './handlers/competition-page';
 import { handleScoreScreen } from './handlers/competition-score-screen';
 import { handleBoothListPage } from './handlers/booth-list-page';
@@ -2138,7 +2148,7 @@ export async function route(
     re: RegExp;
     method: string;
     action: string | null;
-    run: (cid: string, sub: string) => Promise<Response>;
+    run: (cid: string, sub: string, sub2: string) => Promise<Response>;
   };
   const competitionRoutes: CompetitionRoute[] = [
     {
@@ -2201,6 +2211,30 @@ export async function route(
       action: 'REMOVE_RESULT',
       run: (cid, sub) => handleDeleteResult(request, env, cid, sub),
     },
+    {
+      re: /^\/api\/v2\/admin\/competitions\/([^/]+)\/brackets$/,
+      method: 'GET',
+      action: null,
+      run: (cid) => handleListBrackets(request, env, cid),
+    },
+    {
+      re: /^\/api\/v2\/admin\/competitions\/([^/]+)\/brackets$/,
+      method: 'POST',
+      action: 'CREATE_BRACKET',
+      run: (cid) => handleCreateBracket(request, env, cid),
+    },
+    {
+      re: /^\/api\/v2\/admin\/competitions\/([^/]+)\/brackets\/([^/]+)$/,
+      method: 'DELETE',
+      action: 'DELETE_BRACKET',
+      run: (cid, sub) => handleDeleteBracket(request, env, cid, sub),
+    },
+    {
+      re: /^\/api\/v2\/admin\/competitions\/([^/]+)\/brackets\/([^/]+)\/games\/([^/]+)$/,
+      method: 'POST',
+      action: 'SCHEDULE_BRACKET_GAME',
+      run: (cid, sub, sub2) => handleScheduleBracketGame(request, env, cid, sub, sub2),
+    },
   ];
   const adminCompetitionSub = pathname.match(/^\/api\/v2\/admin\/competitions\/(.+)$/);
   if (adminCompetitionSub) {
@@ -2215,7 +2249,7 @@ export async function route(
         if (route.action) _audit(reqId, route.action, 'denied', 'competition', cid);
         return deny;
       }
-      const response = await route.run(cid, m[2] ?? '');
+      const response = await route.run(cid, m[2] ?? '', m[3] ?? '');
       // A read is not audited; every write is, against the competition, so the
       // row carries the competition's brand.
       if (route.action) _audit(reqId, route.action, _auditOutcome(response), 'competition', cid);
