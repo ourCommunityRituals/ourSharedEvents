@@ -16,6 +16,23 @@
 > corridor model — the actual subject of this ADR — are unchanged and stand.**
 > Only the regulatory framing of the growth waves is superseded.
 
+> **Reconciliation note (2026-11-30).** Three points no longer match the code and later rulings;
+> the hierarchy itself stands.
+>
+> 1. **Conversion rate.** The SIGNAL_BEHAVIORAL conversion rate (PRESENCE pool to BEHAVIORAL
+>    crossings) needs a per-device link that the 2026-11-23 "per QR code, never people" ruling and
+>    migration 0062 forbid. Its planned replacement is a ratio of totals (check-ins per 100 poster
+>    scans per corridor cell), RING-METHODOLOGY §1.2 note, OSE-2259.
+> 2. **"Corridor".** Here a corridor is a link between nodes. In OCR-docs ADR-011 and VISION §9 the
+>    corridor is one res 7 H3 cell. Read this ADR's corridor as the link; the cell is the
+>    "corridor cell".
+> 3. **REVERB "never decays".** Read as: aggregate, floored counts are kept; nothing person-level is
+>    kept (invariant #8). Measurements use stated windows (season, year), so a saturation reading
+>    has a ceiling.
+>
+> Level numbers here differ from OCR-docs `ocr-docs-brain/corridor-definitions.yaml`; compare
+> levels by name until the owner picks one scheme.
+
 ---
 
 ## Context

@@ -103,6 +103,15 @@ scan_bucket           TEXT    -- hourly window; reports and exports never see a 
 
 ### 1.2 Conversion Rate Model
 
+> **Superseded (2026-11-30).** This model follows the same `user_agent_hash` from a poster scan
+> at one node to attendance at another. The owner's 2026-11-23 ruling (count traffic per QR code,
+> never people) and migration 0062 (the hash is split out of the scan path) forbid that link, so
+> this section cannot be built and must not be. Its replacement is planned, not built: an
+> **interest-versus-action ratio of totals**, check-ins per 100 poster scans for a corridor cell
+> and window, worked out from two floored totals and never by following anyone (OSE-2259, which
+> first needs an OCR-docs data-edge PR). Because the two totals count different people, the ratio
+> can pass 100. The text below is kept as history only.
+
 The conversion rate model is the first compound analytical operation. It requires both signal classes and produces a metric that neither class can produce alone.
 
 **Definition:** For a given season and pair of nodes (Node X, Node Y), the conversion rate is:
@@ -216,6 +225,12 @@ temporal_pattern      TEXT DEFAULT 'UNKNOWN'
 ```
 
 ### Corridor Status Lifecycle
+
+> **Note (2026-11-30).** "A probe with traceable origin at a different node" relies on the
+> per-device link retired in §1.2. Until check-in totals arrive (OSE-2259), corridors in code rest
+> on poster-scan flows alone (from the cell a poster hangs in to the cell its event is in). Those
+> flows describe the promotion network, not people travelling. Call such a corridor "seen", and
+> keep "validated" for when attendance totals support it.
 
 ```
 HYPOTHESIZED → VALIDATED
@@ -563,7 +578,7 @@ The NCR ring methodology creates a flywheel that unifies the commercial engine a
 
 The commercial engine and the civic research mission are the same flywheel. Optimizing for sponsor revenue optimizes for data collection quality. Optimizing for ring emergence methodology optimizes for sponsor value — because ring-validated corridors are demonstrable reach metrics.
 
-**At saturation:** The platform stops being an event company that also does community research. It becomes the shared instrument that commercial partners, civic institutions, and municipal planners all use to understand the communities they serve. A longitudinal, anonymous behavioral dataset that never expires, applied through a geographic methodology that scales fractally from a single bocce court to a multi-city regional ring system.
+**At saturation:** The platform stops being an event company that also does community research. It becomes the shared instrument that commercial partners, civic institutions, and municipal planners all use to understand the communities they serve. A longitudinal dataset of floored, aggregate counts that never expires (nothing person-level is kept; invariant #8), applied through a geographic methodology that scales fractally from a single bocce court to a multi-city regional ring system.
 
 ---
 
