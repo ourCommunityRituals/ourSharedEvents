@@ -88,6 +88,7 @@ import { resolveAdminBrandScopeAsync, type AdminBrandScopeEnv } from '../lib/adm
 import { ownerPredicate, resolveOwnerRule } from '../lib/admin-owner-scope';
 import { validateLogoUrl, validateHttpsUrl } from '../lib/sponsor-logo';
 import { isUploadedArtworkPath } from '../lib/event-thumb';
+import { deleteReplacedCover, readCover } from '../lib/cover-cleanup';
 import { errorLabel } from '../lib/error-label';
 
 // OSE-1658: the one answer for an artwork address that is not an upload.
@@ -157,6 +158,8 @@ export interface EventsEnv extends DataProviderEnv, AdminEnv, AdminBrandScopeEnv
   WORKER_ENV?: string;
   DB?: D1Database;
   PUBLISH_GRACE_MINUTES?: string;
+  /** Poster art storage: a replaced or removed cover is deleted (lib/cover-cleanup). */
+  UPLOADS_BUCKET?: R2Bucket;
 }
 
 /**
@@ -1494,14 +1497,21 @@ export async function handleUpdateEvent(
 
   // OSE-1658 — artwork: an uploaded file under /api/v2/uploads/; null or ''
   // clears it; anything else is refused and nothing is written.
+  // The cover this edit replaces, deleted from storage once the edit has landed.
+  let coverChange: {
+    old: { url: string | null; brand: string | null };
+    next: string | null;
+  } | null = null;
   if ('cover_image_url' in body) {
     const cover = body.cover_image_url;
     if (cover === null || cover === '') {
       sets.push('cover_image_url = ?');
       values.push(null);
+      coverChange = { old: await readCover(env, eventId), next: null };
     } else if (isUploadedArtworkPath(cover)) {
       sets.push('cover_image_url = ?');
       values.push(cover);
+      coverChange = { old: await readCover(env, eventId), next: cover };
     } else {
       return errorResponse(INVALID_COVER, INVALID_COVER_MESSAGE, 400, rid);
     }
@@ -2159,6 +2169,11 @@ export async function handleUpdateEvent(
       // The transition guard above reads the row first, so a no-op UPDATE here
       // is a genuine miss, not a refused transition.
       return errorResponse('NOT_FOUND', `Event not found: ${eventId}`, 404, rid);
+    }
+
+    // The UPDATE landed: poster art it replaced or removed leaves storage too.
+    if (coverChange) {
+      await deleteReplacedCover(env, eventId, coverChange.old, coverChange.next);
     }
 
     // OSE-1900: the UPDATE landed, so the switch has changed. Its audit row is

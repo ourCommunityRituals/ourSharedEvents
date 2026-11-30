@@ -8044,6 +8044,15 @@
           <p id="pa-preview-none" class="pa-preview-none" data-testid="poster-art-none">
             No poster art yet.
           </p>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            id="pa-remove"
+            data-testid="poster-art-remove"
+            hidden
+          >
+            Remove poster art
+          </button>
         </div>
         <label class="pa-upload-label" for="pa-file">
           <span>Choose an image</span>
@@ -8123,6 +8132,11 @@
           var img = document.getElementById('pa-preview');
           var none = document.getElementById('pa-preview-none');
           var url = typeof raw === 'string' && UPLOAD_PATH.test(raw) ? raw : null;
+          var removeBtn = document.getElementById('pa-remove');
+          if (removeBtn) {
+            removeBtn.hidden = !url;
+            removeBtn.removeAttribute('data-armed');
+          }
           if (url) {
             if (img) {
               img.src = url;
@@ -8212,6 +8226,41 @@
               paMsg('Network error during upload. Please try again.', 'error');
             } finally {
               fileEl.value = '';
+            }
+          });
+        // Remove: clears the event's poster art. The server deletes the file
+        // from storage too, so its old address stops serving it.
+        var removeEl = document.getElementById('pa-remove');
+        if (removeEl)
+          removeEl.addEventListener('click', async function () {
+            var eventId = window._paEventId;
+            if (!eventId) return;
+            // Two presses, no blocking dialog: the first says what will happen.
+            if (removeEl.getAttribute('data-armed') !== '1') {
+              removeEl.setAttribute('data-armed', '1');
+              paMsg('Press Remove poster art again to delete the picture.', 'error');
+              return;
+            }
+            removeEl.removeAttribute('data-armed');
+            removeEl.disabled = true;
+            paMsg('Removing…');
+            try {
+              var res = await fetch('/api/v2/admin/events/' + encodeURIComponent(eventId), {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cover_image_url: null }),
+              });
+              var data = await res.json();
+              if (!res.ok || !data.ok) {
+                paMsg((data && data.error) || 'Could not remove the poster art.', 'error');
+                return;
+              }
+              paShowPreview(null);
+              paMsg('Poster art removed.', 'success');
+            } catch (e) {
+              paMsg('Network error. Please try again.', 'error');
+            } finally {
+              removeEl.disabled = false;
             }
           });
       })();
