@@ -23,6 +23,12 @@
 # all day: it is the reference event the owner clicks through on staging (the
 # links are in the run summary).
 #
+# Then, on each tier's event, the guest path again in Spanish, Arabic (right to
+# left), Simplified Chinese and Hindi (owner, 2026-11-30): the short link from a
+# phone in that language, the event page, register, check in. Each page must say
+# its language and direction, and every link to another page of ours keeps the
+# language. The poster and /privacy are English only today and are not counted.
+#
 # The morning page: the `tier-walkthrough` artifact, index.html. Every step is a
 # PASS/FAIL line in the log and a row in the run summary.
 #
@@ -48,6 +54,10 @@ on:
         description: 'which flow to walk'
         type: choice
         options: [all, local, anchor, premium]
+        default: all
+      langs:
+        description: 'guest languages to walk after English: all (es, ar, zh-hans, hi), none, or a comma list'
+        type: string
         default: all
 
 permissions:
@@ -87,6 +97,7 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           OCR_CI_EDGE_TOKEN: ${{ secrets.OCR_CI_EDGE_TOKEN }}
           WALKTHROUGH_TIER: ${{ inputs.tier || 'all' }}
+          WALKTHROUGH_LANGS: ${{ inputs.langs || 'all' }}
         run: node scripts/walkthrough/run.mjs
 
       # Always, so a red run still leaves its pictures.
