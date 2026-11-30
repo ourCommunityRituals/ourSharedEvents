@@ -1058,7 +1058,9 @@ export function groupForTaps(
   regionRes: number = REGION_MIN_RES - 1
 ): AttendeeMapArea[] {
   const tappable = (list: AttendeeMapArea[]) =>
-    list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links !== null;
+    // A link at every width, a phone's included (links 0): a hexagon that is a
+    // link only on a wide screen leaves a phone with nothing to tap.
+    list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links === 0;
   if (tappable(areas)) return areas;
   let coarsest: AttendeeMapArea[] | null = null;
   for (let res = REGION_MAX_RES; res > regionRes; res--) {
@@ -1194,7 +1196,8 @@ export function renderAttendeeMap(
   const map = svgFor(shapes, lang, streets, linkTo, opts?.filterClasses);
   // The landing (its pills give filter classes) keeps the list but does not
   // show it, while the map can be tapped. When it cannot, the list is the way in.
-  const quiet = !!opts?.filterClasses && map.links !== null;
+  // Only a map whose hexagons are links on a phone too may hide it.
+  const quiet = !!opts?.filterClasses && map.links === 0;
   const back = region
     ? `<p><a class="amap-back" href="${escapeHtml(region.backHref)}" data-testid="amap-region-back">${msg(lang, 'map.allAreas')}</a></p>`
     : '';

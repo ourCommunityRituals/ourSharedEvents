@@ -232,10 +232,18 @@ const GLOBE: string[] = Array.from({ length: 30 }, (_, i) =>
 describe('groupForTaps picks what can be tapped', () => {
   const disk = gridDisk(latLngToCell(41.66, -87.68, 7), 4); // 61 areas side by side
 
-  test('60 areas side by side, each large enough, are drawn as themselves', () => {
+  test('a few areas side by side, large enough on a phone, are drawn as themselves', () => {
+    const few = gridDisk(latLngToCell(41.66, -87.68, 7), 1); // 7 areas
+    const shown = groupForTaps(asAreas(few), 'en', regionHref);
+    expect(shown.map((a) => a.cell)).toEqual(few);
+  });
+
+  // Staging, 30 Nov: 17 regions drawn, each a link only from 640 px wide, so
+  // a phone could tap none of them. A shape counts only if a phone can tap it.
+  test('60 areas side by side, links only on a wide screen, are grouped for a phone', () => {
     const shown = groupForTaps(asAreas(disk.slice(0, MAX_MAP_AREAS)), 'en', regionHref);
-    expect(shown).toHaveLength(MAX_MAP_AREAS);
-    expect(shown.every((a) => getResolution(a.cell) === 7)).toBe(true);
+    expect(shown.length).toBeLessThan(MAX_MAP_AREAS);
+    expect(shown.every((a) => getResolution(a.cell) < 7)).toBe(true);
   });
 
   test('61 areas side by side, one over the limit, are grouped', () => {
