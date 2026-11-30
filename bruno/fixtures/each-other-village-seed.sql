@@ -3,7 +3,7 @@
 -- A practice account shaped like a small village government and the public
 -- bodies around it: village-wide events, a recreation department, a senior
 -- and community services office, an outdoor field and rink, the public
--- library and the local schools. Same pattern as the Lakeside and Common Good
+-- library and the local schools. Same pattern as the All of Us and Common Good
 -- practice trees: stand-in names for practice on staging only; no real place
 -- is named here. Which prospect it stands in for is kept off this repository.
 --

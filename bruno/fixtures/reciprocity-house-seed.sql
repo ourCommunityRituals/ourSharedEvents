@@ -3,7 +3,7 @@
 -- A practice account shaped like a neighborhood bar that runs its own nights:
 -- monthly trivia and karaoke, live music, a pinball league and bocce on the
 -- patio, a holiday craft fair, and charity nights with local causes. Same
--- pattern as the Common Good and Lakeside practice trees: stand-in names for
+-- pattern as the Common Good and All of Us practice trees: stand-in names for
 -- practice on staging only; no real business is named here. Which prospect it
 -- stands in for is kept off this public repository.
 --

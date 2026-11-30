@@ -14,7 +14,7 @@ runtime:
       code: |-
         test('OSE-2241 rainy page: 401, nothing of the family', function () {
           expect(res.getStatus()).to.eql(401);
-          expect(String(res.getBody())).to.not.contain('Lakeside');
+          expect(String(res.getBody())).to.not.contain('All of Us');
         });
 
 settings:

@@ -7,7 +7,7 @@ docs: |-
   events there, and the owner's roll-up of the activity.
 
   Fixture: bruno/fixtures/lakeside-brand-tree-seed.sql makes the practice venue
-  ven_1a6e51de0c1b00000000000000000001 ("Lakeside Clubhouse"), owned by lakeside-co, the stand-in parent
+  ven_1a6e51de0c1b00000000000000000001 ("All of Us Clubhouse"), owned by lakeside-co, the stand-in parent
   company. Its ventures (lakeside-club and the others) count there through the
   brand tree.
 
