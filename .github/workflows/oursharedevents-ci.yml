@@ -202,8 +202,10 @@ jobs:
   # ============================================================================
   # Supersede: is a newer push to main already waiting for the staging lock?
   # ============================================================================
-  # Runs on every trigger (a skipped need would skip T1 everywhere) and answers
-  # `superseded=true` only for a push to main with a newer push to main waiting.
+  # Runs on every trigger once S0 and T0 pass, so it asks right before T1 deploys
+  # (asking at the start of the run missed a push made seconds later: runs 4786 and
+  # 4787, 29 Nov). It answers `superseded=true` only for a push to main with a newer
+  # push to main waiting. If S0 or T0 fail it is skipped, and T1 skips on them anyway.
   # T1 then skips, and T2–T4 cascade: the newer run deploys and tests a main that
   # contains this commit (AGENTS.md: "a later main SHA containing it"). A running
   # run is never touched; tags, nightly, dispatch and PRs never skip. On any error
@@ -211,6 +213,7 @@ jobs:
   supersede:
     name: 'Newer main push waiting?'
     timeout-minutes: 3
+    needs: [security, gate, gate-tests]
     # Accepted risk: T1 needs this job on every trigger, so if the job itself fails
     # (checkout, runner, timeout) T1 skips, as it already does when S0 or T0 fail on
     # the same steps; the reconciler then goes red. The script's own errors never fail
