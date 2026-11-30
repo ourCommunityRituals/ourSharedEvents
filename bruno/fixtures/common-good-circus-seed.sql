@@ -2,7 +2,7 @@
 --
 -- A practice account shaped like a small circus arts school: weekly classes
 -- for kids, teens and adults, programs run inside schools, and birthday
--- parties at the studio. Same pattern as the Lakeside practice tree
+-- parties at the studio. Same pattern as the All of Us practice tree
 -- (lakeside-brand-tree-seed.sql): stand-in names for practice on staging
 -- only; no real business is named here. Which prospect it stands in for is
 -- kept off this public repository.

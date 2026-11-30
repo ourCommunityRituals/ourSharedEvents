@@ -1,12 +1,12 @@
--- Lakeside practice family report: staging fixture (Part of OSE-2241).
+-- All of Us practice family report: staging fixture (Part of OSE-2241).
 --
 -- Owner, 2026-11-27: the parent company sees one report over every venture,
 -- and shares it with a corporate sponsor as one link. This file gives the
--- Lakeside practice tree (lakeside-brand-tree-seed.sql, applied first) some
+-- All of Us practice tree (lakeside-brand-tree-seed.sql, applied first) some
 -- stand-in traffic so the report has something to show on staging:
 --
 --   lakeside-co        one tournament (Saturday)
---   lakeside-club      two nights at the Lakeside Clubhouse (Monday, Wednesday)
+--   lakeside-club      two nights at the All of Us Clubhouse (Monday, Wednesday)
 --   lakeside-semipro   one match night (Saturday)
 --   lakeside-league    three bar league nights (Tuesday, Thursday)
 --   lakeside-network   one streamed night, with 3 scans: under the floor, so it

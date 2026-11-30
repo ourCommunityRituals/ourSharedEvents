@@ -18,11 +18,11 @@ import { describe, test, expect } from 'vitest';
 import { bocceCountText, bocceDemoPaths } from '../src/handlers/demo-bocce';
 
 const PAGES: Array<{ path: string; brand: string; name: string }> = [
-  { path: '/demo/bocce', brand: 'lakeside-co', name: 'Lakeside Bocce Co.' },
-  { path: '/demo/bocce/club', brand: 'lakeside-club', name: 'Lakeside Bocce Club' },
-  { path: '/demo/bocce/semipro', brand: 'lakeside-semipro', name: 'Lakeside Semi-Pro League' },
-  { path: '/demo/bocce/league', brand: 'lakeside-league', name: 'Lakeside Bocce League' },
-  { path: '/demo/bocce/network', brand: 'lakeside-network', name: 'Lakeside Bocce Network' },
+  { path: '/demo/bocce', brand: 'lakeside-co', name: 'All of Us Bocce Co.' },
+  { path: '/demo/bocce/club', brand: 'lakeside-club', name: 'All of Us Bocce Club' },
+  { path: '/demo/bocce/semipro', brand: 'lakeside-semipro', name: 'All of Us Semi-Pro League' },
+  { path: '/demo/bocce/league', brand: 'lakeside-league', name: 'All of Us Bocce League' },
+  { path: '/demo/bocce/network', brand: 'lakeside-network', name: 'All of Us Bocce Network' },
 ];
 
 async function get(path: string): Promise<{ status: number; html: string }> {

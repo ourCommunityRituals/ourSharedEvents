@@ -1,7 +1,7 @@
 /**
  * demo-bocce.ts — the practice bocce family on the demo site (OSE-2219).
  *
- * Five stand-in brands (Lakeside Bocce Co. and its club, semi-pro league, bar
+ * Five stand-in brands (All of Us Bocce Co. and its club, semi-pro league, bar
  * league and broadcast network) show how one parent company runs several
  * ventures on the platform, each with its own look, and sees one "our pull"
  * roll-up above them. The names are stand-ins: the real groups have not agreed
@@ -55,7 +55,7 @@ const SITES: Record<BocceSite, BocceSiteConfig> = {
     slug: 'co',
     path: '/demo/bocce',
     brand: 'lakeside-co',
-    name: 'Lakeside Bocce Co.',
+    name: 'All of Us Bocce Co.',
     tab: 'Our pull',
     tagline:
       'One company, every venture: leagues, a club, a semi-pro league, tournaments and a broadcast.',
@@ -72,7 +72,7 @@ const SITES: Record<BocceSite, BocceSiteConfig> = {
     slug: 'club',
     path: '/demo/bocce/club',
     brand: 'lakeside-club',
-    name: 'Lakeside Bocce Club',
+    name: 'All of Us Bocce Club',
     tab: 'Club',
     tagline: 'The clubhouse: five courts, member nights, lessons and private events.',
     schedule: [
@@ -95,7 +95,7 @@ const SITES: Record<BocceSite, BocceSiteConfig> = {
     slug: 'semipro',
     path: '/demo/bocce/semipro',
     brand: 'lakeside-semipro',
-    name: 'Lakeside Semi-Pro League',
+    name: 'All of Us Semi-Pro League',
     tab: 'Semi-pro',
     tagline:
       'The top level of play: rostered teams, a set season and a championship night, streamed.',
@@ -116,7 +116,7 @@ const SITES: Record<BocceSite, BocceSiteConfig> = {
     slug: 'league',
     path: '/demo/bocce/league',
     brand: 'lakeside-league',
-    name: 'Lakeside Bocce League',
+    name: 'All of Us Bocce League',
     tab: 'League',
     tagline: 'Easy-entry social leagues at bars and restaurants. Teams of four, one night a week.',
     schedule: [
@@ -140,7 +140,7 @@ const SITES: Record<BocceSite, BocceSiteConfig> = {
     slug: 'network',
     path: '/demo/bocce/network',
     brand: 'lakeside-network',
-    name: 'Lakeside Bocce Network',
+    name: 'All of Us Bocce Network',
     tab: 'Network',
     tagline: 'Bocce, live: tournaments and league nights streamed, with the scoreboard on screen.',
     schedule: [
@@ -318,7 +318,7 @@ function ventureBody(cfg: BocceSiteConfig): string {
       <div class="stat-card"><div class="stat-num">${esc(bocceCountText(total))}</div><div class="stat-label">This season</div></div>
     </div>
     ${table('by-code', cfg.codesTitle, ['Code', 'Scans'], cfg.codes)}
-    <p class="demo-note">Part of <a href="/demo/bocce">Lakeside Bocce Co.</a>: this venture adds up into its "our pull" page.</p>
+    <p class="demo-note">Part of <a href="/demo/bocce">All of Us Bocce Co.</a>: this venture adds up into its "our pull" page.</p>
   </section>`;
 }
 
@@ -347,7 +347,7 @@ export function handleBocceDemo(site: string): Response {
 
 /**
  * The stand-in name of a practice bocce brand, or null for any other brand.
- * The family report (handlers/family-report.ts) uses it so the Lakeside
+ * The family report (handlers/family-report.ts) uses it so the All of Us
  * practice tree reads by name on staging; a real brand reads by its id.
  */
 export function bocceBrandName(brand: string): string | null {

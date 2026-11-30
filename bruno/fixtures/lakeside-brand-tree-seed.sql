@@ -1,4 +1,4 @@
--- Lakeside practice brand tree — staging fixture (Part of OSE-1553, OSE-2219).
+-- All of Us practice brand tree — staging fixture (Part of OSE-1553, OSE-2219).
 --
 -- Owner, 2026-11-23: a company's ventures each run their own events as
 -- separate brands, and the parent company sees all of them and their roll-up.
@@ -34,5 +34,5 @@ ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'lakeside-co';
 -- is fixed so the folder finds it; nothing is held there until a venture's
 -- event is. No person, no coordinates.
 INSERT INTO venues (id, brand_id, name) VALUES
-  ('ven_1a6e51de0c1b00000000000000000001', 'lakeside-co', 'Lakeside Clubhouse')
-ON CONFLICT(id) DO UPDATE SET brand_id = 'lakeside-co', name = 'Lakeside Clubhouse';
+  ('ven_1a6e51de0c1b00000000000000000001', 'lakeside-co', 'All of Us Clubhouse')
+ON CONFLICT(id) DO UPDATE SET brand_id = 'lakeside-co', name = 'All of Us Clubhouse';

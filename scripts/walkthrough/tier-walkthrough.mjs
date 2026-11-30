@@ -31,7 +31,7 @@ export const TITLE_PREFIX = 'Daily walkthrough';
 /**
  * The three tiers. `brand` is a practice account already on staging (stand-in
  * names, bruno/fixtures): Common Good is the circus school, Reciprocity the
- * neighborhood tavern, Lakeside the bocce company (owner, 2026-11-28: use the
+ * neighborhood tavern, All of Us the bocce company (owner, 2026-11-28: use the
  * practice accounts, in the six-node area). `town` is a test-area node from
  * stock/nodes.json. `sponsorTier` is sponsors.tier: bronze is the base (local)
  * rung, gold mid, title premium (lib/sponsor-allocation.ts SOV_TIER_MAP).

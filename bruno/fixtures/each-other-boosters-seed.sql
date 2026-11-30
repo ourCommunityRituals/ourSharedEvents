@@ -7,7 +7,7 @@
 -- to cook, staff the stand, work the gate and sell 50/50 tickets, and has to
 -- sign up and then actually show up.
 --
--- Same pattern as the Lakeside and Common Good practice accounts: stand-in
+-- Same pattern as the All of Us and Common Good practice accounts: stand-in
 -- names for practice on staging only; no real school or club is named here.
 -- Which prospect it stands in for is kept off this public repository.
 --
