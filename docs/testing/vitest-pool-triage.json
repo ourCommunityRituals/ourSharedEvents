@@ -1182,7 +1182,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 13
+      "testCount": 16
     },
     {
       "file": "workers/oursharedevents/tests/error-label.spec.ts",
