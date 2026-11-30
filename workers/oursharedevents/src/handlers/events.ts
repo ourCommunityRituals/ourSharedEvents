@@ -1498,7 +1498,10 @@ export async function handleUpdateEvent(
   // OSE-1658 — artwork: an uploaded file under /api/v2/uploads/; null or ''
   // clears it; anything else is refused and nothing is written.
   // The cover this edit replaces, deleted from storage once the edit has landed.
-  let coverChange: { old: string | null; next: string | null } | null = null;
+  let coverChange: {
+    old: { url: string | null; brand: string | null };
+    next: string | null;
+  } | null = null;
   if ('cover_image_url' in body) {
     const cover = body.cover_image_url;
     if (cover === null || cover === '') {

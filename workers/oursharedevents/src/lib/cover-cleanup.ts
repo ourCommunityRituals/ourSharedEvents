@@ -7,12 +7,14 @@
  * UPDATE has landed, the old file is deleted when all three hold:
  *   - it was uploaded for THIS event (its key is under `events/{eventId}/`),
  *   - the event no longer points at it,
- *   - no other event points at it (isUploadedArtworkPath lets one event use
- *     another's upload, so a shared file is kept).
+ *   - no other event of its brand points at it (isUploadedArtworkPath lets one
+ *     event use another's upload, so a shared file is kept).
  *
  * Best effort: the event edit has already been saved, so a storage failure is
  * logged and never turns the edit into an error.
  */
+
+import { errorLabel } from './error-label';
 
 const PREFIX = '/api/v2/uploads/';
 
@@ -33,13 +35,16 @@ export function ownUploadKey(eventId: string, url: unknown): string | null {
   return key;
 }
 
-/** The old cover, read before the edit is written. */
-export async function readCover(env: CoverCleanupEnv, eventId: string): Promise<string | null> {
-  if (!env.DB) return null;
-  const row = await env.DB.prepare('SELECT cover_image_url FROM events WHERE id = ?')
+/** The old cover and the event's brand, read before the edit is written. */
+export async function readCover(
+  env: CoverCleanupEnv,
+  eventId: string
+): Promise<{ url: string | null; brand: string | null }> {
+  if (!env.DB) return { url: null, brand: null };
+  const row = await env.DB.prepare('SELECT cover_image_url, brand_id FROM events WHERE id = ?')
     .bind(eventId)
-    .first<{ cover_image_url: string | null }>();
-  return row?.cover_image_url ?? null;
+    .first<{ cover_image_url: string | null; brand_id: string | null }>();
+  return { url: row?.cover_image_url ?? null, brand: row?.brand_id ?? null };
 }
 
 /**
@@ -49,22 +54,26 @@ export async function readCover(env: CoverCleanupEnv, eventId: string): Promise<
 export async function deleteReplacedCover(
   env: CoverCleanupEnv,
   eventId: string,
-  oldUrl: string | null,
+  old: { url: string | null; brand: string | null },
   newUrl: string | null
 ): Promise<string | null> {
-  if (!oldUrl || oldUrl === newUrl || !env.DB || !env.UPLOADS_BUCKET) return null;
+  const oldUrl = old.url;
+  if (!oldUrl || !old.brand || oldUrl === newUrl || !env.DB || !env.UPLOADS_BUCKET) return null;
   const key = ownUploadKey(eventId, oldUrl);
   if (!key) return null;
   try {
-    const still = await env.DB.prepare('SELECT COUNT(*) AS n FROM events WHERE cover_image_url = ?')
-      .bind(oldUrl)
+    // An upload is its own event's, so its brand's: another event of that brand may share it.
+    const still = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM events WHERE brand_id = ? AND cover_image_url = ?'
+    )
+      .bind(old.brand, oldUrl)
       .first<{ n: number }>();
     if ((still?.n ?? 0) > 0) return null;
     await env.UPLOADS_BUCKET.delete(key);
     return key;
   } catch (e) {
     console.error(
-      JSON.stringify({ level: 'error', msg: 'cover cleanup failed', error: String(e) })
+      JSON.stringify({ level: 'error', msg: 'cover cleanup failed', error: errorLabel(e) })
     );
     return null;
   }
