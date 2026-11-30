@@ -2,7 +2,7 @@
 --
 -- A practice account shaped like a lakeshore cabin business in a rural tourism
 -- town, three hours' reach from three states, that runs four lines of work
--- under one roof. Same pattern as the Lakeside, Meadowlark and Larkspur
+-- under one roof. Same pattern as the Lakeside, Common Good and Reciprocity
 -- practice trees: stand-in names for practice on staging only; no real
 -- business is named here. Which prospect it stands in for is kept off this
 -- public repository.

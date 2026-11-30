@@ -30,7 +30,7 @@ export const TITLE_PREFIX = 'Daily walkthrough';
 
 /**
  * The three tiers. `brand` is a practice account already on staging (stand-in
- * names, bruno/fixtures): Meadowlark is the circus school, Larkspur the
+ * names, bruno/fixtures): Common Good is the circus school, Reciprocity the
  * neighborhood tavern, Lakeside the bocce company (owner, 2026-11-28: use the
  * practice accounts, in the six-node area). `town` is a test-area node from
  * stock/nodes.json. `sponsorTier` is sponsors.tier: bronze is the base (local)
@@ -46,7 +46,7 @@ export const TIERS = Object.freeze([
   Object.freeze({
     id: 'local',
     label: 'Local',
-    brand: 'meadowlark-classes',
+    brand: 'common-good-classes',
     town: 'evergreen-park',
     sponsorTier: 'bronze',
     sponsorName: 'Corner Bakery',
@@ -57,7 +57,7 @@ export const TIERS = Object.freeze([
   Object.freeze({
     id: 'anchor',
     label: 'Anchor',
-    brand: 'larkspur-nights',
+    brand: 'reciprocity-nights',
     town: 'blue-island',
     sponsorTier: 'gold',
     sponsorName: 'Hardware & Supply',
