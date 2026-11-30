@@ -60,6 +60,21 @@ export function resetEdgeUnboundReports(): void {
 }
 
 /**
+ * The one line per binding. Fixed text, chosen from this table: nothing a caller
+ * passes in reaches the log, so the line can never carry a key or an address.
+ */
+const UNBOUND_LINE: Record<EdgeLimiterBinding, string> = {
+  PUBLIC_READ_EDGE_LIMITER: JSON.stringify({
+    type: 'EDGE_RATE_LIMIT_UNBOUND',
+    binding: 'PUBLIC_READ_EDGE_LIMITER',
+  }),
+  FORM_EDGE_LIMITER: JSON.stringify({
+    type: 'EDGE_RATE_LIMIT_UNBOUND',
+    binding: 'FORM_EDGE_LIMITER',
+  }),
+};
+
+/**
  * A missing binding in a deployed environment still fails open (no limit), but
  * says so once per isolate, like a throwing one does. Local dev and tests that
  * do not bind a limiter stay quiet. The line names the binding only.
@@ -67,7 +82,8 @@ export function resetEdgeUnboundReports(): void {
 function reportUnbound(binding: EdgeLimiterBinding, workerEnv: string | undefined): void {
   if (!workerEnv || !DEPLOYED_ENVS.has(workerEnv) || reportedUnbound.has(binding)) return;
   reportedUnbound.add(binding);
-  console.warn(JSON.stringify({ type: 'EDGE_RATE_LIMIT_UNBOUND', binding, env: workerEnv }));
+  const line = UNBOUND_LINE[binding];
+  console.warn(line);
 }
 
 /** The window both bindings use, in seconds. The binding allows only 10 or 60. */
