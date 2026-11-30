@@ -332,6 +332,8 @@ export const ko: Record<MessageKey, string> = {
   'map.areasOne': '동네 {n}곳',
   'map.caption':
     '앞으로 {days}일 동안 {areas}에서 모든 종류의 {events} (위 필터는 목록만 바꾸고 지도는 바꾸지 않아요). 육각형은 각각 몇 제곱킬로미터이고, 번지 주소는 절대 아니에요.',
+  'map.captionRegions':
+    '앞으로 {days}일 동안 {events}, 가까운 동네는 함께 묶여 있습니다. 육각형을 탭하면 그 안의 동네를 볼 수 있습니다. 위의 필터로 지도와 목록을 좁힐 수 있습니다.',
   'map.captionFiltered':
     '앞으로 {days}일 동안 {areas}에서 {events}. 위 필터는 지도와 목록을 함께 좁혀요. 육각형은 각각 몇 제곱킬로미터이고, 번지 주소는 절대 아니에요.',
   'map.credit': '도로 지도 데이터 © {osm} 기여자, {protomaps} 제작.',

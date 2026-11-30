@@ -169,6 +169,7 @@
  * tests/unit/ci/edge-read.test.js); tests/unit/ci/map-links-stg-edge.test.js keeps
  * this spec from growing a second list. Staging is the verdict.
  */
+import { cellToParent, getResolution } from 'h3-js';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { edgeOwnRequest } from '../../../scripts/ci/edge-read.mjs';
@@ -413,11 +414,33 @@ test.describe('Zoomed map: in and out, and the pills (OSE-1886)', () => {
   }) => {
     const res = await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
     expect(res?.status()).toBe(200);
-    // The fixture alone holds 10 events, so the landing leads with its hexagon map.
+    // Every shape on the map is a tap target (owner, 2026-11-30: "more easily
+    // useable and clickable"). With many areas, nearby areas are grouped into
+    // regions; a tap on a region shows its areas, until the area itself is one.
     const hexagon = page.locator(
       `[data-testid="amap-area"][data-cell="${AREA}"] [data-testid="amap-area-link"]`
     );
-    await expect(hexagon, 'the seeded area is a hexagon on the landing map').toHaveCount(1);
+    for (let step = 0; step < 5 && (await hexagon.count()) === 0; step++) {
+      const shapes = page.getByTestId('amap-area');
+      const n = await shapes.count();
+      expect(n, `step ${step}: the map draws something`).toBeGreaterThan(0);
+      await expect(
+        page.locator('[data-testid="amap-area"] [data-testid="amap-area-link"]'),
+        `step ${step}: every shape on the map is a link`
+      ).toHaveCount(n);
+      // The region that holds the seeded area: its cell is the area's parent.
+      const cells = await shapes.evaluateAll((els) => els.map((e) => e.getAttribute('data-cell')));
+      const region = cells.find(
+        (c) => !!c && cellToParent(AREA, getResolution(c)) === c && c !== AREA
+      );
+      expect(region, `step ${step}: a region holds the seeded area`).toBeTruthy();
+      await page
+        .locator(`[data-testid="amap-area"][data-cell="${region}"] [data-testid="amap-area-link"]`)
+        .click();
+      await expect(page).toHaveURL(new RegExp(`[?&]region=${region}$`));
+      await expect(page.getByTestId('amap-region-back')).toHaveCount(1);
+    }
+    await expect(hexagon, 'the seeded area is a hexagon link on the map').toHaveCount(1);
     await expect(page.locator('[data-testid="amap"][data-zoom]')).toHaveCount(0);
 
     await hexagon.click();

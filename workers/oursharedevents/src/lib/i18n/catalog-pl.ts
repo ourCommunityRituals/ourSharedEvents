@@ -347,6 +347,8 @@ export const pl: Record<MessageKey, string> = {
   'map.areasOne': '{n} okolica',
   'map.caption':
     '{events}; {areas}; wszystkie rodzaje, w ciągu najbliższych {days} dni (filtry powyżej zmieniają listę, nie mapę). Każdy sześciokąt to kilka kilometrów kwadratowych, nigdy adres ulicy.',
+  'map.captionRegions':
+    '{events} w ciągu najbliższych {days} dni, pobliskie okolice zgrupowane razem. Dotknij sześciokąta, aby zobaczyć okolice w nim. Filtry powyżej zawężają mapę i listę.',
   'map.captionFiltered':
     '{events}; {areas}; w ciągu najbliższych {days} dni. Filtry powyżej zawężają mapę i listę. Każdy sześciokąt to kilka kilometrów kwadratowych, nigdy adres ulicy.',
   'map.credit': 'Dane mapy ulic © współtwórcy {osm}, przygotowane przez {protomaps}.',

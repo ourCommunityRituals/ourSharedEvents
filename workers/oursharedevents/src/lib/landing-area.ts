@@ -76,9 +76,16 @@ import {
   type WhenOption,
 } from './event-discovery.js';
 import { renderEventCard } from './event-list.js';
-import { AREA_LIST_ID, renderAttendeeMap, type ZoomEvent } from './attendee-map.js';
+import {
+  AREA_LIST_ID,
+  REGION_MAX_RES,
+  REGION_MIN_RES,
+  renderAttendeeMap,
+  type RegionView,
+  type ZoomEvent,
+} from './attendee-map.js';
 import type { PlaceLinks } from './map-place-links.js';
-import { cellToLatLng, getResolution, isValidCell, latLngToCell } from 'h3-js';
+import { cellToLatLng, cellToParent, getResolution, isValidCell, latLngToCell } from 'h3-js';
 import { endsBeforeDark } from './sunset.js';
 import { CORRIDOR_RES, NODE_RES } from './h3-tagging.js';
 import type { StreetLayer } from './street-map.js';
@@ -300,6 +307,12 @@ export function renderEmptyLandingArea(lang: Lang = DEFAULT_LANG): RenderedLandi
 /** The landing's search parameters a zoom keeps, and the parameter that zooms. */
 const KEPT_PARAMS = ['where', 'zip', 'nozip'] as const;
 export const AREA_PARAM = 'area';
+/**
+ * A tapped region (owner, 2026-11-30: the map must be easy to tap). Its value
+ * is an H3 cell coarser than an area (res 3 to 6): the parent of the areas it
+ * groups, so it says less about where an event is than the area does.
+ */
+export const REGION_PARAM = 'region';
 
 /**
  * The landing's zoom links (owner, 2026-11-09). `cell` is the `?area=` value
@@ -314,12 +327,30 @@ const H3_CELL_SHAPE = /^[0-9a-f]{15}$/i;
 export function landingZoom(
   url: URL | null,
   base: string
-): { cell: string | null; href: (cell?: string) => string } {
+): {
+  cell: string | null;
+  href: (cell?: string) => string;
+  region: string | null;
+  regionHref: (cell?: string) => string;
+} {
   const keep = new URLSearchParams();
   for (const k of KEPT_PARAMS) {
     const v = url?.searchParams.get(k);
     if (v != null) keep.set(k, v);
   }
+  // The region keeps the same shape rule as the area, at a coarser size only.
+  const rawRegion = String(url?.searchParams.get(REGION_PARAM));
+  const region =
+    H3_CELL_SHAPE.test(rawRegion) &&
+    isValidCell(rawRegion) &&
+    getResolution(rawRegion) >= REGION_MIN_RES &&
+    getResolution(rawRegion) <= REGION_MAX_RES
+      ? rawRegion.toLowerCase()
+      : null;
+  // The search, without the region: the way back to every region.
+  const search = new URLSearchParams(keep);
+  // An area opened from a region goes back to that region.
+  if (region) keep.set(REGION_PARAM, region);
   // No parameter reads as "null" or "undefined", which the shape below refuses.
   const raw = String(url?.searchParams.get(AREA_PARAM));
   // A cell is exactly 15 hex digits. h3-js reads the string as a number, so it
@@ -335,7 +366,13 @@ export function landingZoom(
     const s = q.toString();
     return s ? `${base}?${s}` : base;
   };
-  return { cell, href };
+  const regionHref = (c?: string) => {
+    const q = new URLSearchParams(search);
+    if (c) q.set(REGION_PARAM, c);
+    const s = q.toString();
+    return s ? `${base}?${s}` : base;
+  };
+  return { cell, href, region, regionHref };
 }
 
 /**
@@ -392,6 +429,10 @@ export function renderLandingArea(
     zoomHref?: (cell: string) => string;
     /** Zoomed in on one res-7 area: only its events, the map shows their dots. */
     zoom?: { cell: string; backHref: string };
+    /** Each region (nearby areas grouped) links here to show only its areas. */
+    regionHref?: (cell: string) => string;
+    /** Showing one region: only its events, and the way back to every region. */
+    region?: RegionView;
     /** Zoomed in: each event's direct links and share code, for its panel card. */
     placeLinks?: ReadonlyMap<string, PlaceLinks>;
     /** Zoomed in: the site's origin, for the link a Share button carries. */
@@ -415,8 +456,19 @@ export function renderLandingArea(
   // leaves out every post_event. Upcoming first, soonest first, undated last
   // (OSE-1520), as on /events. Zoomed in on an area: only that area's events.
   const zoom = opts?.zoom;
+  const region = zoom ? undefined : opts?.region;
+  const regionRes = region ? getResolution(region.cell) : 0;
+  const inRegion = (e: LandingAreaItem) => {
+    const c = str(e.h3_res7);
+    // h3-js getResolution answers -1 for any invalid cell, so no isValidCell here.
+    return getResolution(c) === CORRIDOR_RES && cellToParent(c, regionRes) === region!.cell;
+  };
   const live = orderUpcomingFirst(
-    zoom ? items.filter((e) => str(e.h3_res7) === zoom.cell) : items
+    zoom
+      ? items.filter((e) => str(e.h3_res7) === zoom.cell)
+      : region
+        ? items.filter(inRegion)
+        : items
   ).upcoming;
   if (live.length === 0)
     return zoom ? renderEmptyZoom(zoom, now, lang) : renderEmptyLandingArea(lang);
@@ -490,7 +542,8 @@ export function renderLandingArea(
   // keeps leading with the map while it has anything to show.
   const areaLatched = opts?.areaLatched === true && windowCount > 0;
   // A zoom was asked for with a tap: it opens on the map.
-  const leadsWithMap = windowCount >= LIST_MAX || areaLatched || zoom !== undefined;
+  const leadsWithMap =
+    windowCount >= LIST_MAX || areaLatched || zoom !== undefined || region !== undefined;
   const defaultView: 'list' | 'map' = leadsWithMap || opts?.mapFirst === true ? 'map' : 'list';
 
   // The map is drawn from the same `live` set as the cards, at corridor (res-7)
@@ -508,6 +561,8 @@ export function renderLandingArea(
       lang,
       streets: opts?.streets,
       zoomHref: opts?.zoomHref,
+      regionHref: opts?.regionHref,
+      region,
       placeLinks: opts?.placeLinks,
       origin: opts?.origin,
       // The pills narrow the hexagons as they narrow the cards (grade, 2026-11-17).

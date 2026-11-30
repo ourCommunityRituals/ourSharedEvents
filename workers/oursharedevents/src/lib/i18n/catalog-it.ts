@@ -338,6 +338,8 @@ export const it: Record<MessageKey, string> = {
   'map.areasOne': '{n} quartiere',
   'map.caption':
     '{events} in {areas}, di ogni tipo, nei prossimi {days} giorni (i filtri cambiano l’elenco, non la mappa). Ogni esagono è di pochi chilometri quadrati, mai un indirizzo.',
+  'map.captionRegions':
+    '{events} nei prossimi {days} giorni, con i quartieri vicini raggruppati. Tocca un esagono per vedere i suoi quartieri. I filtri qui sopra restringono la mappa e l’elenco.',
   'map.captionFiltered':
     '{events} in {areas} nei prossimi {days} giorni. I filtri restringono mappa ed elenco. Ogni esagono è di pochi chilometri quadrati, mai un indirizzo.',
   'map.credit': 'Dati della mappa stradale © contributori di {osm}, preparati da {protomaps}.',

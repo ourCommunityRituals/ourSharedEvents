@@ -336,6 +336,8 @@ export const tl: Record<MessageKey, string> = {
   'map.areasOne': '{n} komunidad',
   'map.caption':
     '{events} sa {areas}, lahat ng uri, sa susunod na {days} araw (binabago ng mga salaan sa itaas ang listahan, hindi ang mapa). Bawat heksagono ay ilang kilometro kuwadrado, hindi kailanman address ng kalye.',
+  'map.captionRegions':
+    '{events} sa susunod na {days} araw, pinagsama ang magkakalapit na lugar. I-tap ang isang heksagon para makita ang mga lugar sa loob nito. Pinapakitid ng mga filter sa itaas ang mapa at ang listahan.',
   'map.captionFiltered':
     '{events} sa {areas} sa susunod na {days} araw. Pinaliliit ng mga salaan sa itaas ang mapa at listahan. Bawat heksagono ay ilang kilometro kuwadrado, hindi kailanman address ng kalye.',
   'map.credit': 'Datos ng mapa ng kalye © mga nag-ambag sa {osm}, inihanda ng {protomaps}.',

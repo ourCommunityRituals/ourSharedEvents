@@ -338,6 +338,8 @@ export const fr: Record<MessageKey, string> = {
   'map.areasOne': '{n} quartier',
   'map.caption':
     '{events} dans {areas}, de toutes sortes, sur les {days} prochains jours (les filtres changent la liste, pas la carte). Chaque hexagone fait quelques kilomètres carrés, jamais une adresse.',
+  'map.captionRegions':
+    '{events} dans les {days} prochains jours, les quartiers proches regroupés. Touchez un hexagone pour voir ses quartiers. Les filtres ci-dessus affinent la carte et la liste.',
   'map.captionFiltered':
     '{events} dans {areas} sur les {days} prochains jours. Les filtres réduisent la carte et la liste. Chaque hexagone fait quelques kilomètres carrés, jamais une adresse.',
   'map.credit': 'Données du plan © contributeurs {osm}, préparées par {protomaps}.',

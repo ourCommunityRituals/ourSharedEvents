@@ -3431,6 +3431,8 @@ export async function handleLandingPage(
       lang,
       zoomHref: (cell: string) => zoom.href(cell),
       zoom: zoom.cell ? { cell: zoom.cell, backHref: zoom.href() } : undefined,
+      regionHref: (cell: string) => zoom.regionHref(cell),
+      region: zoom.region ? { cell: zoom.region, backHref: zoom.regionHref() } : undefined,
       typeCategories,
       mapFirst,
     };
