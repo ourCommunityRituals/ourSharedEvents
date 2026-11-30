@@ -562,7 +562,7 @@ test.describe('distance from where the person is', () => {
 });
 
 // The landing cleanup (owner, 2026-11-21): the doors at the top, the numbered
-// list under the map kept but not shown, the cards five at a time with "Click
+// list under the map kept but not shown where the hexagons can be tapped, the cards five at a time with "Click
 // for more", nearest first once a distance is known (lib/area-pager.ts,
 // lib/map-list-style.ts, lib/landing-area.ts orderLandingSections).
 // Born red (2026-11-22, Chromium, one fault at a time, each put back): six a
@@ -582,7 +582,7 @@ test.describe('the landing cleanup (owner, 2026-11-21)', () => {
     Array.from({ length: to - from + 1 }, (_, i) => `evt_t${String(from + i).padStart(2, '0')}`);
 
   for (const scheme of ['light', 'dark'] as const) {
-    test(`${scheme}: the doors lead, the list is kept unseen, five cards then Click for more`, async ({
+    test(`${scheme}: the doors lead, the list shows on a phone, five cards then Click for more`, async ({
       browser,
     }) => {
       context = await browser.newContext({
@@ -607,18 +607,21 @@ test.describe('the landing cleanup (owner, 2026-11-21)', () => {
         expect(b.y + b.height, `${d} on the first screen`).toBeLessThan(812);
       }
 
-      // The numbered list: in the page and read out, with no box on screen.
+      // The numbered list. On this phone the hexagons are too small to be links,
+      // so the list shows and its "Zoom in" links are the way in (owner,
+      // 2026-11-30: show the list on phones when the hexagons cannot be tapped).
+      // It hides only where the hexagons are links at every width (map-regions.spec.ts).
       const legend = page.getByTestId('amap-legend');
       await expect(legend.locator('li[data-area]')).toHaveCount(2);
-      expect(Math.round((await legend.boundingBox())!.width)).toBeLessThanOrEqual(1);
+      await expect(page.locator('[data-testid="amap-area-link"]:visible')).toHaveCount(0);
+      expect((await legend.boundingBox())!.width).toBeGreaterThan(200);
+      for (const h of await legend
+        .getByTestId('amap-zoom')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height)))
+        expect(Math.round(h), '"Zoom in" height').toBeGreaterThanOrEqual(TARGET_PX);
       await expect(
         page.getByRole('list').filter({ has: page.getByTestId('amap-legend-area') })
       ).toHaveCount(1);
-      // A keyboard user who reaches its links sees it while they are there (2.4.7).
-      await legend.getByTestId('amap-zoom').first().focus();
-      expect((await legend.boundingBox())!.width).toBeGreaterThan(200);
-      await page.getByTestId('landing-h1').click();
-      expect(Math.round((await legend.boundingBox())!.width)).toBeLessThanOrEqual(1);
 
       // Five, in the order the server sent (soonest first), then five more a tap.
       const more = page.getByTestId('area-more');
