@@ -223,6 +223,7 @@ export const NODE_SPECS = [
   // The check a cut archive passes before it is loaded into R2
   // (scripts/street-map-archive/check.ts), over in-memory archives.
   'tests/street-map-archive-check.spec.ts',
+  'tests/map-regions.spec.ts',
   'tests/map-zoom.spec.ts',
   // OSE-2150: the map's frame and centres are the cells', nothing finer.
   'tests/map-georef-cell-only.spec.ts',

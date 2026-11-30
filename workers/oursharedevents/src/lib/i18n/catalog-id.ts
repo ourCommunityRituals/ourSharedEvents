@@ -337,6 +337,8 @@ export const id: Record<MessageKey, string> = {
   'map.areasOne': '{n} lingkungan',
   'map.caption':
     '{events} di {areas}, semua jenis, dalam {days} hari ke depan (saringan di atas mengubah daftar, bukan peta). Setiap segi enam seluas beberapa kilometer persegi, tidak pernah alamat jalan.',
+  'map.captionRegions':
+    '{events} dalam {days} hari ke depan, dengan lingkungan yang berdekatan dikelompokkan. Ketuk segi enam untuk melihat lingkungan di dalamnya. Filter di atas mempersempit peta dan daftar.',
   'map.captionFiltered':
     '{events} di {areas} dalam {days} hari ke depan. Saringan di atas mempersempit peta dan daftar. Setiap segi enam seluas beberapa kilometer persegi, tidak pernah alamat jalan.',
   'map.credit': 'Data peta jalan © kontributor {osm}, disiapkan oleh {protomaps}.',

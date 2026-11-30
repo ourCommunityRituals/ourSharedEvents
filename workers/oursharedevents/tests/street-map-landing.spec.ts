@@ -26,7 +26,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { latLngToCell } from 'h3-js';
+import { cellToParent, getResolution, latLngToCell } from 'h3-js';
 import { OSM_COPYRIGHT_URL } from '../src/lib/attendee-map';
 import { fmt } from '../src/lib/i18n/catalog';
 import { LANGUAGES, type Lang } from '../src/lib/i18n/languages';
@@ -307,8 +307,11 @@ describe('street map | the landing page handler', () => {
     );
     const plain = await landing({});
     const cells = cellsOf(plain);
-    expect(cells).toContain(LOS_ANGELES);
-    expect(cells).toContain(BLUE_ISLAND);
+    // Two areas this far apart are each too small to tap, so the landing draws
+    // the region round each (owner, 2026-11-30): one holds each area.
+    const holds = (area: string) => cells.some((c) => cellToParent(area, getResolution(c)) === c);
+    expect(holds(LOS_ANGELES)).toBe(true);
+    expect(holds(BLUE_ISLAND)).toBe(true);
 
     // The tiles for that frame are in the archive, and they hold roads.
     const { tiles } = tilesForCells(cells);

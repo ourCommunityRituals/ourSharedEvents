@@ -326,6 +326,8 @@ export const zh_hans: Record<MessageKey, string> = {
   'map.areasOne': '{n} 个社区',
   'map.caption':
     '未来 {days} 天内，{areas}共有各类{events}（上面的筛选只改变列表，不改变地图）。每个六边形有几平方公里，从不显示街道地址。',
+  'map.captionRegions':
+    '未来{days}天内{events}，相邻的社区已合并显示。点按一个六边形可查看其中的社区。上方的筛选条件会缩小地图和列表的范围。',
   'map.captionFiltered':
     '未来 {days} 天内，{areas}共有{events}。上面的筛选会同时缩小地图和列表。每个六边形有几平方公里，从不显示街道地址。',
   'map.credit': '街道地图数据 © {osm} 贡献者，由 {protomaps} 整理。',

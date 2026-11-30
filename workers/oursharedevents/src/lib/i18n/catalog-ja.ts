@@ -333,6 +333,8 @@ export const ja: Record<MessageKey, string> = {
   'map.areasOne': '{n} 地域',
   'map.caption':
     '今後 {days} 日間に {areas}で{events}（あらゆる種類。上の絞り込みは一覧を変えますが、地図は変えません）。六角形はそれぞれ数平方キロの広さで、番地は出しません。',
+  'map.captionRegions':
+    '今後{days}日間の{events}。近くの地域はまとめて表示しています。六角形をタップすると、その中の地域が表示されます。上のフィルターで地図とリストを絞り込めます。',
   'map.captionFiltered':
     '今後 {days} 日間に {areas}で{events}。上の絞り込みは地図と一覧の両方を絞ります。六角形はそれぞれ数平方キロの広さで、番地は出しません。',
   'map.credit': '道路地図データ © {osm} の協力者、{protomaps} が作成。',

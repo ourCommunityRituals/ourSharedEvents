@@ -341,6 +341,8 @@ export const de: Record<MessageKey, string> = {
   'map.areasOne': '{n} Viertel',
   'map.caption':
     '{events} in {areas}, jeder Art, in den nächsten {days} Tagen (die Filter oben ändern die Liste, nicht die Karte). Jedes Sechseck ist ein paar Quadratkilometer groß, nie eine Adresse.',
+  'map.captionRegions':
+    '{events} in den nächsten {days} Tagen, nahe beieinander liegende Viertel zusammengefasst. Tippen Sie auf ein Sechseck, um seine Viertel zu sehen. Die Filter oben grenzen Karte und Liste ein.',
   'map.captionFiltered':
     '{events} in {areas} in den nächsten {days} Tagen. Die Filter oben grenzen Karte und Liste ein. Jedes Sechseck ist ein paar Quadratkilometer groß, nie eine Adresse.',
   'map.credit': 'Straßenkartendaten © {osm}-Mitwirkende, aufbereitet von {protomaps}.',

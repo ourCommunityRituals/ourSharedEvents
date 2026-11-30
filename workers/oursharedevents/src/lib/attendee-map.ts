@@ -97,7 +97,7 @@
 // `MAP_TILES` binding, or a failed read), the zoomed area is the list of its
 // places and their panels, and no dot map is drawn.
 
-import { cellToBoundary, cellToLatLng, getResolution, isValidCell } from 'h3-js';
+import { cellToBoundary, cellToLatLng, cellToParent, getResolution, isValidCell } from 'h3-js';
 import { CORRIDOR_RES, NODE_RES } from './h3-tagging.js';
 import { cellPoint } from './cell-point.js';
 import {
@@ -344,7 +344,9 @@ function areaName(places: { town: string | null; venue: string | null }[], lang:
 export function attendeeMapAreas(
   items: readonly AttendeeMapItem[] | null | undefined,
   now: Date = new Date(),
-  lang: Lang = DEFAULT_LANG
+  lang: Lang = DEFAULT_LANG,
+  /** Areas kept, busiest first. The landing groups instead of cutting (groupForTaps). */
+  max: number = MAX_MAP_AREAS
 ): { areas: AttendeeMapArea[]; count: number } {
   const byCell = new Map<string, { id: string; name: string }[]>();
   const places = new Map<string, { town: string | null; venue: string | null }[]>();
@@ -365,7 +367,7 @@ export function attendeeMapAreas(
   }
   const sorted = [...byCell.entries()]
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
-    .slice(0, MAX_MAP_AREAS);
+    .slice(0, max);
   const areas = sorted.map(([cell, events], i) => ({
     cell,
     n: i + 1,
@@ -1003,6 +1005,78 @@ function renderZoom(
 }
 
 /** The landing's zoom request: one res-7 area and the way back. */
+// ── regions: nearby areas grouped so each is big enough to tap ───────────────
+
+/**
+ * The coarsest region the landing groups into (owner, 2026-11-30: "more easily
+ * usable and clickable"). Res 3 is a few hundred km across: past it, a map of
+ * one region is the whole map.
+ */
+export const REGION_MIN_RES = 3;
+/** The finest: one step coarser than an area (res 7). */
+export const REGION_MAX_RES = CORRIDOR_RES - 1;
+
+/** Areas grouped by their parent cell at `res`, busiest group first. */
+export function groupAreas(areas: readonly AttendeeMapArea[], res: number): AttendeeMapArea[] {
+  const by = new Map<string, AttendeeMapArea[]>();
+  for (const a of areas) {
+    const p = cellToParent(a.cell, res);
+    const list = by.get(p) ?? [];
+    list.push(a);
+    by.set(p, list);
+  }
+  return [...by.entries()]
+    .map(([cell, list]) => ({
+      cell,
+      n: 0,
+      // The busiest area names its region; areas arrive busiest first.
+      name: list[0]!.name,
+      events: list.flatMap((a) => a.events),
+    }))
+    .sort((a, b) => b.events.length - a.events.length || a.cell.localeCompare(b.cell))
+    .map((g, i) => ({ ...g, n: i + 1 }));
+}
+
+/** The areas inside a region cell (any res coarser than 7). */
+export function inRegion(areas: readonly AttendeeMapArea[], region: string): AttendeeMapArea[] {
+  const res = getResolution(region);
+  return areas.filter((a) => cellToParent(a.cell, res) === region);
+}
+
+/**
+ * What the landing draws so that every shape on it can be tapped. The areas
+ * themselves when they are few enough and each is a touch target; otherwise
+ * the finest grouping whose regions are (a region is the parent cell of its
+ * areas, so the grid stays H3 and coarser than an area, never finer). When no
+ * grouping gets there, the coarsest one, and the list under the map shows.
+ */
+export function groupForTaps(
+  areas: AttendeeMapArea[],
+  lang: Lang,
+  href: (cell: string) => string,
+  /** Inside a region: group only finer than it. */
+  regionRes: number = REGION_MIN_RES - 1
+): AttendeeMapArea[] {
+  const tappable = (list: AttendeeMapArea[]) =>
+    list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links !== null;
+  if (tappable(areas)) return areas;
+  let coarsest: AttendeeMapArea[] | null = null;
+  for (let res = REGION_MAX_RES; res > regionRes && res >= REGION_MIN_RES; res--) {
+    const groups = groupAreas(areas, res);
+    // One region is no choice to make: draw its areas, with the list.
+    if (groups.length < 2) break;
+    if (tappable(groups)) return groups;
+    coarsest = groups;
+  }
+  return coarsest && coarsest.length <= MAX_MAP_AREAS ? coarsest : areas.slice(0, MAX_MAP_AREAS);
+}
+
+/** Inside a region: which one, and the way back to all of them. */
+export interface RegionView {
+  cell: string;
+  backHref: string;
+}
+
 export interface AreaZoom {
   cell: string;
   /** The area's events (already the page's list), with place and filter classes. */
@@ -1033,6 +1107,13 @@ export function renderAttendeeMap(
     streets?: StreetLayer | null;
     /** The landing: each hexagon links here to open its area zoomed in. */
     zoomHref?: (cell: string) => string;
+    /**
+     * The landing: each region (a group of nearby areas, groupForTaps) links
+     * here to show only its areas. Without it the map never groups.
+     */
+    regionHref?: (cell: string) => string;
+    /** The landing, showing one region: only its areas, and the way back. */
+    region?: RegionView;
     /** The landing, zoomed in on one area: drawn in place of the hexagons. */
     zoom?: AreaZoom;
     /** Zoomed in: each event's direct links and share code (lib/map-place-links.ts). */
@@ -1055,8 +1136,13 @@ export function renderAttendeeMap(
       origin: opts.origin,
     });
   const latched = opts?.latched ?? new Set<string>();
-  const all = attendeeMapAreas(items, now, lang).areas;
-  const gate = opts?.area;
+  const regionHref = opts?.zoomHref ? opts.regionHref : undefined;
+  // Grouping needs every area: it draws regions, not the busiest 60.
+  const every = attendeeMapAreas(items, now, lang, regionHref ? Infinity : MAX_MAP_AREAS).areas;
+  const region = regionHref ? opts?.region : undefined;
+  const all = region ? inRegion(every, region.cell) : every;
+  // A region was asked for by a tap, so the area gate does not apply to it.
+  const gate = region ? undefined : opts?.area;
   // Landing (an area gate is given): below it nothing is drawn; at it, every
   // corridor with an event is. Anywhere else: per corridor, ready now or latched.
   const drawn = (
@@ -1064,46 +1150,66 @@ export function renderAttendeeMap(
       ? gate.count >= gate.min || gate.latched
         ? all
         : []
-      : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell))
+      : region
+        ? all
+        : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell))
   ).map((a, i) => ({ ...a, n: i + 1 }));
   const count = drawn.reduce((s, a) => s + a.events.length, 0);
+  // An area opens zoomed in; a region shows its own areas.
+  const linkTo =
+    opts?.zoomHref &&
+    ((cell: string) =>
+      regionHref && getResolution(cell) < CORRIDOR_RES ? regionHref(cell) : opts.zoomHref!(cell));
+  const shapes = regionHref
+    ? groupForTaps(drawn, lang, linkTo!, region ? getResolution(region.cell) : undefined)
+    : drawn;
 
   if (drawn.length === 0) {
     const busiest = all.reduce((m, a) => Math.max(m, a.events.length), 0);
     const note =
       gate && gate.count < gate.min && !gate.latched
         ? areaNote(gate, lang)
-        : gate
+        : gate || region
           ? msg(lang, 'map.noPlace')
           : corridorNote(busiest, lang);
-    return { html: thinHtml(note, lang, !!gate), state: 'thin', count: 0, areas: [] };
+    return { html: thinHtml(note, lang, !!gate || !!region), state: 'thin', count: 0, areas: [] };
   }
 
-  const caption = fmt(lang, opts?.filterClasses ? 'map.captionFiltered' : 'map.caption', {
-    events: eventCount(count, lang),
-    areas: fmtCount(lang, drawn.length, { one: 'map.areasOne', other: 'map.areas' }),
-    days: CORRIDOR_WINDOW_DAYS,
-  });
+  // Regions drawn: the words say so, and that a tap opens one.
+  const grouped = shapes.some((a) => getResolution(a.cell) < CORRIDOR_RES);
+  const caption = fmt(
+    lang,
+    grouped ? 'map.captionRegions' : opts?.filterClasses ? 'map.captionFiltered' : 'map.caption',
+    {
+      events: eventCount(count, lang),
+      areas: fmtCount(lang, shapes.length, { one: 'map.areasOne', other: 'map.areas' }),
+      days: CORRIDOR_WINDOW_DAYS,
+    }
+  );
   const streets =
-    opts?.streets && opts.streets.cellsKey === cellsKey(drawn.map((a) => a.cell))
+    opts?.streets && opts.streets.cellsKey === cellsKey(shapes.map((a) => a.cell))
       ? opts.streets.svg
       : undefined;
   const credit = streets ? streetCredit(lang) : '';
-  // The landing (its pills give filter classes) keeps the list but does not show it.
-  const quiet = !!opts?.filterClasses;
-  const map = svgFor(drawn, lang, streets, opts?.zoomHref, opts?.filterClasses);
+  const map = svgFor(shapes, lang, streets, linkTo, opts?.filterClasses);
+  // The landing (its pills give filter classes) keeps the list but does not
+  // show it, while the map can be tapped. When it cannot, the list is the way in.
+  const quiet = !!opts?.filterClasses && map.links !== null;
+  const back = region
+    ? `<p><a class="amap-back" href="${escapeHtml(region.backHref)}" data-testid="amap-region-back">${msg(lang, 'map.allAreas')}</a></p>`
+    : '';
   // "Tap a hexagon" only where a hexagon is a link.
   const tap =
-    map.links === null
+    map.links === null || grouped
       ? ''
       : map.links === 0
         ? ` ${msg(lang, 'map.tapToZoom')}`
         : ` <span class="amap-w${map.links}" data-testid="amap-tap">${msg(lang, 'map.tapToZoom')}</span>`;
-  const html = `<figure class="amap" data-testid="amap"${map.tall ? ' data-tall' : ''}${streets ? ' data-pan' : ''}>
+  const html = `${back}<figure class="amap" data-testid="amap"${region ? ` data-region="${region.cell}"` : ''}${map.tall ? ' data-tall' : ''}${streets ? ' data-pan' : ''}>
               ${MAP_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${opts?.zoomHref ? ZOOM_STYLE : ''}${NARROW_MAP_STYLE}${map.links ? LINK_STYLE : ''}${quiet ? MAP_LIST_STYLE : ''}${TIP_STYLE}
               ${map.svg}${streets ? panControls(lang) : ''}
-              ${legendFor(drawn, lang, opts?.sponsorTitles, opts?.zoomHref, opts?.filterClasses, !!streets, quiet)}
+              ${legendFor(shapes, lang, opts?.sponsorTitles, linkTo, opts?.filterClasses, !!streets, quiet)}
               <figcaption id="amap-caption" data-testid="amap-caption">${caption}${tap}</figcaption>${credit}
             </figure>${streets ? PAN_SCRIPT : ''}${TIP_SCRIPT}`;
-  return { html, state: 'map', count, areas: drawn };
+  return { html, state: 'map', count, areas: shapes };
 }

@@ -338,6 +338,8 @@ export const vi: Record<MessageKey, string> = {
   'map.areasOne': '{n} khu phố',
   'map.caption':
     '{events} ở {areas}, mọi loại, trong {days} ngày tới (bộ lọc bên trên đổi danh sách, không đổi bản đồ). Mỗi hình lục giác rộng vài kilômét vuông, không bao giờ là địa chỉ nhà.',
+  'map.captionRegions':
+    '{events} trong {days} ngày tới, các khu phố gần nhau được gộp lại. Chạm vào một hình lục giác để xem các khu phố bên trong. Bộ lọc phía trên thu hẹp bản đồ và danh sách.',
   'map.captionFiltered':
     '{events} ở {areas} trong {days} ngày tới. Bộ lọc bên trên thu hẹp bản đồ và danh sách. Mỗi hình lục giác rộng vài kilômét vuông, không bao giờ là địa chỉ nhà.',
   'map.credit': 'Dữ liệu bản đồ đường phố © những người đóng góp {osm}, do {protomaps} chuẩn bị.',
