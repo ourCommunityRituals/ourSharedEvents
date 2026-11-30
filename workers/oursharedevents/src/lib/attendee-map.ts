@@ -1058,9 +1058,7 @@ export function groupForTaps(
   regionRes: number = REGION_MIN_RES - 1
 ): AttendeeMapArea[] {
   const tappable = (list: AttendeeMapArea[]) =>
-    // A link at every width, a phone's included (links 0): a hexagon that is a
-    // link only on a wide screen leaves a phone with nothing to tap.
-    list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links === 0;
+    list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links !== null;
   if (tappable(areas)) return areas;
   let coarsest: AttendeeMapArea[] | null = null;
   for (let res = REGION_MAX_RES; res > regionRes; res--) {
