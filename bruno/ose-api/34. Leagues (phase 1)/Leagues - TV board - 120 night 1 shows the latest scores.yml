@@ -24,7 +24,7 @@ runtime:
           var c = (b.competitions || []).filter(function (x) { return x.name === 'Fall Bar League (practice)'; })[0];
           test('league board: 200, the practice league with three latest scores and nothing next', function () {
             expect(res.getStatus()).to.eql(200);
-            expect(res.getHeader('etag') || '').to.match(/^"/);
+            expect(res.getHeader('etag') || '').to.match(/^(W\/)?"/); // the edge may weaken it
             expect(c).to.be.an('object');
             expect(c.latest.length).to.eql(3);
             expect(c.next.length).to.eql(0);
