@@ -228,22 +228,38 @@ test.describe('AUTH-004 — Bearer token exhaustion: replayed token remains vali
     let unauthorizedCount = 0;
     let successCount = 0;
     let rateLimitedCount = 0;
+    let responded = 0;
 
-    for (let i = 0; i < CALLS; i++) {
-      const response = await request.get(endpoint, { headers });
-      const status = response.status();
-
+    // All 1 000 calls still run. They go out in small waves of PARALLEL so the
+    // test ends well inside its timeout: one at a time took more than 600 s on
+    // staging and the run ended on the timeout, not on an assertion.
+    const PARALLEL = 10;
+    const count = (status: number) => {
       if (status === 401 || status === 403) {
         unauthorizedCount++;
       } else if (status === 429) {
+        // Rate limiting is expected and acceptable. We do NOT retry; we
+        // count the 429 and move on.
         rateLimitedCount++;
-        // Rate limiting is expected and acceptable — pause briefly and continue
-        // so we can measure what happens after the window clears on subsequent calls.
-        // We do NOT retry here; we track the 429 count and keep incrementing i.
       } else if (status >= 200 && status < 300) {
         successCount++;
       }
+    };
+
+    for (let sent = 0; sent < CALLS; sent += PARALLEL) {
+      const wave = Math.min(PARALLEL, CALLS - sent);
+      const responses = await Promise.all(
+        Array.from({ length: wave }, () => request.get(endpoint, { headers })),
+      );
+      for (const response of responses) {
+        responded++;
+        count(response.status());
+      }
     }
+
+    // Every one of the CALLS requests must have come back, so a short loop
+    // can never pass by sending fewer.
+    expect(responded, 'Every call must get a response').toBe(CALLS);
 
     // The token must not have been invalidated by repeated use
     expect(
