@@ -760,7 +760,13 @@ async function formRouteLimit(
   eventId: string
 ): Promise<Response | null> {
   const ip = edgeCallerIp(request);
-  if (ip && (await isEdgeLimited(env.FORM_EDGE_LIMITER, `${ip}:${eventId}`))) {
+  if (
+    ip &&
+    (await isEdgeLimited(env.FORM_EDGE_LIMITER, `${ip}:${eventId}`, {
+      binding: 'FORM_EDGE_LIMITER',
+      workerEnv: env.WORKER_ENV,
+    }))
+  ) {
     return edgeLimitResponse(FORM_EDGE_MAX);
   }
   try {

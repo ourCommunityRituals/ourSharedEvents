@@ -14,6 +14,7 @@ import {
   FORM_EDGE_MAX,
   PUBLIC_READ_EDGE_MAX,
   isEdgeLimited,
+  resetEdgeUnboundReports,
   type EdgeRateLimitEnv,
 } from '../src/lib/edge-rate-limit';
 import { publicReadLimited, PUBLIC_READ_MAX } from '../src/lib/public-read-limit';
@@ -135,6 +136,58 @@ describe('fails open — a speed bump never becomes an outage', () => {
       const line = String(warn.mock.calls[0][0]);
       expect(line).toContain('EDGE_RATE_LIMIT_FAIL_OPEN');
       expect(line).not.toContain('203.0.113.9');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test('a missing binding in a deployed environment is reported once, by name only', async () => {
+    // The binding removed, as a deploy that dropped it from wrangler.toml would.
+    const { PUBLIC_READ_EDGE_LIMITER: _dropped, ...rest } = testEnv;
+    const unboundEnv = { ...rest, WORKER_ENV: 'staging' };
+    resetEdgeUnboundReports();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const wrapped = publicReadLimited('edge-unbound', ok);
+      for (let i = 0; i < 3; i++) {
+        // Still fails open: the request is served.
+        expect((await wrapped(req('203.0.113.60'), unboundEnv)).status).toBe(200);
+      }
+      const lines = warn.mock.calls
+        .map((c) => String(c[0]))
+        .filter((l) => l.includes('EDGE_RATE_LIMIT_UNBOUND'));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain('PUBLIC_READ_EDGE_LIMITER');
+      expect(lines[0]).not.toContain('203.0.113.60');
+    } finally {
+      warn.mockRestore();
+      resetEdgeUnboundReports();
+    }
+  });
+
+  test('the form limiter is reported by its own name, once', async () => {
+    resetEdgeUnboundReports();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const unbound = { binding: 'FORM_EDGE_LIMITER', workerEnv: 'production' } as const;
+      expect(await isEdgeLimited(undefined, '203.0.113.61:evt', unbound)).toBe(false);
+      expect(await isEdgeLimited(undefined, '203.0.113.61:evt', unbound)).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain('"binding":"FORM_EDGE_LIMITER"');
+    } finally {
+      warn.mockRestore();
+      resetEdgeUnboundReports();
+    }
+  });
+
+  test('local dev and tests without the binding stay quiet', async () => {
+    resetEdgeUnboundReports();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (const workerEnv of [undefined, 'development']) {
+        await isEdgeLimited(undefined, 'k', { binding: 'FORM_EDGE_LIMITER', workerEnv });
+      }
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
     }
