@@ -1448,6 +1448,17 @@ jobs:
         run: npx wrangler deploy --env staging
         working-directory: ${{ env.WORKER_DIR }}
 
+      # The deployed script carries every binding wrangler.toml declares. A green
+      # Deploy shows the upload went through, not which bindings are live, and
+      # code that treats a binding as optional skips it without a word when it
+      # is absent. Reads the script's settings with the deploy credential above;
+      # prints binding names and types only, never ids or values.
+      - name: 'Gate: deployed bindings match wrangler.toml'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_OSE }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ci/deployed-bindings.mjs --env staging
+
       - name: Wait + Health check
         env:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
