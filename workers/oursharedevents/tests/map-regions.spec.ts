@@ -29,6 +29,13 @@ import { landingZoom } from '../src/lib/landing-area';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 
+/**
+ * A coarser cell at (lat, lon): the parent of its res-7 area, the way a region
+ * is made (the geo gate allows latLngToCell at res 7 and 9 only).
+ */
+const cellAt = (lat: number, lon: number, res: number) =>
+  cellToParent(latLngToCell(lat, lon, 7), res);
+
 /** One event a week out in the res-7 area at (lat, lon). */
 function eventAt(i: number, lat: number, lon: number): AttendeeMapItem {
   return {
@@ -152,7 +159,7 @@ describe('a tapped region shows only its areas', () => {
   });
 
   test('a region with no area in it says so, with the way back', () => {
-    const empty = latLngToCell(10, 10, 5);
+    const empty = cellAt(10, 10, 5);
     const map = landing(WIDE, empty);
     expect(map.state).toBe('thin');
   });
@@ -169,24 +176,24 @@ describe('groupAreas and inRegion', () => {
   test('inRegion keeps the areas whose parent is the region', () => {
     const parent = cellToParent(areas[0]!.cell, 5);
     expect(inRegion(areas, parent).every((a) => cellToParent(a.cell, 5) === parent)).toBe(true);
-    expect(inRegion(areas, latLngToCell(10, 10, 5))).toEqual([]);
+    expect(inRegion(areas, cellAt(10, 10, 5))).toEqual([]);
   });
 });
 
 describe('landingZoom reads `?region=`', () => {
   const at = (q: string) => landingZoom(new URL(`https://t.test/${q}`), '/');
-  const r5 = latLngToCell(41.66, -87.68, 5);
+  const r5 = cellAt(41.66, -87.68, 5);
 
   test('a region is a valid H3 cell from res 3 to res 6', () => {
     expect(at(`?region=${r5}`).region).toBe(r5);
-    expect(at(`?region=${latLngToCell(41.66, -87.68, 3)}`).region).not.toBeNull();
-    expect(at(`?region=${latLngToCell(41.66, -87.68, 6)}`).region).not.toBeNull();
+    expect(at(`?region=${cellAt(41.66, -87.68, 3)}`).region).not.toBeNull();
+    expect(at(`?region=${cellAt(41.66, -87.68, 6)}`).region).not.toBeNull();
   });
 
   test.each([
     ['an area (res 7)', latLngToCell(41.66, -87.68, 7)],
     ['a block (res 9)', latLngToCell(41.66, -87.68, 9)],
-    ['too coarse (res 2)', latLngToCell(41.66, -87.68, 2)],
+    ['too coarse (res 2)', cellAt(41.66, -87.68, 2)],
     ['junk', 'not-a-cell'],
     ['leading zeros', `00${r5}`],
     ['a coordinate', '41.66,-87.68'],
