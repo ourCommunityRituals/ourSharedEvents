@@ -15,7 +15,7 @@
  *   AUTH-001  CORS — non-allowlisted origin blocked
  *   AUTH-002  CORS — allowlisted origin passes
  *   AUTH-003  CF Access bypass — direct API call without cookie → 401
- *   AUTH-004  Bearer token exhaustion — 1 000 sequential calls still succeed
+ *   AUTH-004  Bearer token exhaustion — 1 000 calls (waves of 10) still succeed
  *   AUTH-005  X-Frame-Options — admin page cannot be iframed
  */
 
@@ -204,18 +204,18 @@ test.describe('AUTH-004 — Bearer token exhaustion: replayed token remains vali
    * Design note: OSE Phase 1 uses a shared Bearer token with no nonce or
    * one-time-use enforcement (acknowledged limitation, fixed in Phase 3).
    * This test verifies the CURRENT behaviour: a valid token should still
-   * work after 1 000 sequential uses, and the server must NOT return 401
+   * work after 1 000 uses (sent in waves of 10), and the server must NOT return 401
    * (which would indicate accidental nonce invalidation).
    *
    * If the server starts returning 429 (rate limited) that is acceptable
    * and expected — rate limiting is a valid defense. What we guard against
    * is the server silently invalidating a valid token under load.
    */
-  test('valid Bearer token survives 1 000 sequential API calls without 401', async ({
+  test('valid Bearer token survives 1 000 API calls without 401', async ({
     request,
   }) => {
     // This is the only red-team test that intentionally performs 1,000
-    // sequential live requests; allow slow staging/rate-limit windows to
+    // live requests; allow slow staging/rate-limit windows to
     // complete without changing the suite-wide timeout for ordinary tests.
     test.setTimeout(600_000);
     const CALLS = 1_000;
@@ -228,7 +228,6 @@ test.describe('AUTH-004 — Bearer token exhaustion: replayed token remains vali
     let unauthorizedCount = 0;
     let successCount = 0;
     let rateLimitedCount = 0;
-    let responded = 0;
 
     // All 1 000 calls still run. They go out in small waves of PARALLEL so the
     // test ends well inside its timeout: one at a time took more than 600 s on
@@ -251,15 +250,15 @@ test.describe('AUTH-004 — Bearer token exhaustion: replayed token remains vali
       const responses = await Promise.all(
         Array.from({ length: wave }, () => request.get(endpoint, { headers })),
       );
-      for (const response of responses) {
-        responded++;
-        count(response.status());
-      }
+      for (const response of responses) count(response.status());
     }
 
-    // Every one of the CALLS requests must have come back, so a short loop
-    // can never pass by sending fewer.
-    expect(responded, 'Every call must get a response').toBe(CALLS);
+    // Every call must come back as 2xx, 429 or 401/403. Any other status
+    // (a 5xx, a redirect) is counted by nobody and turns this red.
+    expect(
+      successCount + rateLimitedCount + unauthorizedCount,
+      `Only 2xx, 429 or 401/403 expected; ${CALLS - successCount - rateLimitedCount - unauthorizedCount} other responses`,
+    ).toBe(CALLS);
 
     // The token must not have been invalidated by repeated use
     expect(
