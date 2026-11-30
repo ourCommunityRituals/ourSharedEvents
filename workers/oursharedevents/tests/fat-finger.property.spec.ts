@@ -424,72 +424,83 @@ const sponsorArb = fc.record({
   has_wide_logo: fc.constantFrom(0, 1, null),
 });
 
-describe('fat-finger | OSE-1955 sponsor card — any title, any id, any link', () => {
-  test('the item is one link of known tags, with no handler attribute', () => {
-    fc.assert(
-      fc.property(sponsorArb, (s) => {
-        const item = renderOneItem(s);
-        const bare = item.replace(/="[^"]*"/g, '=""');
-        const tags = [...bare.matchAll(/<\/?([a-zA-Z][\w-]*)/g)].map((m) => m[1].toLowerCase());
-        expect(new Set(tags)).toEqual(
-          new Set(tags.filter((t) => ['a', 'img', 'span'].includes(t)))
-        );
-        expect(tags.filter((t) => t === 'a')).toHaveLength(2); // <a …> and </a>
-        expect(bare).not.toMatch(/\son[a-z]+\s*=/i);
-      }),
-      opts
-    );
-  });
+// Each sponsor-card case renders a whole page (about 1.5 to 2.5 ms a case), so
+// at the overnight count of 50 000 a property needs well over a minute. The
+// default 5 s test timeout cut these three off every night from 10 Nov, and
+// the run reported a timeout, not a result. Give each case 10 ms of room,
+// never less than the default, so the properties finish and actually decide.
+const SPONSOR_CARD_TIMEOUT_MS = Math.max(5_000, RUNS * 10);
 
-  test('one banner: the configured logo through the proxy for the id, the escaped title as alt or as text', () => {
-    fc.assert(
-      fc.property(sponsorArb, (s) => {
-        const item = renderOneItem(s);
-        const title = oracleEsc((s.display_name ?? '').trim() || s.name);
-        const id = encodeURIComponent(s.id);
-        // Owner 2026-11-26: one banner per sponsor. The wide logo (top banner),
-        // else the square logo, else the name in type; the art's alt is the name.
-        if (s.has_wide_logo) {
-          expect(item).toContain(
-            `src="${oracleEsc(`/api/v2/sponsors/${id}/logo`)}" alt="${title}"`
+describe(
+  'fat-finger | OSE-1955 sponsor card — any title, any id, any link',
+  { timeout: SPONSOR_CARD_TIMEOUT_MS },
+  () => {
+    test('the item is one link of known tags, with no handler attribute', () => {
+      fc.assert(
+        fc.property(sponsorArb, (s) => {
+          const item = renderOneItem(s);
+          const bare = item.replace(/="[^"]*"/g, '=""');
+          const tags = [...bare.matchAll(/<\/?([a-zA-Z][\w-]*)/g)].map((m) => m[1].toLowerCase());
+          expect(new Set(tags)).toEqual(
+            new Set(tags.filter((t) => ['a', 'img', 'span'].includes(t)))
           );
-          expect(item).not.toContain('slot=');
-          expect(item).not.toContain('sponsor-name');
-        } else if (s.has_logo) {
-          expect(item).toContain(
-            `src="${oracleEsc(`/api/v2/sponsors/${id}/logo?slot=sidebar`)}" alt="${title}"`
-          );
-          expect(item).not.toContain('sponsor-name');
-        } else {
-          expect(item).not.toContain('<img');
-          expect(item.split(`data-testid="sponsor-name">${title}</span>`)).toHaveLength(2);
-        }
-        expect(item.match(/<img /g)?.length ?? 0).toBeLessThanOrEqual(1);
-        // No text or location rows: every banner is the same size.
-        expect(item).not.toContain('sponsor-item-address');
-        expect(item).not.toContain('sponsor-item-text');
-      }),
-      opts
-    );
-  });
+          expect(tags.filter((t) => t === 'a')).toHaveLength(2); // <a …> and </a>
+          expect(bare).not.toMatch(/\son[a-z]+\s*=/i);
+        }),
+        opts
+      );
+    });
 
-  test('the tap goes to an https website with noreferrer, or to the sponsor card — never elsewhere', () => {
-    fc.assert(
-      fc.property(sponsorArb, (s) => {
-        const item = renderOneItem(s);
-        const href = item.match(/<a href="([^"]*)"/)![1];
-        if ((s.website_url ?? '').startsWith('https://')) {
-          expect(href).toBe(oracleEsc(s.website_url!));
-          expect(item).toContain('rel="noopener noreferrer nofollow"');
-        } else {
-          expect(href).toBe(oracleEsc(`/sponsors/${encodeURIComponent(s.id)}`));
-          expect(item).not.toContain('rel=');
-        }
-      }),
-      opts
-    );
-  });
-});
+    test('one banner: the configured logo through the proxy for the id, the escaped title as alt or as text', () => {
+      fc.assert(
+        fc.property(sponsorArb, (s) => {
+          const item = renderOneItem(s);
+          const title = oracleEsc((s.display_name ?? '').trim() || s.name);
+          const id = encodeURIComponent(s.id);
+          // Owner 2026-11-26: one banner per sponsor. The wide logo (top banner),
+          // else the square logo, else the name in type; the art's alt is the name.
+          if (s.has_wide_logo) {
+            expect(item).toContain(
+              `src="${oracleEsc(`/api/v2/sponsors/${id}/logo`)}" alt="${title}"`
+            );
+            expect(item).not.toContain('slot=');
+            expect(item).not.toContain('sponsor-name');
+          } else if (s.has_logo) {
+            expect(item).toContain(
+              `src="${oracleEsc(`/api/v2/sponsors/${id}/logo?slot=sidebar`)}" alt="${title}"`
+            );
+            expect(item).not.toContain('sponsor-name');
+          } else {
+            expect(item).not.toContain('<img');
+            expect(item.split(`data-testid="sponsor-name">${title}</span>`)).toHaveLength(2);
+          }
+          expect(item.match(/<img /g)?.length ?? 0).toBeLessThanOrEqual(1);
+          // No text or location rows: every banner is the same size.
+          expect(item).not.toContain('sponsor-item-address');
+          expect(item).not.toContain('sponsor-item-text');
+        }),
+        opts
+      );
+    });
+
+    test('the tap goes to an https website with noreferrer, or to the sponsor card — never elsewhere', () => {
+      fc.assert(
+        fc.property(sponsorArb, (s) => {
+          const item = renderOneItem(s);
+          const href = item.match(/<a href="([^"]*)"/)![1];
+          if ((s.website_url ?? '').startsWith('https://')) {
+            expect(href).toBe(oracleEsc(s.website_url!));
+            expect(item).toContain('rel="noopener noreferrer nofollow"');
+          } else {
+            expect(href).toBe(oracleEsc(`/sponsors/${encodeURIComponent(s.id)}`));
+            expect(item).not.toContain('rel=');
+          }
+        }),
+        opts
+      );
+    });
+  }
+);
 
 describe('fat-finger | OSE-1955 a logo URL the Worker will fetch (validateProxiedLogoUrl)', () => {
   const urlArb = fc.oneof(
