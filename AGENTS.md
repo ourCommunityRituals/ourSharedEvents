@@ -28,7 +28,7 @@ The org list is `OCR-docs/ocr-docs-brain/architectural-invariants.yaml`; `[#n]` 
 1. **Never who, only how many.** [#1 #7] Publish counts, never identities. Presenters who opt in are the only exception.
 2. **The under-5 floor has no exceptions** [#7 OSE]: a published count below 5 is withheld, for a brand's own admin too and at every tier. Totals and rates use `lib/count-floor.ts` (`floorTotalOfParts`, `flooredRatePct`). A withheld count reads in words ("Fewer than 5"), never as 0. Open gaps: OSE-2087 and the list in `docs/brain/CONSTRAINTS.md`.
 3. **Place, not person** [OSE]: location is an H3 cell, res 7 (the area a link was published into) or res 9 (a physical placement), never request geo or IP; no `CF-IP*` header is read. Public reads refuse coordinate-shaped input (`/api/v2/events/map`); admin placement writes take coordinates only to derive the cell.
-4. **No cookies on public surfaces** [#1], except the anonymous `ose_anon` token (one-year lifetime) on `/q` and the forms routes (owner ruling 2026-10-22). `/s` sets none. Geolocation picks what to show and is never stored.
+4. **No cookies on public surfaces** [#1], except the anonymous `ose_anon` token (one-year lifetime) on `/q` and the forms routes (owner ruling 2026-10-22), and the edge's bot-check cookie `cf_clearance`, never set or read by the Worker (owner, 2026-11-30). `/s` sets none. Geolocation picks what to show and is never stored.
 5. **The display shows no counts** [OSE]. The public check-in answer carries no count; counts are post-event.
 6. **Sponsors need two-sided consent** [OSE]: a sponsor shows only when it accepted and the organizer accepted (`SPONSOR_ON_SHOW_SQL` in `lib/sponsor-card.ts`). On a page that shows an event title, the sponsor strip sits below the title and date and above the content and map.
 7. **Security is never tier-gated** [#5 #8 #9 #24]: audit, roles, isolation and retention are the same at every tier. Templates never gate; tiers gate features.
@@ -82,7 +82,7 @@ Staging and production stay in sync and ready for each other. The only differenc
 - **Done** (Linear: Done): merged **and** the post-merge staging chain is green for the merge SHA, or a later `main` SHA containing it. All four jobs must be `success`: `T1 Deploy → Staging`, `T2 Contract → Staging (Bruno)`, `T3 E2E Smoke → Staging (Playwright)`, `T4 Functional → Staging`.
 - The full pyramid, no partial pyramids: security (XSS, injection, auth boundaries), lint, contract (API shape, D1 schema parity), unit, integration (Worker D1 + forms security), API (Bruno on staging), E2E (Playwright).
 - A CI/CD testing ticket is attached to the story.
-- After first launch (`PRODUCTION_LIVE`), production deploy + smoke join the Done bar. Production is held closed (owner, 2026-10-12), so today the bar is the staging chain.
+- After first launch (`PRODUCTION_LIVE`), production deploy + smoke join the Done bar.
 - Keep Linear matched to `main` with evidence comments (owner, 2026-10-06: no need to ask first): In Progress at merge; when T1–T4 are green for the merge SHA, comment the run id and move it to Done. If any part cannot be verified from code or CI (owner actions, other repos), move it to In Review and say what was not verified. Check with `gh run list --workflow "OurSharedEvents CI/CD" --branch main --event push`, then `gh run view <id> --json jobs`.
 
 ## Pull requests (Linear close-guard)
