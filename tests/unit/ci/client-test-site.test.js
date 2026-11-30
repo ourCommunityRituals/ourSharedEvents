@@ -184,7 +184,7 @@ describe('the client test site config', () => {
     ],
     [
       'an old archive key',
-      'MAP_TILES_ARCHIVE = "us-20261120.pmtiles"',
+      'MAP_TILES_ARCHIVE = "us-20261129.pmtiles"',
       'MAP_TILES_ARCHIVE = "us-20261115.pmtiles"',
       'MAP_TILES_ARCHIVE is',
     ],
