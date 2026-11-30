@@ -123,6 +123,8 @@ export const NODE_SPECS = [
   // OSE-1656 — a withheld count reads "Fewer than 5" on every page, from one
   // source (jsdom + the source tree; no runtime)
   'tests/withheld-count-words.spec.ts',
+  // OSE-629 — the corridor card draws withheld parts in words (jsdom; no runtime)
+  'tests/corridor-density-ratios.spec.ts',
   'tests/as-display-public-admin.spec.ts',
   'tests/briefing.spec.ts',
   'tests/color-contrast.spec.ts',
