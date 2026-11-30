@@ -884,6 +884,8 @@ describe('the landing map shows the part of the frame its hexagons fill (owner, 
   it('the view stays inside the frame', () => {
     // A small cluster in the top left corner: square, pushed back to the edge.
     expect(viewFor([box(0, 0, 40, 40)])).toEqual({ x: 0, y: 0, w: 88, h: 88 });
+    // And in the bottom right corner: pulled back so its right and bottom edges are the frame's.
+    expect(viewFor([box(560, 320, 600, 360)])).toEqual({ x: 512, y: 272, w: 88, h: 88 });
     // A cluster that fills the frame keeps the whole frame.
     expect(viewFor([box(0, 0, 600, 360)])).toEqual({ x: 0, y: 0, w: 600, h: 360 });
   });
