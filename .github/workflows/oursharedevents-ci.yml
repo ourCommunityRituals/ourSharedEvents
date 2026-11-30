@@ -1449,9 +1449,8 @@ jobs:
         working-directory: ${{ env.WORKER_DIR }}
 
       # The deployed script carries every binding wrangler.toml declares. A green
-      # Deploy shows the upload went through, not which bindings are live, and
-      # code that treats a binding as optional skips it without a word when it
-      # is absent. Reads the script's settings with the deploy credential above;
+      # Deploy shows the upload went through, not which bindings are live; this
+      # makes that visible. Reads the script's settings with the deploy credential above;
       # prints binding names and types only, never ids or values.
       - name: 'Gate: deployed bindings match wrangler.toml'
         env:

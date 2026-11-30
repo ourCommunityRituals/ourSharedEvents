@@ -3,9 +3,8 @@
  * Deployed bindings match the declared ones (post-deploy, staging).
  *
  * wrangler.toml says which bindings the staging Worker has. A green Deploy step
- * says the upload went through. Neither shows what the running script carries.
- * A binding the code treats as optional (a rate limiter, for one) is skipped
- * without a word when it is absent, so nothing else would notice.
+ * says the upload went through. Neither shows what the running script carries;
+ * this makes that visible.
  *
  * This reads the deployed script's settings from the Cloudflare API, after the
  * deploy, and fails when a binding declared under [env.<env>] is not on it.

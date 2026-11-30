@@ -63,7 +63,7 @@ describe('compareBindings', () => {
     expect(r.missing).toEqual([]);
   });
 
-  test('fails when a rate limiter is missing from the deployed script', () => {
+  test('fails when a declared binding is missing from the deployed script', () => {
     const r = mod.compareBindings(
       decl,
       ALL.filter((b) => b.name !== 'PUBLIC_READ_EDGE_LIMITER')
