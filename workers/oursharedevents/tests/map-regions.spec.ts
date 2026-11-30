@@ -15,17 +15,18 @@
  * and no link, and `?region=` was ignored | date: 2026-11-30
  */
 import { describe, expect, test } from 'vitest';
-import { cellToParent, getResolution, latLngToCell } from 'h3-js';
+import { cellToParent, getResolution, gridDisk, latLngToCell } from 'h3-js';
 import {
   MAX_MAP_AREAS,
   REGION_MAX_RES,
   REGION_MIN_RES,
   groupAreas,
+  groupForTaps,
   inRegion,
   renderAttendeeMap,
   type AttendeeMapItem,
 } from '../src/lib/attendee-map';
-import { landingZoom } from '../src/lib/landing-area';
+import { landingZoom, renderLandingArea } from '../src/lib/landing-area';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 
@@ -154,7 +155,7 @@ describe('a tapped region shows only its areas', () => {
       expect(cellToParent(firstEvent.h3_res7 as string, res)).toBe(region);
     }
     expect(map.areas.reduce((n, a) => n + a.events.length, 0)).toBe(top.areas[0]!.events.length);
-    expect(map.html).toContain('data-testid="amap-region-back"');
+    expect(map.html).toContain('data-testid="amap-region-back">Back to all areas</a>');
     expect(map.html).toContain(`data-region="${region}"`);
   });
 
@@ -211,5 +212,162 @@ describe('landingZoom reads `?region=`', () => {
     const z = at(`?zip=60406&region=${r5}&area=872664405ffffff`);
     expect(z.regionHref()).toBe('/?zip=60406');
     expect(z.regionHref(r5)).toBe(`/?zip=60406&region=${r5}`);
+  });
+});
+
+/** Map areas for groupForTaps: one event in each cell, busiest first. */
+const asAreas = (cells: string[]) =>
+  cells.map((cell, i) => ({
+    cell,
+    n: i + 1,
+    name: `Area ${i}`,
+    events: [{ id: `evt_a${i}` }],
+  })) as never as Parameters<typeof groupForTaps>[0];
+
+/** 30 areas far apart around the world: each hexagon a speck, at every grouping. */
+const GLOBE: string[] = Array.from({ length: 30 }, (_, i) =>
+  latLngToCell(-50 + (i % 6) * 20, -170 + Math.floor(i / 6) * 60, 7)
+);
+
+describe('groupForTaps picks what can be tapped', () => {
+  const disk = gridDisk(latLngToCell(41.66, -87.68, 7), 4); // 61 areas side by side
+
+  test('60 areas side by side, each large enough, are drawn as themselves', () => {
+    const shown = groupForTaps(asAreas(disk.slice(0, MAX_MAP_AREAS)), 'en', regionHref);
+    expect(shown).toHaveLength(MAX_MAP_AREAS);
+    expect(shown.every((a) => getResolution(a.cell) === 7)).toBe(true);
+  });
+
+  test('61 areas side by side, one over the limit, are grouped', () => {
+    const shown = groupForTaps(asAreas(disk), 'en', regionHref);
+    expect(shown.length).toBeLessThan(disk.length);
+    // The finest grouping that can be tapped, not a coarser one.
+    expect(shown.every((a) => getResolution(a.cell) === REGION_MAX_RES)).toBe(true);
+  });
+
+  test('a few areas too small to tap are grouped, to the coarsest region when nothing is large enough', () => {
+    const shown = groupForTaps(asAreas(GLOBE), 'en', regionHref);
+    expect(shown).toHaveLength(GLOBE.length);
+    expect(shown.every((a) => getResolution(a.cell) === REGION_MIN_RES)).toBe(true);
+  });
+
+  test('exactly as many regions as the map holds, none large enough: those regions', () => {
+    const sixty = Array.from({ length: MAX_MAP_AREAS }, (_, i) =>
+      latLngToCell(-60 + (i % 10) * 13, -170 + Math.floor(i / 10) * 55, 7)
+    );
+    expect(new Set(sixty.map((c) => cellToParent(c, REGION_MIN_RES))).size).toBe(MAX_MAP_AREAS);
+    const shown = groupForTaps(asAreas(sixty), 'en', regionHref);
+    expect(shown).toHaveLength(MAX_MAP_AREAS);
+    expect(shown.every((a) => getResolution(a.cell) === REGION_MIN_RES)).toBe(true);
+  });
+
+  test('two areas far apart stay two regions, never the areas themselves', () => {
+    const two = [latLngToCell(41.66, -87.68, 7), latLngToCell(34.05, -118.24, 7)];
+    const shown = groupForTaps(asAreas(two), 'en', regionHref);
+    expect(shown).toHaveLength(2);
+    expect(shown.every((a) => getResolution(a.cell) === REGION_MIN_RES)).toBe(true);
+  });
+
+  test('inside a region, groups only finer than the region', () => {
+    const shown = groupForTaps(asAreas(GLOBE), 'en', regionHref, 4);
+    expect(shown.every((a) => getResolution(a.cell) === 5)).toBe(true);
+  });
+
+  test('more areas than the map can hold, even grouped: the busiest areas, as before', () => {
+    const many = Array.from({ length: 70 }, (_, i) =>
+      latLngToCell(-60 + (i % 10) * 13, -170 + Math.floor(i / 10) * 50, 7)
+    );
+    const shown = groupForTaps(asAreas(many), 'en', regionHref);
+    expect(shown.map((a) => a.cell)).toEqual(many.slice(0, MAX_MAP_AREAS));
+  });
+
+  test('a map nothing on which can be tapped shows its list', () => {
+    const items = GLOBE.map((c, i) => ({ ...eventAt(100 + i, 0, 0), h3_res7: c }));
+    const map = landing(items);
+    expect(count(map.html, 'amap-area-link')).toBe(0);
+    expect(map.html).toContain('amap-legend');
+    expect(map.html).not.toContain('amap-quiet');
+  });
+
+  test('a map that is not the landing never hides its list', () => {
+    const map = renderAttendeeMap(NEAR, {
+      now: NOW,
+      area: { count: NEAR.length, min: 1 },
+      zoomHref: areaHref,
+      regionHref,
+    });
+    expect(count(map.html, 'amap-area-link')).toBe(4);
+    expect(map.html).not.toContain('amap-quiet');
+  });
+
+  test('outside a region there is no way back to all regions', () => {
+    expect(landing(NEAR).html).not.toContain('amap-region-back');
+    expect(landing(WIDE).html).not.toContain('amap-region-back');
+  });
+});
+
+describe('groupAreas orders regions busiest first', () => {
+  test('the region with more events comes first and is numbered 1', () => {
+    const a = latLngToCell(41.66, -87.68, 7);
+    const far = latLngToCell(34.05, -118.24, 7);
+    const b = [
+      far,
+      ...gridDisk(far, 1)
+        .filter((c) => c !== far)
+        .slice(0, 1),
+    ];
+    const groups = groupAreas(asAreas([a, ...b]), 4);
+    expect(groups.map((g) => g.events.length)).toEqual([2, 1]);
+    expect(groups.map((g) => g.n)).toEqual([1, 2]);
+    expect(groups[0]!.cell).toBe(cellToParent(far, 4));
+    expect(groups[0]!.name).toBe('Area 1');
+  });
+
+  test('regions with as many events go in cell order', () => {
+    const one = latLngToCell(41.66, -87.68, 7);
+    const two = latLngToCell(34.05, -118.24, 7);
+    const parents = [cellToParent(one, 4), cellToParent(two, 4)];
+    const sorted = [...parents].sort((x, y) => x.localeCompare(y));
+    for (const order of [
+      [one, two],
+      [two, one],
+    ]) {
+      expect(groupAreas(asAreas(order), 4).map((g) => g.cell)).toEqual(sorted);
+    }
+  });
+});
+
+describe('the landing inside a region', () => {
+  const inside = eventAt(200, 41.66, -87.68);
+  const region = cellToParent(inside.h3_res7 as string, 5);
+  const items = [
+    { ...inside, name: 'Inside the region' },
+    { ...eventAt(201, 34.05, -118.24), name: 'Far from the region' },
+    { ...eventAt(202, 41.66, -87.68), name: 'Not a cell', h3_res7: 'junk' },
+    {
+      ...eventAt(203, 41.66, -87.68),
+      name: 'A block, not an area',
+      h3_res7: latLngToCell(41.66, -87.68, 9),
+    },
+  ];
+  const render = (r?: string) =>
+    renderLandingArea(items, {
+      now: NOW,
+      zoomHref: areaHref,
+      regionHref,
+      region: r ? { cell: r, backHref: '/' } : undefined,
+    });
+
+  test('lists only the events whose area is in the region', () => {
+    const page = render(region);
+    expect(page.html).toContain('Inside the region');
+    expect(page.html).not.toContain('Far from the region');
+    expect(page.html).not.toContain('Not a cell');
+    expect(page.html).not.toContain('A block, not an area');
+  });
+
+  test('opens on the map, as a tap asked for it', () => {
+    expect(render(region).leadsWithMap).toBe(true);
+    expect(render().leadsWithMap).toBe(false);
   });
 });

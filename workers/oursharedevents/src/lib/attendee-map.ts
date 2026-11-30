@@ -1061,7 +1061,7 @@ export function groupForTaps(
     list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links !== null;
   if (tappable(areas)) return areas;
   let coarsest: AttendeeMapArea[] | null = null;
-  for (let res = REGION_MAX_RES; res > regionRes && res >= REGION_MIN_RES; res--) {
+  for (let res = REGION_MAX_RES; res > regionRes; res--) {
     const groups = groupAreas(areas, res);
     // One region is no choice to make: draw its areas, with the list.
     if (groups.length < 2) break;

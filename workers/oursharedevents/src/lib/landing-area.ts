@@ -460,11 +460,8 @@ export function renderLandingArea(
   const regionRes = region ? getResolution(region.cell) : 0;
   const inRegion = (e: LandingAreaItem) => {
     const c = str(e.h3_res7);
-    return (
-      isValidCell(c) &&
-      getResolution(c) === CORRIDOR_RES &&
-      cellToParent(c, regionRes) === region!.cell
-    );
+    // h3-js getResolution answers -1 for any invalid cell, so no isValidCell here.
+    return getResolution(c) === CORRIDOR_RES && cellToParent(c, regionRes) === region!.cell;
   };
   const live = orderUpcomingFirst(
     zoom
