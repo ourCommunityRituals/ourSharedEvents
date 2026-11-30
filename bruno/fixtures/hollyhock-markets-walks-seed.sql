@@ -36,7 +36,7 @@
 -- Practice traffic: stand-in scans on five events, one anonymous row per
 -- scan; no person, device or session. Five stops stay under 5 on purpose and
 -- must read "Fewer than 5". Event pictures are the owner's photographs that
--- the Juniper Grove step puts in the staging uploads bucket
+-- the Each Other step puts in the staging uploads bucket
 -- (events/practice-art/), so this step runs after it.
 --
 -- Who may sign in is the owner's STAGING_TESTERS setting, never this file.

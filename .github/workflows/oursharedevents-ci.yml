@@ -1851,15 +1851,15 @@ jobs:
         run: |
           node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/lakeside-league-competition-seed.sql
 
-      # Larkspur practice neighborhood tavern (stand-in names, staging only): a
-      # test account with larkspur-tavern over its nights, leagues and giving
+      # Reciprocity practice neighborhood tavern (stand-in names, staging only): a
+      # test account with reciprocity-house over its nights, leagues and giving
       # ventures, the bar as a venue and ten synthetic, unpublished events, two
       # of them with practice poster scans so their reports have numbers. Then
       # each event's poster art: one of the owner's photographs in stock/art/,
       # put at the fixed key the seed's cover_image_url names, in the staging
       # uploads bucket only. Reruns overwrite the same rows and objects.
       # NOT continue-on-error.
-      - name: 'Seed Larkspur practice tavern'
+      - name: 'Seed Reciprocity practice tavern'
         if: matrix.section == 'api'
         timeout-minutes: 8
         env:
@@ -1867,7 +1867,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         working-directory: ${{ env.WORKER_DIR }}
         run: |
-          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/larkspur-tavern-seed.sql
+          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/reciprocity-house-seed.sql
           while read -r ev photo; do
             npx wrangler r2 object put "ose-uploads-staging/events/${ev}/cover.jpg" \
               --file "../../stock/art/${photo}.jpg" --content-type image/jpeg \
@@ -1885,6 +1885,42 @@ jobs:
           lks-sweater-bingo-2027 holiday-train
           ART
 
+      # Hospitality practice cabins and bocce (stand-in names, staging only): a
+      # test account with hospitality-co over its cabins, courts, portable-courts
+      # and bocce-weekends ventures, the cabins, the courts and two generic
+      # host sites as venues, and eleven synthetic, unpublished events. Two past
+      # events carry practice poster scans (posters named by the state they
+      # hang in), so their reports have numbers. It is the rural control for
+      # the urban practice accounts and is measured the same way. Then each
+      # event's poster art, as for Reciprocity. Reruns overwrite the same rows and
+      # objects. NOT continue-on-error.
+      - name: 'Seed Hospitality practice cabins and bocce'
+        if: matrix.section == 'api'
+        timeout-minutes: 8
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_OSE }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: ${{ env.WORKER_DIR }}
+        run: |
+          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/hospitality-cabins-seed.sql
+          while read -r ev photo; do
+            npx wrangler r2 object put "ose-uploads-staging/events/${ev}/cover.jpg" \
+              --file "../../stock/art/${photo}.jpg" --content-type image/jpeg \
+              --env staging --remote
+          done <<'ART'
+          hsp-midweek-jun-2027 storefront-curb
+          hsp-cabin-cookout-2027 city-sidewalk
+          hsp-open-courts-2027 court-reflection
+          hsp-courts-league-2027 court-reflection
+          hsp-rolling-session-2026 court-reflection
+          hsp-rolling-seniors-2027 court-reflection
+          hsp-closer-2026 court-reflection
+          hsp-opener-2027 court-reflection
+          hsp-pop-up-2027 court-reflection
+          hsp-trail-day-2027 storefront-curb
+          hsp-closer-2027 court-reflection
+          ART
+
       # Showcase S14: campaigns, for Bruno folder 18. One campaign and one sponsor
       # per case (shown, sponsor pending, organizer declined, paused, switch off,
       # linked to another brand's campaign) on two root events and one ci-brand
@@ -1900,12 +1936,12 @@ jobs:
         run: |
           node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/campaigns-seed.sql
 
-      # Meadowlark practice circus school (stand-in names, staging only): a
-      # test account with meadowlark-circus over its classes, schools and
+      # Common Good practice circus school (stand-in names, staging only): a
+      # test account with common-good-circus over its classes, schools and
       # parties ventures, a studio venue and five synthetic, unpublished
       # events. Runs after T1 applied the migrations. Idempotent upserts.
       # NOT continue-on-error.
-      - name: 'Seed Meadowlark practice circus school'
+      - name: 'Seed Common Good practice circus school'
         if: matrix.section == 'api'
         timeout-minutes: 5
         env:
@@ -1913,16 +1949,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         working-directory: ${{ env.WORKER_DIR }}
         run: |
-          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/meadowlark-circus-seed.sql
+          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/common-good-circus-seed.sql
 
-      # Juniper Grove practice village (stand-in names, staging only): a test
-      # account with juniper-village over recreation, seniors, fields, library
+      # Each Other practice village (stand-in names, staging only): a test
+      # account with each-other-village over recreation, seniors, fields, library
       # and schools, five places, 21 practice events (unpublished, data_class
       # demo) and practice scans for the village's reports. The event pictures
       # are the owner's photographs in stock/art, put in the staging uploads
       # bucket under events/practice-art/ (a put overwrites, so it is safe to
       # repeat). Runs after T1 applied the migrations. NOT continue-on-error.
-      - name: 'Seed Juniper Grove practice village'
+      - name: 'Seed Each Other practice village'
         if: matrix.section == 'api'
         timeout-minutes: 8
         env:
@@ -1942,7 +1978,7 @@ jobs:
             done
             [ "$ok" = 1 ] || { echo "::error::practice art ${photo}.jpg did not upload"; exit 1; }
           done
-          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/juniper-grove-village-seed.sql
+          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/each-other-village-seed.sql
 
       # Owner 2026-11-05: a landing zip lookup shows the zip's own area. Three
       # synthetic events next to Mount Greenwood (60655), one per town; the Pages
@@ -1989,15 +2025,15 @@ jobs:
         run: |
           node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/routable-seed.sql
 
-      # Juniper Grove High boosters (stand-in names, staging only): a test account
+      # Each Other High boosters (stand-in names, staging only): a test account
       # for a boosters club's adult volunteers, with home games in four sports, a
       # 3-on-3 fundraiser tournament and one unpublished event per volunteer shift
       # (Register = sign up, check-in = showed up). Synthetic, unpublished, no
-      # student and no person. Sits after every other seed so the Juniper Grove
-      # village seed (its parent, juniper-schools) has run; the parent link is
+      # student and no person. Sits after every other seed so the Each Other
+      # village seed (its parent, each-other-schools) has run; the parent link is
       # guarded and made on a later run if the village seed is not there yet.
       # Idempotent upserts. NOT continue-on-error.
-      - name: 'Seed Juniper Grove High boosters'
+      - name: 'Seed Each Other High boosters'
         if: matrix.section == 'api'
         timeout-minutes: 5
         env:
@@ -2005,7 +2041,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         working-directory: ${{ env.WORKER_DIR }}
         run: |
-          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/juniper-boosters-seed.sql
+          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/each-other-boosters-seed.sql
 
       # Hollyhock Avenue markets, fairs and walks (stand-in names, staging only):
       # a test account with a chamber of commerce over its shop strip, restaurant
@@ -2015,7 +2051,7 @@ jobs:
       # partners from other brands sit on events as two-sided sponsors. 24
       # practice events (unpublished, data_class demo) and practice scans on
       # five of them. Runs last: after the other
-      # practice accounts, and after the Juniper Grove step has put the practice
+      # practice accounts, and after the Each Other step has put the practice
       # pictures in the uploads bucket. Idempotent. NOT continue-on-error.
       - name: 'Seed Hollyhock Avenue markets, fairs and walks'
         if: matrix.section == 'api'

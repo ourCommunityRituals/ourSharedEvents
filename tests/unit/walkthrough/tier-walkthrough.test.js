@@ -16,7 +16,7 @@ beforeAll(async () => {
 
 const row = (over = {}) => ({
   id: 'evt_1',
-  brand_id: 'larkspur-nights',
+  brand_id: 'reciprocity-nights',
   title: 'Daily walkthrough · Anchor · 2026-11-28',
   data_class: 'synthetic',
   created_by: 'key:abc',
@@ -69,7 +69,7 @@ describe('which events the walk may archive', () => {
 
   test('only its own: the prefix, the brand, synthetic and a key creator', () => {
     expect(W.isWalkthroughEvent(row(), anchor())).toBe(true);
-    expect(W.isWalkthroughEvent(row({ brand_id: 'larkspur-tavern' }), anchor())).toBe(false);
+    expect(W.isWalkthroughEvent(row({ brand_id: 'reciprocity-house' }), anchor())).toBe(false);
     expect(W.isWalkthroughEvent(row({ data_class: 'demo' }), anchor())).toBe(false);
     expect(W.isWalkthroughEvent(row({ created_by: 'matt@example.com' }), anchor())).toBe(false);
     expect(W.isWalkthroughEvent(row({ title: 'Trivia night' }), anchor())).toBe(false);
