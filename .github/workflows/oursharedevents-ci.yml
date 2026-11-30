@@ -1885,8 +1885,8 @@ jobs:
           lks-sweater-bingo-2027 holiday-train
           ART
 
-      # Homeplace practice cabins and bocce (stand-in names, staging only): a
-      # test account with homeplace-co over its cabins, courts, portable-courts
+      # Hospitality practice cabins and bocce (stand-in names, staging only): a
+      # test account with hospitality-co over its cabins, courts, portable-courts
       # and bocce-weekends ventures, the cabins, the courts and two generic
       # host sites as venues, and eleven synthetic, unpublished events. Two past
       # events carry practice poster scans (posters named by the state they
@@ -1894,7 +1894,7 @@ jobs:
       # the urban practice accounts and is measured the same way. Then each
       # event's poster art, as for Larkspur. Reruns overwrite the same rows and
       # objects. NOT continue-on-error.
-      - name: 'Seed Homeplace practice cabins and bocce'
+      - name: 'Seed Hospitality practice cabins and bocce'
         if: matrix.section == 'api'
         timeout-minutes: 8
         env:
@@ -1902,23 +1902,23 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         working-directory: ${{ env.WORKER_DIR }}
         run: |
-          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/homeplace-cabins-seed.sql
+          node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/hospitality-cabins-seed.sql
           while read -r ev photo; do
             npx wrangler r2 object put "ose-uploads-staging/events/${ev}/cover.jpg" \
               --file "../../stock/art/${photo}.jpg" --content-type image/jpeg \
               --env staging --remote
           done <<'ART'
-          hpl-midweek-jun-2027 storefront-curb
-          hpl-cabin-cookout-2027 city-sidewalk
-          hpl-open-courts-2027 court-reflection
-          hpl-courts-league-2027 court-reflection
-          hpl-rolling-session-2026 court-reflection
-          hpl-rolling-seniors-2027 court-reflection
-          hpl-closer-2026 court-reflection
-          hpl-opener-2027 court-reflection
-          hpl-pop-up-2027 court-reflection
-          hpl-trail-day-2027 storefront-curb
-          hpl-closer-2027 court-reflection
+          hsp-midweek-jun-2027 storefront-curb
+          hsp-cabin-cookout-2027 city-sidewalk
+          hsp-open-courts-2027 court-reflection
+          hsp-courts-league-2027 court-reflection
+          hsp-rolling-session-2026 court-reflection
+          hsp-rolling-seniors-2027 court-reflection
+          hsp-closer-2026 court-reflection
+          hsp-opener-2027 court-reflection
+          hsp-pop-up-2027 court-reflection
+          hsp-trail-day-2027 storefront-curb
+          hsp-closer-2027 court-reflection
           ART
 
       # Showcase S14: campaigns, for Bruno folder 18. One campaign and one sponsor
