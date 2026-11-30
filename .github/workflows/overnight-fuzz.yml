@@ -81,6 +81,8 @@ jobs:
           if [ "$status" -ne 0 ]; then
             if grep -qE 'Startup Error|failed to load config|Cannot find (package|module)|Failed to initialize projects' fuzz.log; then
               echo "::error title=Fuzz infra failure::vitest could not start — no property ran. This is NOT a counterexample; fix the toolchain (see fuzz.log)."
+            elif grep -q 'Test timed out in' fuzz.log && ! grep -q 'Property failed after' fuzz.log; then
+              echo "::error title=Fuzz timeout::a property ran out of time before it finished, so it decided nothing. This is NOT a counterexample; give that describe block more time (see fuzz.log)."
             else
               echo "::error title=Fuzz counterexample::a property failed — reproduce from the seed printed in fuzz.log."
             fi
