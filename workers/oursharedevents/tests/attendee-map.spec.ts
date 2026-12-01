@@ -877,6 +877,18 @@ describe('the landing legend shows three events per area and keeps the rest one 
     expect((html.match(/data-testid="amap-event"/g) ?? []).length).toBe(5);
     expect(rest).toContain('<summary>Click for more</summary>');
   });
+  it('the disclosure carries the classes of the events inside it, so a pill that matches none hides it', () => {
+    const filtered = renderAttendeeMap(many(5), {
+      now: NOW,
+      area: { count: 10, min: 10 },
+      filterClasses: new Map([
+        ['e0', ['when-week']],
+        ['e4', ['when-month']],
+      ]),
+    }).html;
+    expect(filtered).toContain('<details class="deeper-dive amap-f when-month"');
+    expect(filtered).not.toContain('<details class="deeper-dive amap-f when-week');
+  });
   it('an area with three or fewer events has no details; other surfaces never do', () => {
     const few = renderAttendeeMap(many(3), {
       now: NOW,

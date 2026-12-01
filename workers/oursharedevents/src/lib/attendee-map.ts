@@ -786,7 +786,7 @@ function legendFor(
       const links = filterClasses
         ? a.events.slice(0, LEGEND_SHOW).map(one).join(' ') +
           (a.events.length > LEGEND_SHOW
-            ? ` <details class="deeper-dive" data-testid="amap-legend-rest"><summary>${msg(lang, 'area.more')}</summary>${a.events
+            ? ` <details class="deeper-dive ${escapeHtml(areaClasses({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses))}" data-testid="amap-legend-rest"><summary>${msg(lang, 'area.more')}</summary>${a.events
                 .slice(LEGEND_SHOW)
                 .map((e, i) => one(e, LEGEND_SHOW + i))
                 .join(' ')}</details>`
