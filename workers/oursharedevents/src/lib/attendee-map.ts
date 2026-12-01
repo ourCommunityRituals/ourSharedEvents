@@ -754,6 +754,13 @@ function panControls(lang: Lang, zoomed = false): string {
   );
 }
 
+/** The landing's "Click for more" under each area's first events. */
+const REST_STYLE =
+  '<style>.amap-rest{display:inline}.amap-rest summary{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);cursor:pointer}</style>';
+
+/** Events listed per area on the landing before "Click for more". */
+export const LEGEND_SHOW = 3;
+
 function legendFor(
   areas: AttendeeMapArea[],
   lang: Lang,
@@ -769,18 +776,25 @@ function legendFor(
     .map((a) => {
       // On the landing each link carries its event's filter classes, so a pill
       // hides it; the separator rides inside the link's own span with it.
+      const one = (e: AttendeeMapArea['events'][number], i: number) =>
+        eventLink(
+          e,
+          lang,
+          sponsorTitles,
+          ['amap-f', ...(filterClasses?.get(e.id) ?? [])].join(' '),
+          i > 0 ? '&middot; ' : ''
+        );
+      // The landing shows a few events per area and keeps the rest one tap
+      // away inside <details> (no script). The links stay in the page, because
+      // the card pager reads them to find each card's area.
       const links = filterClasses
-        ? a.events
-            .map((e, i) =>
-              eventLink(
-                e,
-                lang,
-                sponsorTitles,
-                ['amap-f', ...(filterClasses.get(e.id) ?? [])].join(' '),
-                i > 0 ? '&middot; ' : ''
-              )
-            )
-            .join(' ')
+        ? a.events.slice(0, LEGEND_SHOW).map(one).join(' ') +
+          (a.events.length > LEGEND_SHOW
+            ? ` <details class="amap-rest" data-testid="amap-legend-rest"><summary>${msg(lang, 'area.more')}</summary>${a.events
+                .slice(LEGEND_SHOW)
+                .map((e, i) => one(e, LEGEND_SHOW + i))
+                .join(' ')}</details>`
+            : '')
         : a.events.map((e) => eventLink(e, lang, sponsorTitles)).join(' &middot; ');
       const k = a.events.length;
       const place = a.name
@@ -1207,7 +1221,7 @@ export function renderAttendeeMap(
         ? ` ${msg(lang, 'map.tapToZoom')}`
         : ` <span class="amap-w${map.links}" data-testid="amap-tap">${msg(lang, 'map.tapToZoom')}</span>`;
   const html = `${back}<figure class="amap" data-testid="amap"${region ? ` data-region="${region.cell}"` : ''}${map.tall ? ' data-tall' : ''}${streets ? ' data-pan' : ''}>
-              ${MAP_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${opts?.zoomHref ? ZOOM_STYLE : ''}${NARROW_MAP_STYLE}${map.links ? LINK_STYLE : ''}${quiet ? MAP_LIST_STYLE : ''}${TIP_STYLE}
+              ${MAP_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${opts?.zoomHref ? ZOOM_STYLE : ''}${NARROW_MAP_STYLE}${opts?.filterClasses ? REST_STYLE : ''}${map.links ? LINK_STYLE : ''}${quiet ? MAP_LIST_STYLE : ''}${TIP_STYLE}
               ${map.svg}${streets ? panControls(lang) : ''}
               ${legendFor(shapes, lang, opts?.sponsorTitles, linkTo, opts?.filterClasses, !!streets, quiet)}
               <figcaption id="amap-caption" data-testid="amap-caption">${caption}${tap}</figcaption>${credit}

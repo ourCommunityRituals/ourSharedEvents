@@ -862,6 +862,34 @@ describe('attendee map | the grade of 2026-11-17, at the edges', () => {
   });
 });
 
+// @born-red landing legend cap | method: LEGEND_SHOW raised to 99, then the <details> dropped, one at a time; each turned this block red | date: 2026-12-01
+describe('the landing legend shows three events per area and keeps the rest one tap away', () => {
+  const html = renderAttendeeMap(many(5), {
+    now: NOW,
+    area: { count: 10, min: 10 },
+    filterClasses: new Map(),
+  }).html;
+  it('three links before the details, two inside, none lost', () => {
+    const [before, rest] = html.split('data-testid="amap-legend-rest"');
+    const shown = before!.slice(before!.indexOf('amap-legend-area'));
+    expect((shown.match(/data-testid="amap-event"/g) ?? []).length).toBe(3);
+    expect((rest!.match(/data-testid="amap-event"/g) ?? []).length).toBe(2);
+    expect((html.match(/data-testid="amap-event"/g) ?? []).length).toBe(5);
+    expect(rest).toContain('<summary>Click for more</summary>');
+  });
+  it('an area with three or fewer events has no details; other surfaces never do', () => {
+    const few = renderAttendeeMap(many(3), {
+      now: NOW,
+      area: { count: 10, min: 10 },
+      filterClasses: new Map(),
+    }).html;
+    expect(few).not.toContain('amap-legend-rest');
+    expect(
+      renderAttendeeMap(many(5), { now: NOW, area: { count: 10, min: 10 } }).html
+    ).not.toContain('amap-legend-rest');
+  });
+});
+
 // @born-red landing map view | method: faults injected by hand into viewFor (src/lib/attendee-map.ts), one at a time: the whole frame returned, the square rule dropped, the 2:1 rule dropped, the clamp to the frame dropped, the first hexagon alone counted; each turned this block red | date: 2026-11-28
 describe('the landing map shows the part of the frame its hexagons fill (owner, 2026-11-28)', () => {
   const box = (left: number, top: number, right: number, bottom: number) => ({
