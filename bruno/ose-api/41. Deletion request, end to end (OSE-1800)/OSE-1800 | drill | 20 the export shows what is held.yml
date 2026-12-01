@@ -24,7 +24,7 @@ runtime:
       code: |-
         const b = res.getBody() || {};
         const regs = ((b.data || {}).registrations) || [];
-        test('OSE-1800 drill 20: the export holds the one registration, name and email', function () { expect(res.getStatus()).to.eql(200); expect(regs.length).to.eql(1); expect(regs[0].name).to.eql('Drill Person Synthetic'); expect(regs[0].email).to.eql(bru.getVar('drillEmail')); });
+        test('OSE-1800 drill 20: the export holds the one registration, name and email', function () { expect(res.getStatus()).to.eql(200); expect(b.errors).to.eql(0); expect(regs.length).to.eql(1); expect(regs[0].name).to.eql('Drill Person Synthetic'); expect(regs[0].email).to.eql(bru.getVar('drillEmail')); });
 
 settings:
   encodeUrl: true

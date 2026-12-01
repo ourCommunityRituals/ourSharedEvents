@@ -24,7 +24,17 @@ runtime:
       code: |-
         const b = res.getBody() || {};
         const d = b.data || {};
-        test('OSE-1800 drill 40: nothing is held for the person', function () { expect(res.getStatus()).to.eql(200); expect((d.registrations || []).length).to.eql(0); expect((d.event_email_signups || []).length).to.eql(0); expect((d.updates_list || []).length).to.eql(0); });
+        // A failed lookup answers 200 with errors above 0 and empty lists, so the
+        // lists alone are not proof. Require ok, no errors, and the three lists present and empty.
+        test('OSE-1800 drill 40: nothing is held for the person', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(b.ok).to.eql(true);
+          expect(b.errors).to.eql(0);
+          ['registrations', 'event_email_signups', 'updates_list'].forEach(function (k) {
+            expect(Array.isArray(d[k]), k + ' is a list').to.eql(true);
+            expect(d[k].length, k + ' is empty').to.eql(0);
+          });
+        });
 
 settings:
   encodeUrl: true
