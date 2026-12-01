@@ -1,0 +1,38 @@
+info:
+  name: "OSE-1800 | brand | 26 another brand cannot read the poster placement"
+  type: http
+  seq: 26
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/admin/poster-deployments/{{brandScopePosterId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{ciBrandClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{ciBrandClientSecret}}"
+    - name: X-Test-No-Auth
+      value: "1"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // OSE-1800: the CI brand actor (a brand admin of ci-brand, never platform).
+        // Inert until the owner sets the token. Until then: NOT RUN, no passing test.
+        if (!bru.getEnvVar('ciBrandClientId') || !bru.getEnvVar('ciBrandClientSecret')) {
+          console.log('NOT RUN (OSE-1800 setup pending): no CI brand service token configured');
+          bru.runner.skipRequest();
+        }
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('OSE-1800 brand 26: read the poster placement: 404, not 403', function () { expect(res.getStatus()).to.eql(404); expect(JSON.stringify(b)).to.not.contain('brand scope'); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,28 @@
+info:
+  name: "OSE-1800 | after | 32 the placement is unchanged and active"
+  type: http
+  seq: 32
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/admin/poster-deployments/{{brandScopePosterId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const it = (res.getBody() || {}).item || {};
+        test('OSE-1800 after 32: the placement kept its label and is active', function () { expect(res.getStatus()).to.eql(200); expect(it.placement_label).to.eql('Brand scope door'); expect(Number(it.is_active)).to.eql(1); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
