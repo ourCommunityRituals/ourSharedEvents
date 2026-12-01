@@ -39,6 +39,8 @@ import {
   summaryMarkdown,
   tierPassed,
   tiersFor,
+  langsFor,
+  judgeLanguagePage,
   walkthroughEventsOf,
 } from './tier-walkthrough.mjs';
 
@@ -86,6 +88,8 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     throw new Error('CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET are not set');
   }
   const tiers = tiersFor(argv[0] || env.WALKTHROUGH_TIER || 'all');
+  // The guest's languages for the language walk (default: all four; 'none' skips it).
+  const guestLangs = langsFor(env.WALKTHROUGH_LANGS ?? 'all');
   const reportWaitMs = Number(env.WALKTHROUGH_REPORT_WAIT_MS || 120_000);
 
   const site = createSite({
@@ -119,11 +123,11 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   const origin = new URL(base).origin;
 
   /** A fresh phone: its own cookies, so each one is a new anonymous visitor. */
-  async function phone(viewport = PHONE) {
+  async function phone(viewport = PHONE, locale = 'en-US') {
     const context = await browser.newContext({
       viewport,
       userAgent: PHONE_UA,
-      locale: 'en-US',
+      locale,
       timezoneId: TZ,
     });
     if (Object.keys(edge).length) {
@@ -605,6 +609,91 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
           }
         });
       }
+
+      // ── 7b  The guest in other languages (owner, 2026-11-30) ──
+      // The same guest path on this tier's event, in each language: the short
+      // link from a phone set to that language, the event page, register,
+      // check in. Each page must say its language and direction, and every link
+      // out to another page of ours must keep the language.
+      for (const L of guestLangs) {
+        if (!code) break;
+        await step(
+          `Guest in ${L.name} (${L.lang}, ${L.dir}): link, event, register, check in`,
+          async () => {
+            const ctx = await phone(PHONE, L.lang);
+            const page = await ctx.newPage();
+            /* eslint-disable no-undef -- the callback runs in the page, where document exists */
+            const read = (pg) =>
+              pg.evaluate(() => ({
+                htmlLang: document.documentElement.lang,
+                htmlDir: document.documentElement.dir,
+                links: [...document.querySelectorAll('a[href]')].map((a) => ({
+                  href: a.getAttribute('href'),
+                  hreflang: a.getAttribute('hreflang'),
+                })),
+              }));
+            /* eslint-enable no-undef */
+            const problems = [];
+            const judge = async (where) => {
+              const v = judgeLanguagePage(L, await read(page));
+              if (!v.ok) problems.push(`${where}: ${v.problems.join('; ')}`);
+            };
+            try {
+              // The phone's own language, from the short link.
+              await page.goto(`${base}/e/${q(code)}`, { waitUntil: 'networkidle' });
+              await judge('short link, phone language');
+              // The guest's own pick: the prefixed address.
+              await page.goto(`${base}/${L.lang}/events/${q(eventId)}`, {
+                waitUntil: 'networkidle',
+              });
+              await judge('event page');
+              const eventShot = await shot(page, `Event page in ${L.name}`, { full: true });
+              await page.goto(`${base}/${L.lang}/events/${q(eventId)}/register`, {
+                waitUntil: 'networkidle',
+              });
+              await judge('register form');
+              await page
+                .locator('[data-testid="register-name-input"]')
+                .fill(`Walkthrough Guest ${tier.label} ${L.lang}`);
+              await shot(page, `Register form in ${L.name}`);
+              await page.locator('[data-testid="register-submit"]').click();
+              const registered = await page
+                .locator('[data-testid="form-success"]')
+                .first()
+                .waitFor({ state: 'visible', timeout: 15_000 })
+                .then(() => true)
+                .catch(() => false);
+              if (!registered) problems.push('register: no confirmation');
+              await judge('registered');
+              await shot(page, `Registered in ${L.name}`);
+              await page.goto(`${base}/${L.lang}/events/${q(eventId)}/checkin`, {
+                waitUntil: 'networkidle',
+              });
+              await judge('check-in screen');
+              await page.locator('[data-testid="checkin-submit"]').click();
+              const checked = await page
+                .locator('[data-testid="checkin-count"]')
+                .filter({ hasText: /\S/ })
+                .waitFor({ state: 'visible', timeout: 15_000 })
+                .then(() => true)
+                .catch(() => false);
+              if (!checked) problems.push('check-in: no answer');
+              await judge('checked in');
+              const done = await shot(page, `Checked in in ${L.name}`);
+              return {
+                ok: problems.length === 0,
+                note: problems.length
+                  ? problems.join(' | ').slice(0, 280)
+                  : 'language and direction kept on every page',
+                shot: done || eventShot,
+              };
+            } finally {
+              await ctx.close();
+            }
+          }
+        );
+      }
+
       await step('TV screen at the event', async () => {
         const ctx = await phone({ width: 1280, height: 720 });
         const page = await ctx.newPage();

@@ -197,3 +197,43 @@ describe('the runner and its workflow', () => {
     expect(keep.with.path).toBe('walkthrough-out/');
   });
 });
+
+describe('the language walk', () => {
+  test('four languages by default, one of them right to left; none turns it off', () => {
+    const all = W.langsFor('all');
+    expect(all.map((l) => l.lang)).toEqual(['es', 'ar', 'zh-hans', 'hi']);
+    expect(all.filter((l) => l.dir === 'rtl').map((l) => l.lang)).toEqual(['ar']);
+    expect(W.langsFor('none')).toEqual([]);
+    expect(W.langsFor('ar, es').map((l) => l.lang)).toEqual(['ar', 'es']);
+    expect(() => W.langsFor('xx')).toThrow(/unknown language/);
+  });
+
+  const ar = { lang: 'ar', dir: 'rtl' };
+  const good = {
+    htmlLang: 'ar',
+    htmlDir: 'rtl',
+    links: [
+      { href: '/ar/events/evt_1/register', hreflang: null },
+      { href: '/events/evt_1/calendar.ics', hreflang: null },
+      { href: '/events/evt_1/poster?kind=digital', hreflang: null },
+      { href: '/privacy', hreflang: null },
+      { href: '/events/evt_1', hreflang: 'en' },
+      { href: 'https://example.org/x', hreflang: null },
+    ],
+  };
+
+  test('a page in its language, direction and links passes', () => {
+    expect(W.judgeLanguagePage(ar, good)).toEqual({ ok: true, problems: [] });
+  });
+
+  test('a wrong lang, a wrong direction and a link that drops the language each fail', () => {
+    expect(W.judgeLanguagePage(ar, { ...good, htmlLang: 'en' }).ok).toBe(false);
+    expect(W.judgeLanguagePage(ar, { ...good, htmlDir: 'ltr' }).ok).toBe(false);
+    const dropped = W.judgeLanguagePage(ar, {
+      ...good,
+      links: [...good.links, { href: '/events?when=today', hreflang: null }],
+    });
+    expect(dropped.ok).toBe(false);
+    expect(dropped.problems.join()).toContain('/events');
+  });
+});
