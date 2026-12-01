@@ -1,0 +1,36 @@
+info:
+  name: "OSE-1800 | after | 30 the event still has its title"
+  type: http
+  seq: 30
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/admin/events?limit=100"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // OSE-1800: the CI brand actor (a brand admin of ci-brand, never platform).
+        // Inert until the owner sets the token. Until then: NOT RUN, no passing test.
+        if (!bru.getEnvVar('ciBrandClientId') || !bru.getEnvVar('ciBrandClientSecret')) {
+          console.log('NOT RUN (OSE-1800 setup pending): no CI brand service token configured');
+          bru.runner.skipRequest();
+        }
+    - type: after-response
+      code: |-
+        const it = (res.getBody().items || []).find(function (i) { return i.id === bru.getVar('brandScopeEventId'); });
+        test('OSE-1800 after 30: the event is there with its title', function () { expect(res.getStatus()).to.eql(200); expect(it, 'event listed').to.be.an('object'); expect(it.title).to.eql('OSE-1800 brand scope night (staging, synthetic)'); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

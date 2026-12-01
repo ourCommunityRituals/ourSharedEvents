@@ -1,0 +1,15 @@
+info:
+  name: Deletion request, end to end (OSE-1800)
+  type: folder
+request: {}
+docs: |-
+  The drill an operator follows when someone asks us to delete their data.
+  A made-up person registers for a made-up event (seq 12). The platform actor
+  exports what is held (seq 20: the name and email come back), erases by email
+  (seq 30: counts and a job id, never the email), exports again (seq 40: nothing
+  held), and reads the event's report (seq 50: counts only, no name and no
+  email). The run archives the event (seq 90).
+
+  The person is made up per run (a .invalid address). Platform actor only, the
+  CI Access service token; no brand token is needed, so every request runs.
+  Mock-layer twin: the data-subject specs in workers/oursharedevents/tests.

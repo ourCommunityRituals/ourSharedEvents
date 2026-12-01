@@ -1,0 +1,27 @@
+info:
+  name: "OSE-1800 | cleanup | 90 the placement is removed"
+  type: http
+  seq: 90
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v2/admin/poster-deployments/{{brandScopePosterId}}"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        test('OSE-1800 cleanup: placement removed', function () { expect(res.getStatus()).to.be.below(300); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

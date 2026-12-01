@@ -1,0 +1,34 @@
+info:
+  name: "OSE-1800 | drill | 40 the export now holds nothing"
+  type: http
+  seq: 40
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/data-subject/export"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: "{\"email\": \"{{drillEmail}}\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        const d = b.data || {};
+        test('OSE-1800 drill 40: nothing is held for the person', function () { expect(res.getStatus()).to.eql(200); expect((d.registrations || []).length).to.eql(0); expect((d.event_email_signups || []).length).to.eql(0); expect((d.updates_list || []).length).to.eql(0); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
