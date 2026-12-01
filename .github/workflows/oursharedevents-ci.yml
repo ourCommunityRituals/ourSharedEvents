@@ -1529,9 +1529,11 @@ jobs:
             # for api, 563 and 0 for pages; the floor sits about 9% under that.
             # Raising it is routine; lowering it is a reviewed change.
             # OSE-1800: 61 skipped on main 2026-11-30, plus the 9 brand-actor requests
-            # of folder 40, which log NOT RUN until the CI brand token is set.
+            # of folder 40, which log NOT RUN until the CI brand token is set. With the
+            # voting folders off (a supported mode) the count reaches about 80, so the
+            # ceiling is 85. Raising it is a reviewed change.
             min_cases: 2200
-            max_skipped: 75
+            max_skipped: 85
           - section: pages
             label: 'T2: Bruno Pages contract'
             collection: bruno/ose-pages
