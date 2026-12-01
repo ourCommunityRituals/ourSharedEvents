@@ -1528,8 +1528,10 @@ jobs:
             # green runs of 2026-11-19 counted 2418 cases and 53 skipped requests
             # for api, 563 and 0 for pages; the floor sits about 9% under that.
             # Raising it is routine; lowering it is a reviewed change.
+            # OSE-1800: 61 skipped on main 2026-11-30, plus the 9 brand-actor requests
+            # of folder 40, which log NOT RUN until the CI brand token is set.
             min_cases: 2200
-            max_skipped: 70
+            max_skipped: 75
           - section: pages
             label: 'T2: Bruno Pages contract'
             collection: bruno/ose-pages

@@ -12,7 +12,7 @@ docs: |-
   The run archives the event and removes the sponsor and placement (seq 90 to 92).
 
   The brand actor needs the CI brand service token (OSE-1800). Until the owner
-  sets it up, seq 20 to 32 log NOT RUN and record no passing test; only the
+  sets it up, seq 20 to 28 log NOT RUN and record no passing test; only the
   setup and cleanup run.
 
   Mock-layer twin: the brand matrix in workers/oursharedevents/tests.

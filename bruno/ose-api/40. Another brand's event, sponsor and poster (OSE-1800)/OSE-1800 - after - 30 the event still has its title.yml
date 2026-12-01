@@ -15,14 +15,6 @@ http:
 
 runtime:
   scripts:
-    - type: before-request
-      code: |-
-        // OSE-1800: the CI brand actor (a brand admin of ci-brand, never platform).
-        // Inert until the owner sets the token. Until then: NOT RUN, no passing test.
-        if (!bru.getEnvVar('ciBrandClientId') || !bru.getEnvVar('ciBrandClientSecret')) {
-          console.log('NOT RUN (OSE-1800 setup pending): no CI brand service token configured');
-          bru.runner.skipRequest();
-        }
     - type: after-response
       code: |-
         const it = (res.getBody().items || []).find(function (i) { return i.id === bru.getVar('brandScopeEventId'); });
