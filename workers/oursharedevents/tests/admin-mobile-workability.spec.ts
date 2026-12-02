@@ -48,19 +48,21 @@ describe('OSE-294 admin mobile workability — API layer', () => {
     expect(mediaBlock).toMatch(/header\s+h1\s*\{[^}]*align-items:\s*flex-start/);
   });
 
-  test('OSE-294 | API | GET /admin (mobile media query) | events table converts to card layout', async () => {
+  test('OSE-294 | API | GET /admin (any) | Your events are the same cards as /events, with their buttons', async () => {
     const html = await fetchAdminHtml();
-    const mediaBlock = extractMediaBlock(html, 768);
-    // The 6-col events-table must collapse: thead hidden, tr becomes
-    // a stacked card, each td becomes a labeled row.
-    expect(mediaBlock).toMatch(/table\.events-table\s+thead\s*\{[^}]*display:\s*none/);
-    expect(mediaBlock).toMatch(/table\.events-table\s+tr\s*\{[^}]*display:\s*block/);
-    expect(mediaBlock).toMatch(/table\.events-table\s+td\s*\{[^}]*display:\s*block/);
-    // The td::before pseudo-element pulls from data-label so each row
-    // remains identifiable without the thead.
-    expect(mediaBlock).toMatch(
-      /table\.events-table\s+td::before\s*\{[^}]*content:\s*attr\(data-label\)/
+    // Owner 2026-11-29: one card everywhere. The shared card and button-row
+    // styles (lib/event-list.ts) are placed into the page, never copied.
+    expect(html).not.toContain('/*OCR_ADMIN_CARD_CSS*/');
+    expect(html).toMatch(/\.event-card\s*\{[^}]*display:\s*flex/);
+    expect(html).toMatch(/\.event-card \.amap-acts\s*\{[^}]*display:\s*grid/);
+    // The list stacks one card per row, so nothing scrolls sideways on a phone.
+    expect(html).toMatch(
+      /\.events-table \.view-list\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/
     );
+    // Each event renders as a card with a Manage button, not a table row.
+    expect(html).toContain('class="event-card clickable-row"');
+    expect(html).toContain('<div class="amap-acts" data-testid="event-preview">');
+    expect(html).not.toContain('<table class="events-table"');
   });
 
   test('OSE-294 | API | GET /admin (mobile media query) | sponsors table converts to card layout', async () => {
@@ -76,16 +78,11 @@ describe('OSE-294 admin mobile workability — API layer', () => {
     expect(mediaBlock).toMatch(/td\[data-label="Actions"\]::before\s*\{[^}]*content:\s*''/);
   });
 
-  test('OSE-294 | API | GET /admin (any) | events-table td cells carry data-label attributes', async () => {
+  test('OSE-294 | API | GET /admin (any) | each event card names its parts by test id', async () => {
     const html = await fetchAdminHtml();
-    // Each td in the events table must declare its label so the mobile
-    // card layout can render `Name: Empty Bottle` instead of just
-    // `Empty Bottle` (no longer paired with a header row).
-    expect(html).toContain('data-label="Name"');
-    expect(html).toContain('data-label="Date"');
-    expect(html).toContain('data-label="Venue"');
-    expect(html).toContain('data-label="Status"');
-    expect(html).toContain('data-label="Event type"');
+    for (const id of ['event-name', 'event-date', 'event-venue', 'event-status', 'event-type']) {
+      expect(html).toContain(`data-testid="${id}"`);
+    }
   });
 
   test('OSE-294 | API | GET /admin (any) | sponsors-table td cells carry data-label attributes', async () => {
@@ -105,18 +102,13 @@ describe('OSE-294 admin mobile workability — API layer', () => {
     expect(mediaBlock).toMatch(/main\s*\{[^}]*padding:\s*0\s+\.75rem/);
   });
 
-  test('OSE-294 | API | GET /admin (mobile media query) | internal-id column stays hidden by default in card mode', async () => {
+  test('OSE-294 | API | GET /admin (any) | internal id stays hidden by default on each card', async () => {
     const html = await fetchAdminHtml();
-    const mediaBlock = extractMediaBlock(html, 768);
     // Per OSE-R-005, internal IDs are hidden behind the "Show internal
     // IDs" toggle. The mobile card layout must preserve that — the
     // toggle still controls visibility when checked.
-    expect(mediaBlock).toMatch(
-      /table\.events-table\s+td\.col-internal-id\s*\{[^}]*display:\s*none/
-    );
-    expect(mediaBlock).toMatch(
-      /table\.events-table\.show-internal-ids\s+td\.col-internal-id\s*\{[^}]*display:\s*block/
-    );
+    expect(html).toContain('.events-table .col-internal-id { display: none; }');
+    expect(html).toContain('.events-table.show-internal-ids .col-internal-id { display: inline; }');
   });
 
   test('OSE-294 | API | GET /admin (mobile media query) | form rows stack on a phone', async () => {
@@ -143,13 +135,12 @@ describe('OSE-585 — TL-049: mobile workability conformance gate', () => {
   });
 
   // @born-red TL-049 | method: historical-ci-failure | date: 2026-08-03
-  test('admin page events table has mobile card layout (display:block on tr/td)', async () => {
+  test('admin page events list is one card per row (no table to scroll sideways)', async () => {
     const html = await fetchAdminHtml();
-    const mediaBlock = extractMediaBlock(html, 768);
     expect(
-      mediaBlock,
-      'events-table tr must display:block in mobile (card layout prevents horizontal scroll)'
-    ).toMatch(/table\.events-table\s+tr\s*\{[^}]*display:\s*block/);
+      html,
+      'the events list stacks cards in one column, so a phone never scrolls sideways'
+    ).toMatch(/\.events-table \.view-list\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
   });
 
   test('admin page has at least one data-label attribute (touch-friendly card labeling)', async () => {

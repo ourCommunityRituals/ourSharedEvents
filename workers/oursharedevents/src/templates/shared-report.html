@@ -1202,6 +1202,41 @@
           )
           .join('');
 
+        // OSE-629: the corridor card. A withheld value reads in words, never as a
+        // bare dash or 0 (AGENTS.md invariant 2). The builder files each withheld
+        // part under its own field (corridor_density.this_event_count,
+        // corridor_density.baseline_30d / _90d), so each part is looked up by it.
+        // A link whose depth does not carry the section (locked) is sent no
+        // corridor_density at all: the card stays empty, as before, and the
+        // locked group at the end says where it is (shared-report-locked-sections).
+        const cdLocked = !report.corridor_density;
+        const cd = report.corridor_density || {};
+        const countWithheld = suppressionByField.has('corridor_density.this_event_count');
+        const corridorCount = cdLocked
+          ? '—'
+          : cd.this_event_count != null
+            ? fmtInt(cd.this_event_count) + orMore(report.scans_at_least)
+            : countWithheld
+              ? esc(oseFewerThan(5, 'scans at any poster in any hour'))
+              : 'Not available';
+        // A ratio of a withheld count is withheld too (DS-01), so it is not shown.
+        const corridorRatio = (n) => (cdLocked ? '—' : n == null ? 'Not shown' : fmtRatio(n));
+        // The baseline under each ratio: the published (floored, rounded) window.
+        const corridorBaseline = (days, n) => {
+          const field = 'corridor_density.baseline_' + days + 'd';
+          if (n != null)
+            return (
+              '<p class="report-note" data-testid="corridor-density-baseline-' +
+              esc(days) +
+              'd">Baseline: ' +
+              fmtInt(n) +
+              ' scans in this corridor, same weekday and hour, last ' +
+              days +
+              ' days.</p>'
+            );
+          return suppressionNote(field);
+        };
+
         content.innerHTML =
           '<article class="signed-link-report" data-testid="signed-link-report-article">' +
           '<header class="signed-link-report-header" data-testid="signed-link-report-header">' +
@@ -1222,16 +1257,18 @@
           '</div>' +
           '<div class="stat-card" data-testid="signed-link-corridor-density">' +
           '<dl class="stat-dl"><dt>Corridor Scans</dt><dd data-testid="corridor-density-count">' +
-          fmtInt(report.corridor_density && report.corridor_density.this_event_count) +
-          orMore(report.scans_at_least) +
+          corridorCount +
           '</dd></dl>' +
           '<dl class="stat-dl"><dt>vs 30d Baseline</dt><dd data-testid="corridor-density-ratio-30d">' +
-          fmtRatio(report.corridor_density && report.corridor_density.density_ratio_30d) +
+          corridorRatio(cd.density_ratio_30d) +
           '</dd></dl>' +
+          corridorBaseline('30', cd.baseline_30d) +
           '<dl class="stat-dl"><dt>vs 90d Baseline</dt><dd data-testid="corridor-density-ratio-90d">' +
-          fmtRatio(report.corridor_density && report.corridor_density.density_ratio_90d) +
+          corridorRatio(cd.density_ratio_90d) +
           '</dd></dl>' +
+          corridorBaseline('90', cd.baseline_90d) +
           suppressionNote('corridor_density') +
+          suppressionNote('corridor_density.this_event_count') +
           '</div>' +
           '</section>' +
           // OSE-628 INT-01 — corridor_map hex map. The SVG is generated server-

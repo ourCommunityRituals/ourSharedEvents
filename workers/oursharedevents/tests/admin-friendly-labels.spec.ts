@@ -101,12 +101,9 @@ describe('OSE-R-005 admin friendly labels — API layer', () => {
     // The ID column header AND cells must carry the toggle class so the
     // CSS default-hide kicks in. data-testid="event-id" stays on the cell
     // so support tooling can still read the value via a query.
-    expect(html).toMatch(/<th class="col-internal-id"[^>]*>ID<\/th>/);
-    // Note: attribute order between class / data-label / data-testid is
-    // template-author choice; OSE-294 added data-label="ID" for mobile
-    // card-layout. Assert presence of all 3 attributes within one td tag
-    // rather than a specific substring order.
-    expect(html).toMatch(/<td[^>]*class="col-internal-id"[^>]*data-testid="event-id"[^>]*>/);
+    // Owner 2026-11-29: each event is a card; the id sits on the card's
+    // status line and carries the toggle class.
+    expect(html).toMatch(/<span[^>]*class="col-internal-id"[^>]*data-testid="event-id"[^>]*>/);
   });
 
   test('OSE-R-005 | API | GET /admin (any visitor) | "Show internal IDs" toggle is rendered and OFF by default', async () => {
@@ -118,10 +115,8 @@ describe('OSE-R-005 admin friendly labels — API layer', () => {
     expect(html).toMatch(/<input[^>]*type="checkbox"[^>]*data-testid="show-internal-ids-toggle"/);
     // CSS default rule must hide the column when the table does NOT have
     // the .show-internal-ids class.
-    expect(html).toContain('table.events-table .col-internal-id { display: none; }');
-    expect(html).toContain(
-      'table.events-table.show-internal-ids .col-internal-id { display: table-cell; }'
-    );
+    expect(html).toContain('.events-table .col-internal-id { display: none; }');
+    expect(html).toContain('.events-table.show-internal-ids .col-internal-id { display: inline; }');
   });
 
   test('OSE-R-005 | API | GET /admin (any visitor) | events table Event type cell uses event_type_name/id, never raw phase text', async () => {
@@ -133,7 +128,10 @@ describe('OSE-R-005 admin friendly labels — API layer', () => {
 
   test('OSE-R-005 | API | GET /admin (any visitor) | events table header uses "Event type" not "Phase"', async () => {
     const html = await fetchAdminHtml();
-    expect(html).toMatch(/<th[^>]*>Event type<\/th>/);
+    // The card shows the event's type by name, beside its status.
+    expect(html).toMatch(
+      /<span data-testid="event-type"[^>]*> &middot; \$\{safeTypeLabel\}<\/span>/
+    );
     expect(html).not.toContain('<th>Phase</th>');
   });
 

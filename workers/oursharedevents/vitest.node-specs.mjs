@@ -21,6 +21,8 @@ export const NODE_SPECS = [
   'tests/booth-counts.spec.ts',
   // Stamp passport (owner 2026-11-28): setting, card and the no-request script (pure lib)
   'tests/passport.spec.ts',
+  // OSE-530 — knockout brackets: seeding, byes, advance and undo, pools to Gold/Silver (pure lib)
+  'tests/brackets.spec.ts',
   'tests/event-partners.spec.ts',
   // OSE-2004 — no stall leaves for BigQuery (row guard + exporter sources)
   'tests/booth-export-boundary.spec.ts',
@@ -122,6 +124,8 @@ export const NODE_SPECS = [
   // OSE-1656 — a withheld count reads "Fewer than 5" on every page, from one
   // source (jsdom + the source tree; no runtime)
   'tests/withheld-count-words.spec.ts',
+  // OSE-629 — the corridor card draws withheld parts in words (jsdom; no runtime)
+  'tests/corridor-density-ratios.spec.ts',
   'tests/as-display-public-admin.spec.ts',
   'tests/briefing.spec.ts',
   'tests/color-contrast.spec.ts',
@@ -222,6 +226,7 @@ export const NODE_SPECS = [
   // The check a cut archive passes before it is loaded into R2
   // (scripts/street-map-archive/check.ts), over in-memory archives.
   'tests/street-map-archive-check.spec.ts',
+  'tests/map-regions.spec.ts',
   'tests/map-zoom.spec.ts',
   // OSE-2150: the map's frame and centres are the cells', nothing finer.
   'tests/map-georef-cell-only.spec.ts',
@@ -295,6 +300,7 @@ export const NODE_SPECS = [
   // TV display pane rotation (ported from the GAS display's rotation engine):
   // the pure engine with fake timers + the display.html script run in jsdom
   // with a stubbed fetch; no cloudflare:test / D1.
+  'tests/display-league-board.spec.ts',
   'tests/display-pane-rotation.spec.ts',
   // TV display settings (order, seconds per screen, league links) — pure over
   // lib/event-settings.ts.

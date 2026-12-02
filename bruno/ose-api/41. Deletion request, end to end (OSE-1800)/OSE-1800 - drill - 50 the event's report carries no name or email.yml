@@ -1,0 +1,28 @@
+info:
+  name: "OSE-1800 | drill | 50 the event's report carries no name or email"
+  type: http
+  seq: 50
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/admin/events/{{drillEventId}}/dashboard"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const s = JSON.stringify(res.getBody() || {});
+        test('OSE-1800 drill 50: the report reads, with no name and no email', function () { expect(res.getStatus()).to.eql(200); expect(s).to.not.contain('Drill Person Synthetic'); expect(s).to.not.contain(bru.getVar('drillEmail')); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -164,9 +164,10 @@ describe('A11Y-6: .clickable-row is keyboard accessible', () => {
     expect(body).toContain("document.addEventListener('keydown'");
     expect(body).toContain("ev.key !== 'Enter' && ev.key !== ' '");
     expect(body).toContain('[data-action][role="button"]');
-    // the rows themselves carry the opt-in
+    // Owner 2026-11-29: each event is a card, and its way in is a real
+    // <button> (Manage), which Enter and Space press with no help.
     expect(body).toContain('data-action="event-select"');
-    expect(body).toMatch(/data-action="event-select"[^>]*role="button"/);
+    expect(body).toMatch(/<button type="button" class="cta" \$\{sel\}[^>]*>Manage<\/button>/);
   });
 
   test('admin page has .clickable-row:focus-visible CSS', async () => {

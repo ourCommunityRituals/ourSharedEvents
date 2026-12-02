@@ -1,18 +1,18 @@
--- Larkspur practice neighborhood tavern — staging fixture (test account, owner 2026-11-27).
+-- Reciprocity practice neighborhood tavern — staging fixture (test account, owner 2026-11-27).
 --
 -- A practice account shaped like a neighborhood bar that runs its own nights:
 -- monthly trivia and karaoke, live music, a pinball league and bocce on the
 -- patio, a holiday craft fair, and charity nights with local causes. Same
--- pattern as the Meadowlark and Lakeside practice trees: stand-in names for
+-- pattern as the Common Good and All of Us practice trees: stand-in names for
 -- practice on staging only; no real business is named here. Which prospect it
 -- stands in for is kept off this public repository.
 --
---   larkspur-tavern          the bar itself (runs its seasonal specials)
---    ├── larkspur-nights     trivia, karaoke and live music
---    ├── larkspur-leagues    the pinball league and patio bocce
---    └── larkspur-giving     charity nights and donation drives
+--   reciprocity-house          the bar itself (runs its seasonal specials)
+--    ├── reciprocity-nights     trivia, karaoke and live music
+--    ├── reciprocity-leagues    the pinball league and patio bocce
+--    └── reciprocity-giving     charity nights and donation drives
 --
--- A member of larkspur-tavern reaches all four brands (lib/brand-tree.ts); a
+-- A member of reciprocity-house reaches all four brands (lib/brand-tree.ts); a
 -- member of one venture reaches only that venture. Who is a member is the
 -- owner's STAGING_TESTERS setting, never this file.
 --
@@ -32,20 +32,24 @@
 -- agent hash.
 --
 -- Applied by CI on staging only, after T1 has run the migrations:
---   node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/larkspur-tavern-seed.sql
+--   node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/reciprocity-house-seed.sql
 -- Idempotent: every row is an upsert keyed on its fixed id or brand.
 
-INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('larkspur-nights', 'larkspur-tavern')
-ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'larkspur-tavern';
-INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('larkspur-leagues', 'larkspur-tavern')
-ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'larkspur-tavern';
-INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('larkspur-giving', 'larkspur-tavern')
-ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'larkspur-tavern';
+-- Renamed 30 Nov 2026 (owner's name pick). Events and venues keep their ids, so
+-- the upserts below move them to the new brands; the old tree rows go here.
+DELETE FROM brand_parents WHERE brand_id IN ('larkspur-nights', 'larkspur-leagues', 'larkspur-giving');
+
+INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('reciprocity-nights', 'reciprocity-house')
+ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'reciprocity-house';
+INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('reciprocity-leagues', 'reciprocity-house')
+ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'reciprocity-house';
+INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('reciprocity-giving', 'reciprocity-house')
+ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'reciprocity-house';
 
 -- The bar, a venue the parent owns. Every event below is held there.
 INSERT INTO venues (id, brand_id, name) VALUES
-  ('ven_1a45b0e7a7e000000000000000000001', 'larkspur-tavern', 'Larkspur Tavern')
-ON CONFLICT(id) DO UPDATE SET brand_id = 'larkspur-tavern', name = 'Larkspur Tavern';
+  ('ven_1a45b0e7a7e000000000000000000001', 'reciprocity-house', 'Reciprocity Public House')
+ON CONFLICT(id) DO UPDATE SET brand_id = 'reciprocity-house', name = 'Reciprocity Public House';
 
 -- The events. One upsert shape for all: (id, brand, title, start, end, type, cover).
 -- event_type_id is the nearest type in event_type_registry; gaps are listed in
@@ -53,47 +57,47 @@ ON CONFLICT(id) DO UPDATE SET brand_id = 'larkspur-tavern', name = 'Larkspur Tav
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone,
                     data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
 VALUES
-  -- larkspur-nights
-  ('lks-trivia-nov-2026', 'larkspur-nights', 'First Wednesday trivia (free, prizes for the top three teams)',
+  -- reciprocity-nights
+  ('lks-trivia-nov-2026', 'reciprocity-nights', 'First Wednesday trivia (free, prizes for the top three teams)',
    'lks-trivia-nov-2026', 'active', 0, '2026-11-04', '2026-11-04', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-ent-trivia',
    '/api/v2/uploads/events/lks-trivia-nov-2026/cover.jpg'),
-  ('lks-trivia-holiday-2027', 'larkspur-nights', 'Holiday movie trivia',
+  ('lks-trivia-holiday-2027', 'reciprocity-nights', 'Holiday movie trivia',
    'lks-trivia-holiday-2027', 'active', 0, '2027-12-15', '2027-12-15', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-ent-trivia',
    '/api/v2/uploads/events/lks-trivia-holiday-2027/cover.jpg'),
-  ('lks-karaoke-2027', 'larkspur-nights', 'Monthly karaoke night',
+  ('lks-karaoke-2027', 'reciprocity-nights', 'Monthly karaoke night',
    'lks-karaoke-2027', 'active', 0, '2027-01-20', '2027-01-20', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-ent-karaoke',
    '/api/v2/uploads/events/lks-karaoke-2027/cover.jpg'),
-  ('lks-vinyl-night-2027', 'larkspur-nights', 'Vinyl DJ night: punk and new wave',
+  ('lks-vinyl-night-2027', 'reciprocity-nights', 'Vinyl DJ night: punk and new wave',
    'lks-vinyl-night-2027', 'active', 0, '2027-02-13', '2027-02-13', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-art-music',
    '/api/v2/uploads/events/lks-vinyl-night-2027/cover.jpg'),
-  -- larkspur-leagues
-  ('lks-pinball-league-2027', 'larkspur-leagues', 'Pinball league: spring season (2nd and 4th Thursdays)',
+  -- reciprocity-leagues
+  ('lks-pinball-league-2027', 'reciprocity-leagues', 'Pinball league: spring season (2nd and 4th Thursdays)',
    'lks-pinball-league-2027', 'active', 0, '2027-03-11', '2027-05-27', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-ent-gamenight',
    '/api/v2/uploads/events/lks-pinball-league-2027/cover.jpg'),
-  ('lks-bocce-patio-2027', 'larkspur-leagues', 'Patio bocce tournament',
+  ('lks-bocce-patio-2027', 'reciprocity-leagues', 'Patio bocce tournament',
    'lks-bocce-patio-2027', 'active', 0, '2027-06-12', '2027-06-12', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-rec-bocce',
    '/api/v2/uploads/events/lks-bocce-patio-2027/cover.jpg'),
-  -- larkspur-giving
-  ('lks-pantry-drive-2026', 'larkspur-giving', 'Fill the pantry: donation drive night',
+  -- reciprocity-giving
+  ('lks-pantry-drive-2026', 'reciprocity-giving', 'Fill the pantry: donation drive night',
    'lks-pantry-drive-2026', 'active', 0, '2026-10-16', '2026-10-16', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-vol-fooddrive',
    '/api/v2/uploads/events/lks-pantry-drive-2026/cover.jpg'),
-  ('lks-keg-rescue-2027', 'larkspur-giving', 'Drain the keg for an animal rescue',
+  ('lks-keg-rescue-2027', 'reciprocity-giving', 'Drain the keg for an animal rescue',
    'lks-keg-rescue-2027', 'active', 0, '2027-03-26', '2027-03-26', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-fnd-auction',
    '/api/v2/uploads/events/lks-keg-rescue-2027/cover.jpg'),
-  -- larkspur-tavern (the bar's own seasonal specials)
-  ('lks-craft-fair-2027', 'larkspur-tavern', 'Holiday craft fair: local makers and holiday movies',
+  -- reciprocity-house (the bar's own seasonal specials)
+  ('lks-craft-fair-2027', 'reciprocity-house', 'Holiday craft fair: local makers and holiday movies',
    'lks-craft-fair-2027', 'active', 0, '2027-12-11', '2027-12-11', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-mkt-craft',
    '/api/v2/uploads/events/lks-craft-fair-2027/cover.jpg'),
-  ('lks-sweater-bingo-2027', 'larkspur-tavern', 'Ugly sweater bingo',
+  ('lks-sweater-bingo-2027', 'reciprocity-house', 'Ugly sweater bingo',
    'lks-sweater-bingo-2027', 'active', 0, '2027-12-19', '2027-12-19', 'America/Chicago',
    'synthetic', '872664c1affffff', 'ven_1a45b0e7a7e000000000000000000001', 'etr-ent-gamenight',
    '/api/v2/uploads/events/lks-sweater-bingo-2027/cover.jpg')

@@ -81,6 +81,7 @@ import {
   renderEventListError,
   injectEventList,
   injectEventCardCss,
+  injectAdminCardCss,
   PLACE_PANEL_CSS,
   type EventListItem,
   type RenderedEventList,
@@ -3084,7 +3085,7 @@ const SPON_KIND_SLIDER =
 export function handleAdminPage(_env: PagesEnv): Response {
   const res = html(
     injectLegalFooter(
-      ADMIN_HTML.replace(SPON_KIND_MARKER, () => SPON_KIND_SLIDER),
+      injectAdminCardCss(ADMIN_HTML.replace(SPON_KIND_MARKER, () => SPON_KIND_SLIDER)),
       'admin'
     )
   );
@@ -3430,6 +3431,8 @@ export async function handleLandingPage(
       lang,
       zoomHref: (cell: string) => zoom.href(cell),
       zoom: zoom.cell ? { cell: zoom.cell, backHref: zoom.href() } : undefined,
+      regionHref: (cell: string) => zoom.regionHref(cell),
+      region: zoom.region ? { cell: zoom.region, backHref: zoom.regionHref() } : undefined,
       typeCategories,
       mapFirst,
     };

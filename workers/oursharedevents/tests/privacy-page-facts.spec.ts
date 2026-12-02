@@ -65,6 +65,14 @@ describe('privacy page names the anonymous cookie and its real lifetime', () => 
     expect(text).toContain('It lasts one year');
   });
 
+  test('cf_clearance, the edge bot-check cookie, is named as security only (owner ruling 2026-11-30)', async () => {
+    const text = await pageText();
+    expect(text).toContain('<strong>cf_clearance</strong>');
+    expect(text).toContain('a security check only');
+    expect(text).toContain("We don't set it, read it or use it for anything else");
+    expect(text).toContain("The only outside script is our hosting provider's bot check");
+  });
+
   test('no claim that counting stores no personal data at all', async () => {
     expect(await pageText()).not.toContain('no personal data is stored');
   });

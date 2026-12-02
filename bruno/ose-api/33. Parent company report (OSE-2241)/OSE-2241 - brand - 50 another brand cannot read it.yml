@@ -31,7 +31,7 @@ runtime:
         const b = res.getBody() || {};
         test('OSE-2241 rainy: brand: 404', function () {
           expect(res.getStatus()).to.eql(404);
-          expect(JSON.stringify(b)).to.not.contain('Lakeside');
+          expect(JSON.stringify(b)).to.not.contain('All of Us');
         });
 
 settings:

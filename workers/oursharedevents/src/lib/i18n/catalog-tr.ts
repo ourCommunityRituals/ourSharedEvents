@@ -335,6 +335,8 @@ export const tr: Record<MessageKey, string> = {
   'map.areasOne': '{n} mahalle',
   'map.caption':
     '{areas} içinde {events}, her türden, önümüzdeki {days} gün (yukarıdaki filtreler listeyi değiştirir, haritayı değil). Her altıgen birkaç kilometrekaredir, asla bir sokak adresi değil.',
+  'map.captionRegions':
+    'Önümüzdeki {days} günde {events}; birbirine yakın mahalleler gruplandı. İçindeki mahalleleri görmek için bir altıgene dokunun. Yukarıdaki filtreler haritayı ve listeyi daraltır.',
   'map.captionFiltered':
     '{areas} içinde {events}, önümüzdeki {days} gün. Yukarıdaki filtreler haritayı ve listeyi daraltır. Her altıgen birkaç kilometrekaredir, asla bir sokak adresi değil.',
   'map.credit': 'Sokak haritası verileri © {osm} katkıcıları, hazırlayan {protomaps}.',

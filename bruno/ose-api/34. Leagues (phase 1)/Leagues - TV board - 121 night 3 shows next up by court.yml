@@ -1,0 +1,38 @@
+info:
+  name: "Leagues | TV board | night 3 shows next up by court"
+  type: http
+  seq: 121
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v2/events/lakeside-league-night-3/league-board"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: X-OCR-CI
+      value: "{{ocrCiEdgeToken}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        var edge = res.getStatus() === 403 && (res.getHeader('cf-mitigated') || '').length > 0;
+        if (edge) { test('EDGE: the board read was challenged before the Worker ran (OSE-939); nothing below was checked', function () { expect(edge).to.equal(true); }); }
+        if (!edge) {
+          var b = res.getBody() || {};
+          var c = (b.competitions || []).filter(function (x) { return x.name === 'Fall Bar League (practice)'; })[0];
+          test('league board: 200, the practice league next up on three courts at 19:00', function () {
+            expect(res.getStatus()).to.eql(200);
+            expect(c).to.be.an('object');
+            expect(c.next.map(function (m) { return m.court; })).to.eql(['Court 1', 'Court 2', 'Court 3']);
+            expect(c.next[0]).to.include({ a: 'Rolling Thunder', b: 'Backboard Bandits', time: '19:00', score_a: null });
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

@@ -1,25 +1,25 @@
--- Juniper Grove practice village — staging fixture (test account, owner 2026-11-27).
+-- Each Other practice village — staging fixture (test account, owner 2026-11-27).
 --
 -- A practice account shaped like a small village government and the public
 -- bodies around it: village-wide events, a recreation department, a senior
 -- and community services office, an outdoor field and rink, the public
--- library and the local schools. Same pattern as the Lakeside and Meadowlark
+-- library and the local schools. Same pattern as the All of Us and Common Good
 -- practice trees: stand-in names for practice on staging only; no real place
 -- is named here. Which prospect it stands in for is kept off this repository.
 --
---   juniper-village            the village itself (parade, festival, concerts, resale weekend)
---    ├── juniper-recreation    day camp, classes and adult leagues
---    ├── juniper-seniors       luncheons, a 55+ prom, day trips
---    ├── juniper-fields        the outdoor rink and field (skating, pickleball, fun run)
---    ├── juniper-library       storytime, teen gaming, book discussion
---    └── juniper-schools       school concerts and family nights
+--   each-other-village            the village itself (parade, festival, concerts, resale weekend)
+--    ├── each-other-recreation    day camp, classes and adult leagues
+--    ├── each-other-seniors       luncheons, a 55+ prom, day trips
+--    ├── each-other-fields        the outdoor rink and field (skating, pickleball, fun run)
+--    ├── each-other-library       storytime, teen gaming, book discussion
+--    └── each-other-schools       school concerts and family nights
 --
 -- In real life the library and the schools are their own public bodies, not
 -- departments of the village. They sit under the village here so one practice
 -- sign-in shows the whole footprint. For a public body, the body decides what
 -- happens to its data (ADR-023).
 --
--- A member of juniper-village reaches all six brands (lib/brand-tree.ts); a
+-- A member of each-other-village reaches all six brands (lib/brand-tree.ts); a
 -- member of one child reaches only that child. Who is a member is the owner's
 -- STAGING_TESTERS setting, never this file.
 --
@@ -36,7 +36,7 @@
 -- person, device or session. Never apply to production.
 --
 -- Applied by CI on staging only, after T1 has run the migrations:
---   node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/juniper-grove-village-seed.sql
+--   node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/each-other-village-seed.sql
 -- Idempotent: brands, venues and events are upserts keyed on fixed ids; the
 -- practice posters and their scans are cleared and written again.
 
@@ -45,170 +45,174 @@ DELETE FROM scan_placement_events WHERE id LIKE 'jgv-s-%';
 DELETE FROM poster_deployments WHERE id LIKE 'jgv-pd-%';
 
 -- ── the brand tree ──
-INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('juniper-recreation', 'juniper-village')
-ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'juniper-village';
-INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('juniper-seniors', 'juniper-village')
-ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'juniper-village';
-INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('juniper-fields', 'juniper-village')
-ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'juniper-village';
-INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('juniper-library', 'juniper-village')
-ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'juniper-village';
-INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('juniper-schools', 'juniper-village')
-ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'juniper-village';
+-- Renamed 30 Nov 2026 (owner's name pick). Events and venues keep their ids, so
+-- the upserts below move them to the new brands; the old tree rows go here.
+DELETE FROM brand_parents WHERE brand_id IN ('juniper-recreation', 'juniper-seniors', 'juniper-fields', 'juniper-library', 'juniper-schools');
+
+INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('each-other-recreation', 'each-other-village')
+ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'each-other-village';
+INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('each-other-seniors', 'each-other-village')
+ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'each-other-village';
+INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('each-other-fields', 'each-other-village')
+ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'each-other-village';
+INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('each-other-library', 'each-other-village')
+ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'each-other-village';
+INSERT INTO brand_parents (brand_id, parent_brand_id) VALUES ('each-other-schools', 'each-other-village')
+ON CONFLICT(brand_id) DO UPDATE SET parent_brand_id = 'each-other-village';
 
 -- ── the places: four the village owns, one the library owns ──
 INSERT INTO venues (id, brand_id, name) VALUES
-  ('ven_1a9e0e1d0c1b00000000000000000001', 'juniper-village', 'Juniper Grove Village Hall'),
-  ('ven_1a9e0e1d0c1b00000000000000000002', 'juniper-village', 'Juniper Grove Community Center'),
-  ('ven_1a9e0e1d0c1b00000000000000000003', 'juniper-village', 'Circle Park bandshell'),
-  ('ven_1a9e0e1d0c1b00000000000000000004', 'juniper-village', 'Juniper Grove Field and Rink'),
-  ('ven_1a9e0e1d0c1b00000000000000000005', 'juniper-library', 'Juniper Grove Public Library')
+  ('ven_1a9e0e1d0c1b00000000000000000001', 'each-other-village', 'Each Other Village Hall'),
+  ('ven_1a9e0e1d0c1b00000000000000000002', 'each-other-village', 'Each Other Community Center'),
+  ('ven_1a9e0e1d0c1b00000000000000000003', 'each-other-village', 'Circle Park bandshell'),
+  ('ven_1a9e0e1d0c1b00000000000000000004', 'each-other-village', 'Each Other Field and Rink'),
+  ('ven_1a9e0e1d0c1b00000000000000000005', 'each-other-library', 'Each Other Public Library')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, name = excluded.name;
 
 
 -- ── the events ──
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-village-parade', 'juniper-village', 'Independence Day parade and fireworks', 'jgv-village-parade', 'active', 0, '2027-07-02', '2027-07-02', 'America/Chicago', 'demo', '872664c1affffff', NULL, NULL, '/api/v2/uploads/events/practice-art/holiday-train.jpg')
+VALUES ('jgv-village-parade', 'each-other-village', 'Independence Day parade and fireworks', 'jgv-village-parade', 'active', 0, '2027-07-02', '2027-07-02', 'America/Chicago', 'demo', '872664c1affffff', NULL, NULL, '/api/v2/uploads/events/practice-art/holiday-train.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-village-oktoberfest', 'juniper-village', 'Fall festival with music, food and family games', 'jgv-village-oktoberfest', 'active', 0, '2027-10-02', '2027-10-02', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', 'etr-art-cultural', '/api/v2/uploads/events/practice-art/blue-island-mural.jpg')
+VALUES ('jgv-village-oktoberfest', 'each-other-village', 'Fall festival with music, food and family games', 'jgv-village-oktoberfest', 'active', 0, '2027-10-02', '2027-10-02', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', 'etr-art-cultural', '/api/v2/uploads/events/practice-art/blue-island-mural.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-village-concerts', 'juniper-village', 'Sunday concerts in the park', 'jgv-village-concerts', 'active', 0, '2027-06-06', '2027-08-29', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000003', 'etr-art-music', '/api/v2/uploads/events/practice-art/blue-island-mural.jpg')
+VALUES ('jgv-village-concerts', 'each-other-village', 'Sunday concerts in the park', 'jgv-village-concerts', 'active', 0, '2027-06-06', '2027-08-29', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000003', 'etr-art-music', '/api/v2/uploads/events/practice-art/blue-island-mural.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-village-resale', 'juniper-village', 'Village-wide resale weekend', 'jgv-village-resale', 'active', 0, '2027-09-11', '2027-09-12', 'America/Chicago', 'demo', '872664c18ffffff', NULL, 'etr-mkt-flea', '/api/v2/uploads/events/practice-art/storefront-curb.jpg')
+VALUES ('jgv-village-resale', 'each-other-village', 'Village-wide resale weekend', 'jgv-village-resale', 'active', 0, '2027-09-11', '2027-09-12', 'America/Chicago', 'demo', '872664c18ffffff', NULL, 'etr-mkt-flea', '/api/v2/uploads/events/practice-art/storefront-curb.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-village-meeting', 'juniper-village', 'Village board open house', 'jgv-village-meeting', 'active', 0, '2027-03-09', '2027-03-09', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000001', 'etr-civ-forum', '/api/v2/uploads/events/practice-art/city-sidewalk.jpg')
+VALUES ('jgv-village-meeting', 'each-other-village', 'Village board open house', 'jgv-village-meeting', 'active', 0, '2027-03-09', '2027-03-09', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000001', 'etr-civ-forum', '/api/v2/uploads/events/practice-art/city-sidewalk.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-rec-daycamp', 'juniper-recreation', 'Summer day camp (preschool, mini and full day)', 'jgv-rec-daycamp', 'active', 0, '2027-06-14', '2027-08-06', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', NULL, '/api/v2/uploads/events/practice-art/court-reflection.jpg')
+VALUES ('jgv-rec-daycamp', 'each-other-recreation', 'Summer day camp (preschool, mini and full day)', 'jgv-rec-daycamp', 'active', 0, '2027-06-14', '2027-08-06', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', NULL, '/api/v2/uploads/events/practice-art/court-reflection.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-rec-steam', 'juniper-recreation', 'Youth STEAM building class', 'jgv-rec-steam', 'active', 0, '2027-02-06', '2027-03-13', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', NULL, '/api/v2/uploads/events/practice-art/city-sidewalk.jpg')
+VALUES ('jgv-rec-steam', 'each-other-recreation', 'Youth STEAM building class', 'jgv-rec-steam', 'active', 0, '2027-02-06', '2027-03-13', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', NULL, '/api/v2/uploads/events/practice-art/city-sidewalk.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-rec-volleyball', 'juniper-recreation', 'Adult summer volleyball', 'jgv-rec-volleyball', 'active', 0, '2027-06-08', '2027-08-10', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000003', 'etr-rec-volleyball', '/api/v2/uploads/events/practice-art/court-reflection.jpg')
+VALUES ('jgv-rec-volleyball', 'each-other-recreation', 'Adult summer volleyball', 'jgv-rec-volleyball', 'active', 0, '2027-06-08', '2027-08-10', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000003', 'etr-rec-volleyball', '/api/v2/uploads/events/practice-art/court-reflection.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-rec-fitness', 'juniper-recreation', 'Morning fitness in the park', 'jgv-rec-fitness', 'active', 0, '2027-06-07', '2027-08-09', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000003', 'etr-fit-running', '/api/v2/uploads/events/practice-art/court-reflection.jpg')
+VALUES ('jgv-rec-fitness', 'each-other-recreation', 'Morning fitness in the park', 'jgv-rec-fitness', 'active', 0, '2027-06-07', '2027-08-09', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000003', 'etr-fit-running', '/api/v2/uploads/events/practice-art/court-reflection.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-seniors-luncheon', 'juniper-seniors', 'Monthly seniors luncheon with speaker and bingo', 'jgv-seniors-luncheon', 'active', 0, '2027-01-21', '2027-01-21', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', 'etr-soc-dinner', '/api/v2/uploads/events/practice-art/holiday-train.jpg')
+VALUES ('jgv-seniors-luncheon', 'each-other-seniors', 'Monthly seniors luncheon with speaker and bingo', 'jgv-seniors-luncheon', 'active', 0, '2027-01-21', '2027-01-21', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', 'etr-soc-dinner', '/api/v2/uploads/events/practice-art/holiday-train.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-seniors-prom', 'juniper-seniors', 'Prom for adults 55 and over', 'jgv-seniors-prom', 'active', 0, '2027-05-06', '2027-05-06', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', NULL, '/api/v2/uploads/events/practice-art/blue-island-mural.jpg')
+VALUES ('jgv-seniors-prom', 'each-other-seniors', 'Prom for adults 55 and over', 'jgv-seniors-prom', 'active', 0, '2027-05-06', '2027-05-06', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', NULL, '/api/v2/uploads/events/practice-art/blue-island-mural.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-seniors-daytrip', 'juniper-seniors', 'Spring day trip by motor coach', 'jgv-seniors-daytrip', 'active', 0, '2027-04-15', '2027-04-15', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', NULL, '/api/v2/uploads/events/practice-art/passenger-seat.jpg')
+VALUES ('jgv-seniors-daytrip', 'each-other-seniors', 'Spring day trip by motor coach', 'jgv-seniors-daytrip', 'active', 0, '2027-04-15', '2027-04-15', 'America/Chicago', 'demo', '872664c1bffffff', 'ven_1a9e0e1d0c1b00000000000000000002', NULL, '/api/v2/uploads/events/practice-art/passenger-seat.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-fields-skate', 'juniper-fields', 'Open skate at the outdoor rink', 'jgv-fields-skate', 'active', 0, '2027-01-02', '2027-02-28', 'America/Chicago', 'demo', '872664c18ffffff', 'ven_1a9e0e1d0c1b00000000000000000004', NULL, '/api/v2/uploads/events/practice-art/court-reflection.jpg')
+VALUES ('jgv-fields-skate', 'each-other-fields', 'Open skate at the outdoor rink', 'jgv-fields-skate', 'active', 0, '2027-01-02', '2027-02-28', 'America/Chicago', 'demo', '872664c18ffffff', 'ven_1a9e0e1d0c1b00000000000000000004', NULL, '/api/v2/uploads/events/practice-art/court-reflection.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-fields-pickleball', 'juniper-fields', 'Pickleball open play', 'jgv-fields-pickleball', 'active', 0, '2027-05-01', '2027-09-25', 'America/Chicago', 'demo', '872664c18ffffff', 'ven_1a9e0e1d0c1b00000000000000000004', NULL, '/api/v2/uploads/events/practice-art/court-reflection.jpg')
+VALUES ('jgv-fields-pickleball', 'each-other-fields', 'Pickleball open play', 'jgv-fields-pickleball', 'active', 0, '2027-05-01', '2027-09-25', 'America/Chicago', 'demo', '872664c18ffffff', 'ven_1a9e0e1d0c1b00000000000000000004', NULL, '/api/v2/uploads/events/practice-art/court-reflection.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-fields-fun-run', 'juniper-fields', 'Family fun run around the field', 'jgv-fields-fun-run', 'active', 0, '2027-05-22', '2027-05-22', 'America/Chicago', 'demo', '872664c18ffffff', 'ven_1a9e0e1d0c1b00000000000000000004', 'etr-fnd-walkathon', '/api/v2/uploads/events/practice-art/court-reflection.jpg')
+VALUES ('jgv-fields-fun-run', 'each-other-fields', 'Family fun run around the field', 'jgv-fields-fun-run', 'active', 0, '2027-05-22', '2027-05-22', 'America/Chicago', 'demo', '872664c18ffffff', 'ven_1a9e0e1d0c1b00000000000000000004', 'etr-fnd-walkathon', '/api/v2/uploads/events/practice-art/court-reflection.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-library-storytime', 'juniper-library', 'Preschool storytime', 'jgv-library-storytime', 'active', 0, '2027-01-07', '2027-03-25', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000005', 'etr-per-storytime', '/api/v2/uploads/events/practice-art/passenger-seat.jpg')
+VALUES ('jgv-library-storytime', 'each-other-library', 'Preschool storytime', 'jgv-library-storytime', 'active', 0, '2027-01-07', '2027-03-25', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000005', 'etr-per-storytime', '/api/v2/uploads/events/practice-art/passenger-seat.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-library-gaming', 'juniper-library', 'Teen video game tournament', 'jgv-library-gaming', 'active', 0, '2027-03-26', '2027-03-26', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000005', 'etr-ent-gamenight', '/api/v2/uploads/events/practice-art/holiday-train.jpg')
+VALUES ('jgv-library-gaming', 'each-other-library', 'Teen video game tournament', 'jgv-library-gaming', 'active', 0, '2027-03-26', '2027-03-26', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000005', 'etr-ent-gamenight', '/api/v2/uploads/events/practice-art/holiday-train.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-library-bookclub', 'juniper-library', 'Monthly book discussion', 'jgv-library-bookclub', 'active', 0, '2027-02-17', '2027-02-17', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000005', 'etr-lit-bookclub', '/api/v2/uploads/events/practice-art/passenger-seat.jpg')
+VALUES ('jgv-library-bookclub', 'each-other-library', 'Monthly book discussion', 'jgv-library-bookclub', 'active', 0, '2027-02-17', '2027-02-17', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000005', 'etr-lit-bookclub', '/api/v2/uploads/events/practice-art/passenger-seat.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-library-yarn', 'juniper-library', 'Knit and crochet hangout', 'jgv-library-yarn', 'active', 0, '2027-02-24', '2027-02-24', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000005', NULL, '/api/v2/uploads/events/practice-art/storefront-curb.jpg')
+VALUES ('jgv-library-yarn', 'each-other-library', 'Knit and crochet hangout', 'jgv-library-yarn', 'active', 0, '2027-02-24', '2027-02-24', 'America/Chicago', 'demo', '872664c1affffff', 'ven_1a9e0e1d0c1b00000000000000000005', NULL, '/api/v2/uploads/events/practice-art/storefront-curb.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-schools-concert', 'juniper-schools', 'High school winter band concert', 'jgv-schools-concert', 'active', 0, '2027-12-09', '2027-12-09', 'America/Chicago', 'demo', '872664c18ffffff', NULL, 'etr-art-music', '/api/v2/uploads/events/practice-art/holiday-train.jpg')
+VALUES ('jgv-schools-concert', 'each-other-schools', 'High school winter band concert', 'jgv-schools-concert', 'active', 0, '2027-12-09', '2027-12-09', 'America/Chicago', 'demo', '872664c18ffffff', NULL, 'etr-art-music', '/api/v2/uploads/events/practice-art/holiday-train.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,
   venue_canonical_id = NULL, event_correlation_id = NULL;
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, start_date, end_date, timezone, data_class, h3_res7, host_venue_id, event_type_id, cover_image_url)
-VALUES ('jgv-schools-stem', 'juniper-schools', 'Elementary family STEM night', 'jgv-schools-stem', 'active', 0, '2027-04-22', '2027-04-22', 'America/Chicago', 'demo', '872664c1bffffff', NULL, NULL, '/api/v2/uploads/events/practice-art/city-sidewalk.jpg')
+VALUES ('jgv-schools-stem', 'each-other-schools', 'Elementary family STEM night', 'jgv-schools-stem', 'active', 0, '2027-04-22', '2027-04-22', 'America/Chicago', 'demo', '872664c1bffffff', NULL, NULL, '/api/v2/uploads/events/practice-art/city-sidewalk.jpg')
 ON CONFLICT(id) DO UPDATE SET brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   start_date = excluded.start_date, end_date = excluded.end_date, data_class = 'demo', h3_res7 = excluded.h3_res7,
   host_venue_id = excluded.host_venue_id, event_type_id = excluded.event_type_id, cover_image_url = excluded.cover_image_url,

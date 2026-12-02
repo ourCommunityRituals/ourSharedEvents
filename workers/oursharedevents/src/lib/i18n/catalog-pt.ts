@@ -335,6 +335,8 @@ export const pt: Record<MessageKey, string> = {
   'map.areasOne': '{n} bairro',
   'map.caption':
     '{events} em {areas}, de todo tipo, nos próximos {days} dias (os filtros acima mudam a lista, não o mapa). Cada hexágono tem alguns quilômetros quadrados, nunca um endereço.',
+  'map.captionRegions':
+    '{events} nos próximos {days} dias, com bairros próximos agrupados. Toque num hexágono para ver os bairros nele. Os filtros acima restringem o mapa e a lista.',
   'map.captionFiltered':
     '{events} em {areas} nos próximos {days} dias. Os filtros acima restringem o mapa e a lista. Cada hexágono tem alguns quilômetros quadrados, nunca um endereço.',
   'map.credit': 'Dados do mapa de ruas © colaboradores do {osm}, preparados por {protomaps}.',

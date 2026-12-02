@@ -35,7 +35,7 @@
  *   Derived from the templates, so it can never claim an id the app does not
  *   emit. Dynamically-built ids (`data-testid="row-' + id + '"`) are excluded
  *   on purpose: t() would accept one while nothing ever renders it.
- * Generated 2026-11-29 — 878 ids.
+ * Generated 2026-11-30 — 877 ids.
  */
 (function (root, factory) {
   const api = factory();
@@ -43,7 +43,7 @@
   root.OCR_TESTID = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const TESTID = Object.freeze({
-    // admin.html — 649 ids
+    // admin.html — 643 ids
     ADMIN: Object.freeze([
       'add-poster-deployment-toggle',
       'add-sponsor-toggle',
@@ -175,13 +175,6 @@
       'event-timeline-next',
       'event-type',
       'event-venue',
-      'events-col-date',
-      'events-col-id',
-      'events-col-name',
-      'events-col-preview',
-      'events-col-status',
-      'events-col-type',
-      'events-col-venue',
       'events-container',
       'events-count',
       'events-empty',
@@ -284,6 +277,7 @@
       'poster-art-none',
       'poster-art-panel',
       'poster-art-preview',
+      'poster-art-remove',
       'poster-code-copy',
       'poster-code-down',
       'poster-code-error',
@@ -721,8 +715,13 @@
       'public-sponsor-section',
       'public-title',
     ]),
-    // display.html — 56 ids
+    // display.html — 61 ids
     DISPLAY: Object.freeze([
+      'display-board',
+      'display-board-bracket',
+      'display-board-champion',
+      'display-board-name',
+      'display-board-score',
       'display-consent',
       'display-donate-heading',
       'display-empty',

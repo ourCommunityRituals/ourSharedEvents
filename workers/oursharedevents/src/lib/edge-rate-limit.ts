@@ -27,7 +27,9 @@
 // The older limiters stay behind this one as backstops; this layer only adds.
 //
 // FAILS OPEN, like `public-read-limit.ts`: unbound (local dev, tests that do not
-// bind it) or throwing → not limited. A speed bump must never become an outage.
+// bind it) or throwing → not limited. A throw logs EDGE_RATE_LIMIT_FAIL_OPEN; a
+// missing binding in a deployed environment logs EDGE_RATE_LIMIT_UNBOUND once per
+// isolate. A speed bump must never become an outage.
 
 /** The binding's runtime shape (`env.X.limit({ key })`). */
 export interface EdgeRateLimiter {
@@ -39,6 +41,49 @@ export interface EdgeRateLimitEnv {
   PUBLIC_READ_EDGE_LIMITER?: EdgeRateLimiter;
   /** Public form POSTs + self-delete: 60 per 10 s per caller per event (router.ts). */
   FORM_EDGE_LIMITER?: EdgeRateLimiter;
+  /** "staging" or "production" in a deployed Worker (wrangler.toml `[vars]`). */
+  WORKER_ENV?: string;
+}
+
+/** The limiter bindings, by name. */
+export type EdgeLimiterBinding = 'PUBLIC_READ_EDGE_LIMITER' | 'FORM_EDGE_LIMITER';
+
+/** Deployed environments, where every limiter binding is expected to be bound. */
+const DEPLOYED_ENVS = new Set(['staging', 'production']);
+
+/** Bindings already reported unbound in this isolate: one line each, not one per request. */
+const reportedUnbound = new Set<string>();
+
+/** Test seam: forget which bindings were reported, so a test can watch the line again. */
+export function resetEdgeUnboundReports(): void {
+  reportedUnbound.clear();
+}
+
+/**
+ * The one line per binding. Fixed text, chosen from this table: nothing a caller
+ * passes in reaches the log, so the line can never carry a key or an address.
+ */
+const UNBOUND_LINE: Record<EdgeLimiterBinding, string> = {
+  PUBLIC_READ_EDGE_LIMITER: JSON.stringify({
+    type: 'EDGE_RATE_LIMIT_UNBOUND',
+    binding: 'PUBLIC_READ_EDGE_LIMITER',
+  }),
+  FORM_EDGE_LIMITER: JSON.stringify({
+    type: 'EDGE_RATE_LIMIT_UNBOUND',
+    binding: 'FORM_EDGE_LIMITER',
+  }),
+};
+
+/**
+ * A missing binding in a deployed environment still fails open (no limit), but
+ * says so once per isolate, like a throwing one does. Local dev and tests that
+ * do not bind a limiter stay quiet. The line names the binding only.
+ */
+function reportUnbound(binding: EdgeLimiterBinding, workerEnv: string | undefined): void {
+  if (!workerEnv || !DEPLOYED_ENVS.has(workerEnv) || reportedUnbound.has(binding)) return;
+  reportedUnbound.add(binding);
+  const line = UNBOUND_LINE[binding];
+  console.warn(line);
 }
 
 /** The window both bindings use, in seconds. The binding allows only 10 or 60. */
@@ -62,9 +107,13 @@ export function edgeCallerIp(request: Request): string | null {
 /** Has `key` gone past `limiter`'s limit? Fails open. */
 export async function isEdgeLimited(
   limiter: EdgeRateLimiter | undefined,
-  key: string
+  key: string,
+  unbound?: { binding: EdgeLimiterBinding; workerEnv?: string }
 ): Promise<boolean> {
-  if (!limiter) return false;
+  if (!limiter) {
+    if (unbound) reportUnbound(unbound.binding, unbound.workerEnv);
+    return false;
+  }
   try {
     const { success } = await limiter.limit({ key });
     return !success;

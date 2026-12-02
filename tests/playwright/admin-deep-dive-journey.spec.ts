@@ -19,6 +19,15 @@ const MIN_TOUCH = 44;
 
 test.describe.configure({ mode: 'serial' });
 
+// The admin list opens Soonest first (owner, 2026-11-28). This spec finds a
+// just-seeded event on page one, which only newest-created order promises.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (location.pathname.startsWith('/admin'))
+      sessionStorage.setItem('ose_events_sort', 'created');
+  });
+});
+
 const title = `Deep dive ${Date.now().toString(36)}`;
 let eventId = '';
 

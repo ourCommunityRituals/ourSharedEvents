@@ -30,8 +30,8 @@ export const TITLE_PREFIX = 'Daily walkthrough';
 
 /**
  * The three tiers. `brand` is a practice account already on staging (stand-in
- * names, bruno/fixtures): Meadowlark is the circus school, Larkspur the
- * neighborhood tavern, Lakeside the bocce company (owner, 2026-11-28: use the
+ * names, bruno/fixtures): Common Good is the circus school, Reciprocity the
+ * neighborhood tavern, All of Us the bocce company (owner, 2026-11-28: use the
  * practice accounts, in the six-node area). `town` is a test-area node from
  * stock/nodes.json. `sponsorTier` is sponsors.tier: bronze is the base (local)
  * rung, gold mid, title premium (lib/sponsor-allocation.ts SOV_TIER_MAP).
@@ -46,7 +46,7 @@ export const TIERS = Object.freeze([
   Object.freeze({
     id: 'local',
     label: 'Local',
-    brand: 'meadowlark-classes',
+    brand: 'common-good-classes',
     town: 'evergreen-park',
     sponsorTier: 'bronze',
     sponsorName: 'Corner Bakery',
@@ -57,7 +57,7 @@ export const TIERS = Object.freeze([
   Object.freeze({
     id: 'anchor',
     label: 'Anchor',
-    brand: 'larkspur-nights',
+    brand: 'reciprocity-nights',
     town: 'blue-island',
     sponsorTier: 'gold',
     sponsorName: 'Hardware & Supply',
@@ -82,6 +82,59 @@ export const TIERS = Object.freeze([
 export const FLOOR = 5;
 /** Phones that scan the QR: exactly the floor, so the report shows a number. */
 export const SCANS = FLOOR;
+
+/**
+ * The guest's languages for the language walk (owner, 2026-11-30: the three
+ * flows also run in languages other than English, one of them right to left).
+ * Four is enough: if three or four work, the rest of the 22 do (same catalog,
+ * same layer). `dir` is what the page must say; it is the layer's own table
+ * (workers/oursharedevents/src/lib/i18n/languages.ts DIRECTION).
+ */
+export const GUEST_LANGS = Object.freeze([
+  Object.freeze({ lang: 'es', dir: 'ltr', name: 'Spanish' }),
+  Object.freeze({ lang: 'ar', dir: 'rtl', name: 'Arabic' }),
+  Object.freeze({ lang: 'zh-hans', dir: 'ltr', name: 'Simplified Chinese' }),
+  Object.freeze({ lang: 'hi', dir: 'ltr', name: 'Hindi' }),
+]);
+
+/** Which languages a run walks: 'all', 'none', or a comma list of tags from GUEST_LANGS. */
+export function langsFor(choice) {
+  const c = String(choice ?? 'all')
+    .trim()
+    .toLowerCase();
+  if (c === 'none' || c === 'off' || c === 'en') return [];
+  if (c === 'all' || c === '') return [...GUEST_LANGS];
+  return c.split(',').map((tag) => {
+    const l = GUEST_LANGS.find((x) => x.lang === tag.trim());
+    if (!l)
+      throw new Error(`walkthrough: unknown language "${tag}" (all, none, es, ar, zh-hans, hi)`);
+    return l;
+  });
+}
+
+/**
+ * Reads one guest page for the language walk: its `<html lang dir>` against the
+ * language it was asked for, and the links that leave it for another page of
+ * ours without the language. `links` are the hrefs of the page's own anchors
+ * with their `hreflang` marker (the language menu leads to other languages on
+ * purpose). Files, the API and the pages not yet on the language layer (the
+ * poster, /privacy) are not counted: they are the named gaps, not hidden.
+ */
+export function judgeLanguagePage({ lang, dir }, page) {
+  const problems = [];
+  if (page.htmlLang !== lang) problems.push(`html lang is "${page.htmlLang}", not "${lang}"`);
+  if (page.htmlDir !== dir) problems.push(`html dir is "${page.htmlDir}", not "${dir}"`);
+  const notPage = /^\/(ui\.css|flags\/|api\/)|\.(?:svg|png|ico|js|css|ics|json|webmanifest)$/;
+  const notOnLayer = [/^\/privacy$/, /^\/events\/[^/]+\/poster$/];
+  const dropped = (page.links || [])
+    .filter((l) => !l.hreflang && typeof l.href === 'string' && l.href.startsWith('/'))
+    .map((l) => l.href.split(/[?#]/)[0])
+    .filter((path) => !notPage.test(path) && !notOnLayer.some((re) => re.test(path)))
+    .filter((path) => path !== `/${lang}` && !path.startsWith(`/${lang}/`));
+  if (dropped.length)
+    problems.push(`links that drop the language: ${[...new Set(dropped)].join(', ')}`);
+  return { ok: problems.length === 0, problems };
+}
 
 /** Which tiers a run walks: 'all' or one tier id. */
 export function tiersFor(choice) {

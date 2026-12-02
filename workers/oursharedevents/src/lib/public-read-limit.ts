@@ -138,7 +138,10 @@ export async function isPublicReadLimited(
   if (
     ip &&
     max <= PUBLIC_READ_MAX &&
-    (await isEdgeLimited(env.PUBLIC_READ_EDGE_LIMITER, `${scope}:${ip}`))
+    (await isEdgeLimited(env.PUBLIC_READ_EDGE_LIMITER, `${scope}:${ip}`, {
+      binding: 'PUBLIC_READ_EDGE_LIMITER',
+      workerEnv: env.WORKER_ENV,
+    }))
   ) {
     return true;
   }

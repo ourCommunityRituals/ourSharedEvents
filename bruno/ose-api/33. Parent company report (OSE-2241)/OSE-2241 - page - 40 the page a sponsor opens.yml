@@ -28,7 +28,7 @@ runtime:
           expect(html).to.not.contain('<script');
         });
         test('OSE-2241 page: the parent by name, one h1, the footprint drawn', function () {
-          expect(html).to.contain('Lakeside Bocce Co.');
+          expect(html).to.contain('All of Us Bocce Co.');
           expect((html.match(/<h1[\s>]/g) || []).length).to.eql(1);
           expect(html).to.contain('<svg class="fp-map"');
           expect(html).to.contain('Includes practice data');

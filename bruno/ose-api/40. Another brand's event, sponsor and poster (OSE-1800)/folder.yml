@@ -1,0 +1,18 @@
+info:
+  name: Another brand's event, sponsor and poster (OSE-1800)
+  type: folder
+request: {}
+docs: |-
+  Brand isolation on staging for the three admin objects that sit under an
+  event: the event, a sponsor and a poster placement. The platform actor makes
+  one synthetic object of each in the staging test brand (seq 10 to 12). The CI
+  brand actor, an admin of another brand, then reads, changes and deletes each
+  (seq 20 to 28); every one must answer 404, never 403 and never the object.
+  The platform actor reads them back (seq 30 to 32) and nothing has changed.
+  The run archives the event and removes the sponsor and placement (seq 90 to 92).
+
+  The brand actor needs the CI brand service token (OSE-1800). Until the owner
+  sets it up, seq 20 to 28 log NOT RUN and record no passing test; only the
+  setup and cleanup run.
+
+  Mock-layer twin: the brand matrix in workers/oursharedevents/tests.

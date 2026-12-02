@@ -52,7 +52,9 @@ describe('OSE-668 — events grouped into a brand tree', () => {
 
   test('the group header is keyboard-operable and styled without inline styles', async () => {
     const html = await fetchAdminHtml();
-    expect(html).toContain('tr.brand-group-header');
+    // Owner 2026-11-29: the list is cards, so the header is a div, not a row.
+    expect(html).toMatch(/\.brand-group-header \{[^}]*min-height: 44px/);
+    expect(html).toContain('.brand-group-header:focus-visible');
     expect(html).toContain('.brand-count-pill');
     // keyboard: Enter/Space activates the header. OSE-1239 moved this from an
     // inline onkeydown (refused by the nonce CSP, so it never fired) to the

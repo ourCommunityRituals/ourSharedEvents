@@ -67,6 +67,22 @@ describe('events list — lifecycle filters, only-mine, show more', () => {
     expect(html).toContain('data-testid="events-filter-mine"');
   });
 
+  test('Only mine and Soonest first start on, and only an explicit off turns them off (owner, 2026-11-28)', async () => {
+    const html = await adminHtml();
+    expect(html).toMatch(/data-testid="events-filter-mine" checked/);
+    expect(html).toMatch(/data-testid="events-sort-upcoming" checked/);
+    expect(html).toContain("window._oseList = { status: 'all', mine: true, sort: 'upcoming'");
+    expect(html).toContain("sessionStorage.getItem('ose_events_mine') === '0'");
+    expect(html).toContain("sessionStorage.getItem('ose_events_sort') === 'created'");
+  });
+
+  test('the filter row is compact: status chips on one scrolling line, toggles as pills', async () => {
+    const html = await adminHtml();
+    expect(html).toMatch(/\.events-filter-status, \.events-filter-opts \{[^}]*overflow-x: auto/);
+    expect(html).toMatch(/\.events-filter-chip \{[^}]*flex: 0 0 auto/);
+    expect(html).toMatch(/\.events-filter-toggle:has\(input:checked\)/);
+  });
+
   test('pagination is exposed: cursor from the envelope drives a Show more control', async () => {
     const html = await adminHtml();
     expect(html).toContain("qs.push('cursor=' + encodeURIComponent(L.cursor))");

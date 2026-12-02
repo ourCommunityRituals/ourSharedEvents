@@ -1,11 +1,11 @@
--- The Lakeside practice league: staging fixture for leagues phase 1
+-- The All of Us practice league: staging fixture for leagues phase 1
 -- (OSE-525, OSE-526, OSE-527, OSE-529; OCR-docs PROPOSAL_leagues-tournaments-referees.md,
 -- decision D8: phase 1 is shown on the lakeside-league practice brand).
 --
--- Applied by CI after the Lakeside brand tree (api section):
+-- Applied by CI after the All of Us brand tree (api section):
 --   node ../../scripts/ci/d1-seed-staging.mjs DB ../../bruno/fixtures/lakeside-league-competition-seed.sql
 --
--- STAND-IN NAMES ONLY. "Lakeside" is the practice stand-in for a real bocce
+-- STAND-IN NAMES ONLY. "All of Us" is the practice stand-in for a real bocce
 -- company; no real group, venue or team is named here until they agree
 -- (OSE-2218). Team labels are invented. Nothing about a person is stored: a
 -- competition holds team labels and scores only (migration 0125).
@@ -33,6 +33,9 @@ DELETE FROM fixture_results WHERE fixture_id IN (
    WHERE c.brand_id = 'lakeside-league' AND c.name = 'CI league (synthetic)');
 DELETE FROM fixtures WHERE competition_id IN (
   SELECT id FROM competitions WHERE brand_id = 'lakeside-league' AND name = 'CI league (synthetic)');
+-- referee_seats (migration 0134) points at competitions; results point at seats.
+DELETE FROM referee_seats WHERE competition_id IN (
+  SELECT id FROM competitions WHERE brand_id = 'lakeside-league' AND name = 'CI league (synthetic)');
 DELETE FROM competition_entries WHERE competition_id IN (
   SELECT id FROM competitions WHERE brand_id = 'lakeside-league' AND name = 'CI league (synthetic)');
 DELETE FROM competition_stages WHERE competition_id IN (
@@ -46,11 +49,11 @@ DELETE FROM fixtures WHERE competition_id = 'cmp_1a6e51de0c1b0000000000000000000
 
 INSERT INTO events (id, brand_id, title, slug, status, is_published, location, start_date, end_date, timezone, data_class)
 VALUES
-  ('lakeside-league-night-1', 'lakeside-league', 'Lakeside League Night (practice)', 'lakeside-league-night-1', 'active', 0, 'Lakeside practice bar', '2026-11-18', '2026-11-18', 'America/Chicago', 'synthetic'),
-  ('lakeside-league-night-2', 'lakeside-league', 'Lakeside League Night (practice)', 'lakeside-league-night-2', 'active', 0, 'Lakeside practice bar', '2026-11-25', '2026-11-25', 'America/Chicago', 'synthetic'),
-  ('lakeside-league-night-3', 'lakeside-league', 'Lakeside League Night (practice)', 'lakeside-league-night-3', 'active', 0, 'Lakeside practice bar', '2026-12-02', '2026-12-02', 'America/Chicago', 'synthetic'),
-  ('lakeside-league-night-4', 'lakeside-league', 'Lakeside League Night (practice)', 'lakeside-league-night-4', 'active', 0, 'Lakeside practice bar', '2026-12-09', '2026-12-09', 'America/Chicago', 'synthetic'),
-  ('lakeside-league-night-5', 'lakeside-league', 'Lakeside League Night (practice)', 'lakeside-league-night-5', 'active', 0, 'Lakeside practice bar', '2026-12-16', '2026-12-16', 'America/Chicago', 'synthetic')
+  ('lakeside-league-night-1', 'lakeside-league', 'All of Us League Night (practice)', 'lakeside-league-night-1', 'active', 0, 'All of Us practice bar', '2026-11-18', '2026-11-18', 'America/Chicago', 'synthetic'),
+  ('lakeside-league-night-2', 'lakeside-league', 'All of Us League Night (practice)', 'lakeside-league-night-2', 'active', 0, 'All of Us practice bar', '2026-11-25', '2026-11-25', 'America/Chicago', 'synthetic'),
+  ('lakeside-league-night-3', 'lakeside-league', 'All of Us League Night (practice)', 'lakeside-league-night-3', 'active', 0, 'All of Us practice bar', '2026-12-02', '2026-12-02', 'America/Chicago', 'synthetic'),
+  ('lakeside-league-night-4', 'lakeside-league', 'All of Us League Night (practice)', 'lakeside-league-night-4', 'active', 0, 'All of Us practice bar', '2026-12-09', '2026-12-09', 'America/Chicago', 'synthetic'),
+  ('lakeside-league-night-5', 'lakeside-league', 'All of Us League Night (practice)', 'lakeside-league-night-5', 'active', 0, 'All of Us practice bar', '2026-12-16', '2026-12-16', 'America/Chicago', 'synthetic')
 ON CONFLICT(id) DO UPDATE SET
   brand_id = excluded.brand_id, title = excluded.title, status = 'active', is_published = 0,
   location = excluded.location, start_date = excluded.start_date, end_date = excluded.end_date,

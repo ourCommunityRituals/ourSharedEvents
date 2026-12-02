@@ -534,6 +534,16 @@ export const ROUTE_EXEMPTIONS: Readonly<Record<string, string>> = {
     "A competition is not one of the matrix fixtures; its isolation is held by tests/competitions.spec.ts (leagues phase 1): a competition of another brand, its teams and its matches answer the same 404 as an unknown id, a list shows only the caller's brands, and a match may be placed only on a night of the competition's own brand.",
   '/api/v2/admin/competitions/:id/fixtures/:id/result':
     "A competition is not one of the matrix fixtures; its isolation is held by tests/competitions.spec.ts (leagues phase 1): a competition of another brand, its teams and its matches answer the same 404 as an unknown id, a list shows only the caller's brands, and a match may be placed only on a night of the competition's own brand.",
+  '/api/v2/admin/competitions/:id/referee-seats':
+    "A competition is not one of the matrix fixtures; its isolation is held by tests/referee-seats.spec.ts (Part of OSE-2239): another brand's owner gets the same 404 as for an unknown competition, for the seat list, a new seat and taking one back.",
+  '/api/v2/admin/competitions/:id/referee-seats/:id':
+    "A competition is not one of the matrix fixtures; its isolation is held by tests/referee-seats.spec.ts (Part of OSE-2239): another brand's owner cannot take a seat back, and a seat id of another competition is not found.",
+  '/api/v2/admin/competitions/:id/brackets':
+    "A bracket is not one of the matrix fixtures; its isolation is held by tests/competition-brackets.spec.ts (OSE-530): another brand's GET, POST, DELETE and game scheduling on a competition answer the same 404 as an unknown id, and a bracket game goes only on a night of the competition's own brand.",
+  '/api/v2/admin/competitions/:id/brackets/:id':
+    "A bracket is not one of the matrix fixtures; its isolation is held by tests/competition-brackets.spec.ts (OSE-530): another brand's GET, POST, DELETE and game scheduling on a competition answer the same 404 as an unknown id, and a bracket game goes only on a night of the competition's own brand.",
+  '/api/v2/admin/competitions/:id/brackets/:id/games/:id':
+    "A bracket is not one of the matrix fixtures; its isolation is held by tests/competition-brackets.spec.ts (OSE-530): another brand's GET, POST, DELETE and game scheduling on a competition answer the same 404 as an unknown id, and a bracket game goes only on a night of the competition's own brand.",
   '/api/v2/admin/addons':
     'Platform only (key actor or platform brand, AUD-3): a brand cannot read or turn on add-ons, its own or another. Held by tests/brand-addons.spec.ts (OSE-2232).',
   '/api/v2/admin/vetting':

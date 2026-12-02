@@ -1,0 +1,44 @@
+info:
+  name: "OSE-1800 | drill | 40 the export now holds nothing"
+  type: http
+  seq: 40
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/data-subject/export"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: "{\"email\": \"{{drillEmail}}\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        const d = b.data || {};
+        // A failed lookup answers 200 with errors above 0 and empty lists, so the
+        // lists alone are not proof. Require ok, no errors, and the three lists present and empty.
+        test('OSE-1800 drill 40: nothing is held for the person', function () {
+          expect(res.getStatus()).to.eql(200);
+          expect(b.ok).to.eql(true);
+          expect(b.errors).to.eql(0);
+          ['registrations', 'event_email_signups', 'updates_list'].forEach(function (k) {
+            expect(Array.isArray(d[k]), k + ' is a list').to.eql(true);
+            expect(d[k].length, k + ' is empty').to.eql(0);
+          });
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

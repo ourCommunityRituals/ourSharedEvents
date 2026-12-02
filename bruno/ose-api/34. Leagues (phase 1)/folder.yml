@@ -21,8 +21,16 @@ docs: |-
   and takes no score (seq 50, 51), starts it (seq 60), enters a score and refuses
   a draw (seq 70, 71), reads the table (seq 80) and the public page (seq 90).
   Seq 110 checks another brand's admin cannot read it (skipped until the CI brand
-  token exists, OSE-1800).
+  token exists, OSE-1800). Seq 120 and 121 read the TV's league board (OSE-528)
+  for practice nights 1 and 3: the latest scores, next up by court, and a walk
+  of every key and number so the board carries no count of people and no id.
+  Referee seats (Part of OSE-2239): the referee screen
+  opens with no account (seq 130); a seat needs the 18+ confirmation and takes no
+  name (seq 131, 132); an unknown code is one 404 (seq 133). The practice brand
+  has no referee add-on, so no seat is made on staging; the mock-layer twin
+  makes seats and scores with them: tests/referee-seats.spec.ts.
 
   The requests run in `seq` order.
 
-  Mock-layer twin: workers/oursharedevents/tests/competitions.spec.ts.
+  Mock-layer twins: workers/oursharedevents/tests/competitions.spec.ts and
+  tests/league-board.spec.ts.

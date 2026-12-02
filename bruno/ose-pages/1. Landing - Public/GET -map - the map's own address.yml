@@ -55,11 +55,13 @@ runtime:
             expect(form).to.include('<input type="hidden" name="page" value="map" />');
           });
 
+          // A hexagon opens an area, or, where nearby areas are grouped so
+          // each shape can be tapped, a region of them (owner, 2026-11-30).
           test('Every hexagon link stays on /map', function () {
             const links = body.match(/<a\b[^>]*data-testid="amap-zoom"[^>]*>/g) || [];
             links.forEach(function (tag) {
               const href = (tag.match(/href="([^"]*)"/) || [])[1] || '';
-              expect(href).to.match(/^\/map\?area=[0-9a-f]{15}$/);
+              expect(href).to.match(/^\/map\?(area|region)=[0-9a-f]{15}$/);
             });
           });
 

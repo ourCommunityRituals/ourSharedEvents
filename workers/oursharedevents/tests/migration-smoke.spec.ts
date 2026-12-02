@@ -44,6 +44,8 @@ const DB_TABLES = [
   'admin_brand_memberships', // 0050 (OSE-666/B2 identity→brand+role membership)
   'anon_id_returns', // 0031 (OSE-272 SharedReport pipeline)
   'bigquery_export_state', // 0035 (OSE-272 Session 4 BigQuery export watermark)
+  'bracket_seeds', // 0133 (OSE-530 — the seed list of a knockout stage: seed number and entry id, never a person)
+  'brand_addon_grants', // 0134 (Part of OSE-2239 — add-ons after skins, such as referees; no person column)
   'brand_addons', // 0121 (OSE-2232 — paid add-ons the platform turned on for a brand; no person column)
   'brand_parents', // 0118 (OSE-1553 — the parent of a brand; no person column)
   'brand_vetting', // 0130 (owner 2026-11-28 — capabilities the platform vetted a brand for; no person column)
@@ -73,6 +75,7 @@ const DB_TABLES = [
   'fixtures', // 0125 (leagues phase 1 — one match on one event night)
   'node_hierarchy', // 0010
   'poster_deployments', // 0003
+  'referee_seats', // 0134 (Part of OSE-2239 — a numbered seat and its code hash; no name, no account)
   'report_access_log', // 0043 (OSE-557 SharedReport access logging)
   'scan_aggregates', // 0006
   'scan_cell_aggregates', // 0087 (OSE-1459 — scans counted at each poster res9 cell)

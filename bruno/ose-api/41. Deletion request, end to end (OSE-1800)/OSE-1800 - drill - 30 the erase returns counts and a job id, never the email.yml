@@ -1,0 +1,34 @@
+info:
+  name: "OSE-1800 | drill | 30 the erase returns counts and a job id, never the email"
+  type: http
+  seq: 30
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/admin/data-subject/erase"
+  headers:
+    - name: CF-Access-Client-Id
+      value: "{{cfAccessClientId}}"
+    - name: CF-Access-Client-Secret
+      value: "{{cfAccessClientSecret}}"
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: "{\"email\": \"{{drillEmail}}\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('OSE-1800 drill 30: one registration erased, a job id returned', function () { expect(res.getStatus()).to.eql(200); expect(b.registrationsDeleted).to.eql(1); expect(b.jobId).to.be.a('string'); });
+        test('OSE-1800 drill 30: the answer does not carry the email', function () { expect(JSON.stringify(b)).to.not.contain(bru.getVar('drillEmail')); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

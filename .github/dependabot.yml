@@ -106,6 +106,13 @@ updates:
       default-days: 7
     reviewers:
       - "oursharedevents"
+    # The CodeQL init and analyze steps must run the same version, or the
+    # analyze step fails ("Loaded a configuration file for version ...").
+    # One group, so Dependabot moves them in one pull request.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action/*"
     labels:
       - "dependencies"
       - "github-actions"

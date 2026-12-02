@@ -53,31 +53,31 @@ export const DEMO_LINKS: readonly DemoLink[] = [
   {
     key: 'demo-bocce',
     path: '/demo/bocce',
-    title: 'Lakeside Bocce Co.: our pull',
+    title: 'All of Us Bocce Co.: our pull',
     description: 'A practice parent company: every venture adds up on one page.',
   },
   {
     key: 'demo-bocce-club',
     path: '/demo/bocce/club',
-    title: 'Lakeside Bocce Club',
+    title: 'All of Us Bocce Club',
     description: 'A practice clubhouse: scans by court.',
   },
   {
     key: 'demo-bocce-semipro',
     path: '/demo/bocce/semipro',
-    title: 'Lakeside Semi-Pro League',
+    title: 'All of Us Semi-Pro League',
     description: 'A practice semi-pro league: scans by match night.',
   },
   {
     key: 'demo-bocce-league',
     path: '/demo/bocce/league',
-    title: 'Lakeside Bocce League',
+    title: 'All of Us Bocce League',
     description: 'Practice bar leagues: scans by league night.',
   },
   {
     key: 'demo-bocce-network',
     path: '/demo/bocce/network',
-    title: 'Lakeside Bocce Network',
+    title: 'All of Us Bocce Network',
     description: 'A practice broadcast network: stream link clicks.',
   },
   {
