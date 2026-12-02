@@ -20,7 +20,7 @@ A rule is enforced only when a CI check fails on a broken build, and that check 
 | 12F-VI | Processes | Request state only in D1, KV, R2 or a limiter. | platform | platform |
 | 12F-VII | Port binding | Served by routes, no server of its own. | platform | platform |
 | 12F-VIII | Concurrency | Scale by request; cron triggers declared the same in every env. | `env-parity.mjs` | enforced |
-| 12F-IX | Disposability | Rollback possible, and a release that cannot roll back is named first. | `release-rollbackability.mjs` | enforced |
+| 12F-IX | Disposability | Rollback possible, and a release that cannot roll back is named first. | `release-rollbackability.mjs` (advisory: names it, never fails) | report-only |
 | 12F-X | Dev/prod parity | Production runs a staging-proven commit, at most 0 migrations and 14 days behind. | `release-drift.mjs`, `env-parity.mjs` | report-only (not met today) |
 | 12F-XI | Logs | JSON lines, redacted, kept by Workers Logs. | `log-redaction.invariant.spec.ts` | enforced |
 | 12F-XII | Admin processes | One-off admin work runs from CI with a read-only dry run first. | `migration-dry-run.mjs` | enforced, with manual exceptions |
