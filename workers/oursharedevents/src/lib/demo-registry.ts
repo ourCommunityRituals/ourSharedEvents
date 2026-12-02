@@ -80,6 +80,78 @@ export const DEMO_LINKS: readonly DemoLink[] = [
     title: 'Lakeside Bocce Network',
     description: 'A practice broadcast network: stream link clicks.',
   },
+  {
+    key: 'demo-hosts',
+    path: '/demo/hosts',
+    title: 'Who hosts, and where',
+    description: 'One page for each kind of place and host, with stand-in data.',
+  },
+  {
+    key: 'demo-hosts-backyard',
+    path: '/demo/hosts/backyard',
+    title: 'A backyard night',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-park',
+    path: '/demo/hosts/park',
+    title: 'A park gathering',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-bar',
+    path: '/demo/hosts/bar',
+    title: 'A bar night',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-community-centre',
+    path: '/demo/hosts/community-centre',
+    title: 'A community centre',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-worship',
+    path: '/demo/hosts/worship',
+    title: 'A place of worship',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-business',
+    path: '/demo/hosts/business',
+    title: 'A private business',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-partnership',
+    path: '/demo/hosts/partnership',
+    title: 'A public and private partnership',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-fair',
+    path: '/demo/hosts/fair',
+    title: 'A fair or market',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-boosters',
+    path: '/demo/hosts/boosters',
+    title: 'A boosters group',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-all-gender',
+    path: '/demo/hosts/all-gender',
+    title: 'An all-gender event',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
+  {
+    key: 'demo-hosts-social',
+    path: '/demo/hosts/social',
+    title: 'Social eventing',
+    description: 'A host-type demo page: what it looks like and what the host gets.',
+  },
 ] as const;
 
 /** Every canonical demo path — the list the CI gate checks and the docs cite. */

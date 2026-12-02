@@ -18,6 +18,7 @@
 import { describe, it, expect } from 'vitest';
 import { handleDemoIndex, handleDemoSite } from '../src/handlers/demo';
 import { handleBocceDemo } from '../src/handlers/demo-bocce';
+import { handleHostsDemo } from '../src/handlers/demo-hosts';
 import { demoPaths } from '../src/lib/demo-registry';
 import { getRiphDataset } from '../src/lib/mock-data';
 
@@ -27,6 +28,9 @@ function dispatch(path: string): Response {
   if (path === '/demo/bocce') return handleBocceDemo('co');
   const b = path.match(/^\/demo\/bocce\/([^/]+)$/);
   if (b) return handleBocceDemo(b[1]);
+  if (path === '/demo/hosts') return handleHostsDemo(null);
+  const hm = path.match(/^\/demo\/hosts\/([^/]+)$/);
+  if (hm) return handleHostsDemo(hm[1]);
   const m = path.match(/^\/demo\/([^/]+)$/);
   if (m) return handleDemoSite(m[1]);
   throw new Error(`no demo handler for ${path}`);

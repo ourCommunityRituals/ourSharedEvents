@@ -32,6 +32,8 @@
  *   GET /demo/:site              → one of the standing demo sites
  *   GET /demo/bocce              → the practice bocce family's parent page (OSE-2219)
  *   GET /demo/bocce/:site        → one practice bocce venture, one look per brand (OSE-2219)
+ *   GET /demo/hosts              → who hosts, and where: the index of host-type demo pages
+ *   GET /demo/hosts/:type        → one demo page per kind of place or host (stand-in data only)
  *   GET /ui.css                  → shared OCR stylesheet (@ocr/ui)
  *   GET /ui-toast.js             → shared OCR toast script (@ocr/ui), loaded by admin and sponsor home
  *   GET /ui-preview              → component showcase for Claude Design (no auth)
@@ -466,6 +468,7 @@ import {
 import { handleBriefingPage } from './handlers/briefing';
 import { handleDemoIndex, handleDemoSite } from './handlers/demo';
 import { handleBocceDemo } from './handlers/demo-bocce';
+import { handleHostsDemo } from './handlers/demo-hosts';
 import {
   requireAdmin,
   extractAdminActor,
@@ -1111,6 +1114,13 @@ export async function route(
   const bocceMatch = pathname.match(/^\/demo\/bocce\/([^/]+)$/);
   if (bocceMatch && method === 'GET') {
     return handleBocceDemo(bocceMatch[1]);
+  }
+  if (pathname === '/demo/hosts' && method === 'GET') {
+    return handleHostsDemo(null);
+  }
+  const hostsMatch = pathname.match(/^\/demo\/hosts\/([^/]+)$/);
+  if (hostsMatch && method === 'GET') {
+    return handleHostsDemo(hostsMatch[1]);
   }
   const demoSiteMatch = pathname.match(/^\/demo\/([^/]+)$/);
   if (demoSiteMatch && method === 'GET') {

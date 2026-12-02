@@ -82,6 +82,7 @@ export const NODE_SPECS = [
   'tests/codeql-src-findings.spec.ts',
   'tests/corridor-map.spec.ts',
   'tests/demo-ci-gate.spec.ts',
+  'tests/demo-hosts.spec.ts',
   'tests/demo-registry.spec.ts',
   'tests/demo-site.spec.ts',
   'tests/dev-open-admin-guard.spec.ts',

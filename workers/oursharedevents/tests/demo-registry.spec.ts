@@ -32,17 +32,31 @@ describe('OSE-610: canonical demo link registry', () => {
   });
 
   it('slug permanence — canonical paths are pinned (changing one is a breaking change)', () => {
-    expect(demoPaths().sort()).toEqual([
-      '/demo',
-      '/demo/bocce',
-      '/demo/bocce/club',
-      '/demo/bocce/league',
-      '/demo/bocce/network',
-      '/demo/bocce/semipro',
-      '/demo/free',
-      '/demo/mid',
-      '/demo/premium',
-    ]);
+    expect(demoPaths().sort()).toEqual(
+      [
+        '/demo',
+        '/demo/bocce',
+        '/demo/bocce/club',
+        '/demo/bocce/league',
+        '/demo/bocce/network',
+        '/demo/bocce/semipro',
+        '/demo/free',
+        '/demo/hosts',
+        '/demo/hosts/backyard',
+        '/demo/hosts/park',
+        '/demo/hosts/bar',
+        '/demo/hosts/community-centre',
+        '/demo/hosts/worship',
+        '/demo/hosts/business',
+        '/demo/hosts/partnership',
+        '/demo/hosts/fair',
+        '/demo/hosts/boosters',
+        '/demo/hosts/all-gender',
+        '/demo/hosts/social',
+        '/demo/mid',
+        '/demo/premium',
+      ].sort()
+    );
   });
 
   it('is versioned', () => {
