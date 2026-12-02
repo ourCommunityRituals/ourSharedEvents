@@ -41,13 +41,18 @@ describe('host-type demo pages', () => {
     expect(await handleHostsDemo('backyard').text()).toContain('Off the map');
   });
 
-  it('boosters means adults only, and shows no name or address', async () => {
+  it('boosters says adults-only is a host rule, not an age check, and shows no name or address', async () => {
     const html = await handleHostsDemo('boosters').text();
-    expect(html).toContain('No one under 18');
+    expect(html).toContain('not an age check');
+    expect(html).not.toContain('No one under 18');
     for (const h of HOST_PAGES) {
       const page = await handleHostsDemo(h.slug).text();
       expect(page).not.toMatch(/<input|@[a-z0-9-]+\.[a-z]{2,}|\bcookie\b/i);
     }
+  });
+
+  it('the fair says per-stall counts are a paid-report example', async () => {
+    expect(await handleHostsDemo('fair').text()).toContain('paid-report example');
   });
 
   it('every event is marked as a stand-in', () => {

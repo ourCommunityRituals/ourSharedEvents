@@ -149,7 +149,7 @@ export const HOST_PAGES: readonly HostPage[] = [
     title: 'A fair or market',
     tab: 'Fair or market',
     looks: 'Many stalls on one day, each with its own code.',
-    gets: 'One fair page, a stall page for each stall, and a count for each code.',
+    gets: 'One fair page and a stall page for each stall. Per-stall counts (shown here) are a paid-report example: a host without a paid report sees the stalls and the fair\u2019s total.',
     mapNote: 'On the map as one event.',
     event: 'Neighbourhood market day (stand-in)',
     codes: [
@@ -164,7 +164,7 @@ export const HOST_PAGES: readonly HostPage[] = [
     title: 'A boosters group',
     tab: 'Boosters',
     looks: 'The adult volunteers of a group, at every level from the parent group down.',
-    gets: 'The same tools at each level, with events kept to adults. No one under 18 is counted or listed.',
+    gets: 'The same tools at each level. Hosting is for adults: that is a rule for hosts, not an age check, and a scan does not verify anyone\u2019s age.',
     mapNote: 'On the map or off it, by the host’s choice.',
     event: 'Season kickoff for volunteers (stand-in)',
     codes: [
@@ -257,7 +257,7 @@ function pageBody(h: HostPage): string {
       <thead><tr><th scope="col">Code</th><th scope="col">Scans</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <p class="demo-note">A sponsor shows only when the sponsor and the organizer have both said yes. Events are for adults.</p>
+    <p class="demo-note">A sponsor shows only when the sponsor and the organizer have both said yes. Hosting is for adults: a rule for hosts, not an age check.</p>
   </section>`;
 }
 
