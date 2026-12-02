@@ -146,10 +146,28 @@ describe('12F-III config-literals', () => {
 
 describe('12F-X release-drift', () => {
   const now = new Date(Date.UTC(2026, 11, 1));
-  const base = { unapplied: { DB: 0, FORMS_DB: 0 }, version: 'prod-abc1234-20261130', now, maxMigrations: 0, maxDays: 14 };
+  const nov = (d) => new Date(Date.UTC(2026, 10, d));
+  const base = {
+    unapplied: { DB: 0, FORMS_DB: 0 },
+    version: 'prod-abc1234-20261130',
+    lag: { commits: 0, oldestUnshippedAt: null },
+    now,
+    maxMigrations: 0,
+    maxDays: 14,
+  };
 
   test('in sync is ok', () => {
-    expect(drift.assessDrift(base)).toMatchObject({ ok: true, days: 1, total: 0 });
+    expect(drift.assessDrift(base)).toMatchObject({ ok: true, days: 0, total: 0 });
+  });
+
+  test('an environment on main\'s own commit has no lag, however long ago it deployed', () => {
+    expect(drift.assessDrift({ ...base, version: 'prod-abc1234-20260922' })).toMatchObject({ ok: true, days: 0 });
+  });
+
+  test('redeploying an old commit today does not hide the lag', () => {
+    const r = drift.assessDrift({ ...base, version: 'prod-abc1234-20261201', lag: { commits: 40, oldestUnshippedAt: nov(1) } });
+    expect(r.ok).toBe(false);
+    expect(r.days).toBe(30);
   });
 
   test.each([
@@ -157,16 +175,47 @@ describe('12F-X release-drift', () => {
     ['FORMS_DB behind', { unapplied: { DB: 0, FORMS_DB: 2 } }],
     ['a level that could not be read', { unapplied: { DB: null, FORMS_DB: 0 } }],
     ['a binding missing from the reading', { unapplied: { DB: 0 } }],
-    ['a build older than the limit (production on Sep 22)', { version: 'prod-abc1234-20260922' }],
-    ['a version with no date', { version: 'main' }],
+    ['main unshipped since Sep 22', { lag: { commits: 300, oldestUnshippedAt: new Date(Date.UTC(2026, 8, 22)) } }],
+    ['a commit git cannot place on main', { lag: null }],
+    ['a version that names no commit', { version: 'main' }],
     ['no version at all', { version: null }],
   ])('%s fails', (_n, over) => {
     expect(drift.assessDrift({ ...base, ...over }).ok).toBe(false);
   });
 
   test('exactly at the day limit passes, one day over fails', () => {
-    expect(drift.assessDrift({ ...base, version: 'prod-abc1234-20261117' }).ok).toBe(true);
-    expect(drift.assessDrift({ ...base, version: 'prod-abc1234-20261116' }).ok).toBe(false);
+    expect(drift.assessDrift({ ...base, lag: { commits: 1, oldestUnshippedAt: nov(17) } }).ok).toBe(true);
+    expect(drift.assessDrift({ ...base, lag: { commits: 1, oldestUnshippedAt: nov(16) } }).ok).toBe(false);
+  });
+
+  test('sourceLag places the deployed commit with git and starts the lag at the oldest unshipped commit', () => {
+    const calls = [];
+    const git = (args) => {
+      calls.push(args[0]);
+      if (args[0] === 'rev-parse') return { ok: true, out: 'abc1234aaaa\n' };
+      if (args[0] === 'merge-base') return { ok: true, out: '' };
+      return { ok: true, out: '1764000000\n1763000000\n' };
+    };
+    expect(drift.sourceLag('abc1234', git)).toEqual({ commits: 2, oldestUnshippedAt: new Date(1763000000 * 1000) });
+    expect(calls).toEqual(['rev-parse', 'merge-base', 'log']);
+  });
+
+  test.each([
+    ['no sha', null, () => ({ ok: true, out: '' })],
+    ['an unknown commit', 'abc1234', (a) => ({ ok: a[0] !== 'rev-parse', out: '' })],
+    ['a commit off main', 'abc1234', (a) => ({ ok: a[0] !== 'merge-base', out: 'x\n' })],
+  ])('sourceLag is null for %s', (_n, sha, git) => {
+    expect(drift.sourceLag(sha, git)).toBeNull();
+  });
+
+  test('sourceLag on a real repository: HEAD itself is zero commits behind', () => {
+    const { spawnSync } = require('node:child_process');
+    const git = (args) => {
+      const r = spawnSync('git', args, { encoding: 'utf8' });
+      return { ok: r.status === 0, out: r.stdout ?? '' };
+    };
+    const head = git(['rev-parse', 'HEAD']).out.trim();
+    expect(drift.sourceLag(head.slice(0, 7), git)).toEqual({ commits: 0, oldestUnshippedAt: null });
   });
 
   test('wrangler output is read as a count, and an error is unknown, not zero', () => {

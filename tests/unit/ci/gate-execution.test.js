@@ -142,6 +142,29 @@ describe('OSE-1255 — findViolations (legit-skip rule)', () => {
     }
   });
 
+  const R0_CHAIN_SKIPPED = {
+    'deploy-staging': 'skipped',
+    'contract-staging': 'skipped',
+    'smoke-staging': 'skipped',
+    'functional-staging': 'skipped',
+  };
+
+  test('main push where R0 Release build FAILED so the staging chain skipped → no violation (honest cascade)', () => {
+    expect(V(MAIN, { security: 'success', gate: 'success', 'build-release': 'failure', ...R0_CHAIN_SKIPPED })).toBe(false);
+  });
+
+  test('main push where R0 passed but the staging chain skipped → VIOLATION', () => {
+    expect(V(MAIN, { security: 'success', gate: 'success', 'build-release': 'success', ...R0_CHAIN_SKIPPED })).toBe(true);
+  });
+
+  test('a cancelled R0 does not explain a skipped staging chain', () => {
+    expect(V(MAIN, { security: 'success', gate: 'success', 'build-release': 'cancelled', ...R0_CHAIN_SKIPPED })).toBe(true);
+  });
+
+  test('R0 Release build is an upstream signal, not an expected gate', () => {
+    expect(expectedGates(MAIN).has('build-release')).toBe(false);
+  });
+
   test('a cancelled T0 Gate (tests) does not explain a skipped gate', () => {
     expect(
       V(

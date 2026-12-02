@@ -34,7 +34,8 @@ function wiringProblems(wf) {
   // Line by line: a self-test line does not count as running the real check, and a line that
   // swallows its own exit code (|| true, || :, ; true) does not count either.
   const lines = steps(wf, 'build-release').flatMap((s) => String(s.run ?? '').split('\n')).map((l) => l.trim());
-  const swallows = (l) => /\|\|\s*(true|:)\b|;\s*true\s*$|\|\|\s*exit 0/.test(l);
+  // `:` is not a word character, so it ends at a shell-token delimiter, not at \b.
+  const swallows = (l) => /\|\|\s*(?:true\b|:(?=\s|$|[;&|)]))|;\s*(?:true|:)\s*$|\|\|\s*exit 0\b/.test(l);
   for (const want of ['deps-resolved.mjs', 'config-literals.mjs', 'release-bundle.mjs build', 'promote-check', 'release-smoke.sh']) {
     if (!lines.some((l) => l.includes(want) && !l.includes('--self-test') && !swallows(l))) p.push(`build-release does not run ${want}`);
   }
@@ -89,6 +90,14 @@ describe('12F wiring in oursharedevents-ci.yml', () => {
     ['a 12F check made to always pass', (w) => {
       const s = w.jobs['build-release'].steps.find((x) => /config-literals\.mjs$/.test((x.run ?? '').trim()));
       s.run = 'node scripts/ci/config-literals.mjs || true';
+    }],
+    ['a 12F check swallowed with || : at the end of the line', (w) => {
+      const s = w.jobs['build-release'].steps.find((x) => /config-literals\.mjs$/.test((x.run ?? '').trim()));
+      s.run = 'node scripts/ci/config-literals.mjs || :';
+    }],
+    ['a 12F check swallowed with ||: before another command', (w) => {
+      const s = w.jobs['build-release'].steps.find((x) => /config-literals\.mjs$/.test((x.run ?? '').trim()));
+      s.run = 'node scripts/ci/config-literals.mjs ||:; echo done';
     }],
     ['production verify stops pinning the digest', (w) => {
       const s = w.jobs['deploy-production'].steps.find((x) => /release-bundle\.mjs verify/.test(x.run ?? ''));

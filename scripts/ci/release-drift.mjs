@@ -9,8 +9,12 @@
  *
  *   migrations  how many migration files on this commit the environment's databases have not
  *               applied (`wrangler d1 migrations list <binding> --env <env> --remote`, read only);
- *   age         days since the deployed build, from the date in /health's version
- *               ("<env>-<sha>-<YYYYMMDD>", stamped by the deploy job).
+ *   lag         how long main has held commits the environment does not run: the deployed commit
+ *               (from /health's version, "<env>-<sha>-<YYYYMMDD>") is placed on main's history
+ *               with git, and lag is the days since the oldest commit on main after it. An
+ *               environment on main's own commit has zero lag however long ago it was deployed,
+ *               and redeploying an old commit does not reset it. A commit git cannot place on
+ *               main's history is unknown, not in sync. The workflow checks out full history.
  *
  * Mode `report` (the default) writes the numbers and the limit to the job summary and exits 0.
  * Mode `block` exits 1 over the limit, and also when a number cannot be read (unknown is not in
@@ -42,22 +46,32 @@ export function unappliedCount(text, exitCode = 0) {
   return names.length;
 }
 
-/** The deploy date in a build version ("prod-abc1234-20260922"), or null. Pure. */
-export function versionDate(version) {
-  if (!parseSha(version)) return null;
-  const m = /-(\d{4})(\d{2})(\d{2})$/.exec(String(version ?? ''));
-  if (!m) return null;
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  return Number.isNaN(d.getTime()) || d.getUTCDate() !== +m[3] ? null : d;
+/**
+ * How far a deployed commit is behind the reference (HEAD, main in the workflow). `git` runs one
+ * git command and returns { ok, out }, so the logic is pure over it.
+ * @returns {{ commits: number, oldestUnshippedAt: Date|null } | null} null when it cannot be placed
+ */
+export function sourceLag(deployedSha, git) {
+  if (!deployedSha) return null;
+  const rev = git(['rev-parse', '--verify', '--quiet', `${deployedSha}^{commit}`]);
+  if (!rev.ok) return null;
+  const full = rev.out.trim();
+  if (!git(['merge-base', '--is-ancestor', full, 'HEAD']).ok) return null; // not on main's history
+  const log = git(['log', '--format=%ct', `${full}..HEAD`]);
+  if (!log.ok) return null;
+  const times = log.out.split('\n').map((l) => l.trim()).filter(Boolean).map(Number);
+  if (times.some((t) => !Number.isFinite(t))) return null;
+  return { commits: times.length, oldestUnshippedAt: times.length ? new Date(Math.min(...times) * 1000) : null };
 }
 
 /**
  * Compare measured drift with the limits. Pure.
- * @param {{ unapplied: Record<string, number|null>, version: string|null, now: Date,
+ * @param {{ unapplied: Record<string, number|null>, version: string|null,
+ *           lag: { commits: number, oldestUnshippedAt: Date|null } | null, now: Date,
  *           maxMigrations: number, maxDays: number }} input
  * @returns {{ ok: boolean, problems: string[], days: number|null, total: number|null }}
  */
-export function assessDrift({ unapplied, version, now, maxMigrations, maxDays }) {
+export function assessDrift({ unapplied, version, lag, now, maxMigrations, maxDays }) {
   const problems = [];
   let total = 0;
   for (const b of BINDINGS) {
@@ -70,14 +84,21 @@ export function assessDrift({ unapplied, version, now, maxMigrations, maxDays })
       if (n > maxMigrations) problems.push(`${b}: ${n} migration(s) behind this commit (limit ${maxMigrations})`);
     }
   }
-  const date = versionDate(version);
   let days = null;
-  if (!date) problems.push(`deployed version '${version ?? ''}' carries no build date`);
+  if (!parseSha(version)) problems.push(`deployed version '${version ?? ''}' names no commit`);
+  else if (!lag) problems.push(`deployed commit ${parseSha(version)} could not be placed on main's history`);
   else {
-    days = Math.floor((now.getTime() - date.getTime()) / 86_400_000);
-    if (days > maxDays) problems.push(`deployed build is ${days} days old (limit ${maxDays})`);
+    days = lag.commits === 0 || !lag.oldestUnshippedAt ? 0 : Math.max(0, Math.floor((now.getTime() - lag.oldestUnshippedAt.getTime()) / 86_400_000));
+    if (days > maxDays) problems.push(`main has held ${lag.commits} undeployed commit(s) for ${days} days (limit ${maxDays})`);
   }
   return { ok: problems.length === 0, problems, days, total };
+}
+
+function gitRunner(cwd) {
+  return (args) => {
+    const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    return { ok: r.status === 0, out: r.stdout ?? '' };
+  };
 }
 
 function listUnapplied(workerDir, binding, env) {
@@ -106,17 +127,29 @@ async function readVersion(url) {
 
 export function selfTest() {
   const now = new Date(Date.UTC(2026, 11, 1));
-  const base = { unapplied: { DB: 0, FORMS_DB: 0 }, version: 'prod-abc1234-20261130', now, maxMigrations: 0, maxDays: 14 };
+  const day = (d) => new Date(Date.UTC(2026, 10, d));
+  const base = {
+    unapplied: { DB: 0, FORMS_DB: 0 }, version: 'prod-abc1234-20260922',
+    lag: { commits: 0, oldestUnshippedAt: null }, now, maxMigrations: 0, maxDays: 14,
+  };
+  const fakeGit = (onMain, times) => (args) => {
+    if (args[0] === 'rev-parse') return { ok: true, out: 'abc1234def\n' };
+    if (args[0] === 'merge-base') return { ok: onMain, out: '' };
+    return { ok: true, out: times.join('\n') };
+  };
   const cases = [
-    ['in sync passes', assessDrift(base).ok],
+    ['on main\'s commit passes, however old the deploy', assessDrift(base).ok],
     ['one migration behind fails', !assessDrift({ ...base, unapplied: { DB: 1, FORMS_DB: 0 } }).ok],
     ['an unreadable level fails', !assessDrift({ ...base, unapplied: { DB: 0, FORMS_DB: null } }).ok],
-    ['an old build fails', !assessDrift({ ...base, version: 'prod-abc1234-20260922' }).ok],
-    ['a version with no date fails', !assessDrift({ ...base, version: 'main' }).ok],
+    ['main unshipped for 20 days fails', !assessDrift({ ...base, lag: { commits: 3, oldestUnshippedAt: day(11) } }).ok],
+    ['main unshipped for 2 days passes', assessDrift({ ...base, lag: { commits: 3, oldestUnshippedAt: day(29) } }).ok],
+    ['a commit not on main is unknown and fails', !assessDrift({ ...base, lag: null }).ok],
+    ['a version with no commit fails', !assessDrift({ ...base, version: 'main' }).ok],
     ['"No migrations to apply" is zero', unappliedCount('✅ No migrations to apply!') === 0],
     ['a wrangler error is unknown, not zero', unappliedCount('✘ [ERROR] Authentication error', 1) === null],
     ['listed names are counted', unappliedCount('│ 0101_a.sql │\n│ 0102_b.sql │') === 2],
-    ['an impossible date is no date', versionDate('prod-abc1234-20261340') === null],
+    ['git: the oldest unshipped commit is the lag start', sourceLag('abc1234', fakeGit(true, ['1764500000', '1763000000']))?.oldestUnshippedAt?.getTime() === 1763000000000],
+    ['git: a commit off main\'s history is null', sourceLag('abc1234', fakeGit(false, [])) === null],
   ];
   let bad = 0;
   for (const [name, ok] of cases) {
@@ -144,11 +177,12 @@ async function main(argv) {
   }
   const unapplied = Object.fromEntries(BINDINGS.map((b) => [b, listUnapplied(workerDir, b, env)]));
   const version = await readVersion(arg(argv, '--health-url'));
-  const res = assessDrift({ unapplied, version, now: new Date(), maxMigrations, maxDays });
+  const lag = sourceLag(parseSha(version), gitRunner(process.cwd()));
+  const res = assessDrift({ unapplied, version, lag, now: new Date(), maxMigrations, maxDays });
   const lines = [
     `### 12F-X drift: ${env} ${res.ok ? 'within limits' : 'OVER the limit'} (mode: ${mode})`,
     `- Unapplied migrations: DB ${unapplied.DB ?? 'unknown'}, FORMS_DB ${unapplied.FORMS_DB ?? 'unknown'} (limit ${maxMigrations} each)`,
-    `- Deployed build: ${version ?? 'unknown'}${res.days !== null ? `, ${res.days} days old` : ''} (limit ${maxDays} days)`,
+    `- Deployed build: ${version ?? 'unknown'}${lag ? `, ${lag.commits} commit(s) behind main` : ''}${res.days !== null ? `, oldest undeployed for ${res.days} days` : ''} (limit ${maxDays} days)`,
     ...res.problems.map((p) => `- ${p}`),
   ];
   console.log(lines.join('\n'));
