@@ -1,6 +1,15 @@
-# CCR: twelve-factor governance gates (OSE-2275), 2026-12-02
+# Twelve-factor governance gates review (OSE-2275), 2026-12-02
 
 [Claude] ran this. [Matt] asked for it on 2026-12-01: define twelve-factor governance, enforce it through CI/CD, verify with CCR and blue/red teaming. Security detail from the blue and red seats is kept in the private security repo; this file names fixes, not weaknesses.
+
+## Method (read this first)
+
+This is a CCR-style review, not a gated CCR worksheet, which is why it lives here and not in `.claude/outputs`. Two things fall short of the CCR protocol, and the score should be read with them in mind:
+
+- One reviewer ([Claude]) ran every loop, taking each role's lens in turn. No separate role agents ran, so the Team line below names lenses, not agents that reviewed.
+- Fixes went in between loops. The protocol runs all loops on an unchanged subject, so these loop scores show progress, not independent confirmation.
+
+The 92% is a self-assessment. A gated CCR, with the role agents run on the final commit and nothing changed between loops, is still owed before this counts toward the 95% gate.
 
 ## Verdict
 
@@ -21,7 +30,7 @@ Out: whether production meets twelve-factor today (it does not: 12F-X, listed as
 
 ## Loops
 
-Team for every loop: PO, Lead BE Architect, Sr SDET/SRE, DevOps Mgr, Sr Automation QA, Dr of Security.
+Lenses taken in every loop (one reviewer, not separate agents): PO, Lead BE Architect, Sr SDET/SRE, DevOps Mgr, Sr Automation QA, Dr of Security.
 
 ### Loop 1: surface
 
@@ -56,6 +65,12 @@ Team for every loop: PO, Lead BE Architect, Sr SDET/SRE, DevOps Mgr, Sr Automati
 - Permissions: the workflow stays `contents: read`.
 - Score: 92%. Confidence held at 85% (no drop between loops).
 
+### Loop 6: reviewer findings on the pull requests
+
+- [Agent] An automated reviewer raised six items on #1686 and #160. Each was checked against the code; all six were real and are fixed with born-red tests.
+- The gate reconciler did not count a red R0 as an upstream failure (R1). The contract test counted a check named only in a comment (R2). The swallow detector missed `|| :` (R3). The drift measure used deploy age, not lag behind main (R4). The ourWKRP smoke did not check the env /health reports (R5). One ourWKRP logging item is recorded privately (R6).
+- Score: held at 92%. Findings fixed in a loop do not count against it. Confidence held at 85%.
+
 ## Findings register
 
 | Id | Finding | Weight | Status |
@@ -64,6 +79,12 @@ Team for every loop: PO, Lead BE Architect, Sr SDET/SRE, DevOps Mgr, Sr Automati
 | E1 | 18 existing tests broken by the change | High 10 | Fixed, loop 1 |
 | P1 | Release check did not tie the artifact to R0's own digest | High 10 | Fixed, loop 2 (digest pin) |
 | P2 | Download and verify path first exercised on a staging deploy | Medium 5 | Fixed, loop 3 (R0 Release verify) |
+| R1 | Reconciler ignored a red R0 as an upstream signal | Medium 5 | Fixed, loop 6 |
+| R2 | Contract counted a check named only in a comment | Medium 5 | Fixed, loop 6 (parsed run steps) |
+| R3 | Swallow detector missed `\|\| :` | Medium 5 | Fixed, loop 6 |
+| R4 | Drift measured deploy age, not lag behind main | Medium 5 | Fixed, loop 6 (git lag) |
+| R5 | ourWKRP smoke did not check the env /health reports | Medium 5 | Fixed, loop 6 (#160) |
+| R6 | ourWKRP logging item (detail in the private record) | High 10 | Fixed, loop 6 (#160) |
 | C1 | The remote upload of `--no-bundle` is proven by dry-run only | Low 2 | Open until the first staging deploy after merge |
 | C2 | Drift job never run (main only, needs the D1 read token) | Low 2 | Open until the owner creates the token and it runs |
 | C3 | The domain ratchet matches text; it stops accidents, not deliberate hiding | Low 2 | Open, proposed as accepted risk |
@@ -85,3 +106,4 @@ Score: 100 − (2 + 2 + 2 + 2) = **92%**.
 3. Make the two R0 jobs required checks on main?
 4. Create a Cloudflare token with D1 read only, saved as `CLOUDFLARE_API_TOKEN_D1_READ`?
 5. Who fixes the new npm advisories (glob, minimatch, ws), which now block every PR?
+6. Run a gated CCR with the role agents on the final commit before merge?

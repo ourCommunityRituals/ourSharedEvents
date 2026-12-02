@@ -42,9 +42,11 @@ const EXECUTED = new Set(['success', 'failure']);
  * not themselves expected gates here. `gate-tests` (T0 Gate (tests)) is the
  * aggregate of the T0 test shards; `local-vetting` and `deploy-staging` need it,
  * so a red test shard skips them as an honest cascade. Its own red is the signal,
- * and it is a required check in its own right.
+ * and it is a required check in its own right. `build-release` (R0 Release build)
+ * is the one artifact both deploys promote; the deploys need it, so a red R0
+ * skips them as an honest cascade too.
  */
-const UPSTREAM_SIGNALS = ['gate-tests'];
+const UPSTREAM_SIGNALS = ['gate-tests', 'build-release'];
 
 /** The set of job keys expected to EXECUTE for this trigger. */
 export function expectedGates({ eventName, ref, headRef, inputs, superseded } = {}) {
@@ -120,6 +122,8 @@ function runSelfTest() {
     ['PR (ci/*), T0 FAILED so local vetting skipped → OK (explained cascade)', pr, { security: 'success', gate: 'failure', 'local-vetting': 'skipped' }, false],
     ['PR (ci/*), T0 Gate (tests) FAILED so local vetting skipped → OK (explained cascade)', pr, { security: 'success', gate: 'success', 'gate-tests': 'failure', 'local-vetting': 'skipped' }, false],
     ['PR (ci/*), T0 Gate (tests) passed, local vetting silently skipped → VIOLATION', pr, { security: 'success', gate: 'success', 'gate-tests': 'success', 'local-vetting': 'skipped' }, true],
+    ['main-push, R0 Release build FAILED so the staging chain skipped → OK (explained cascade)', main, { security: 'success', gate: 'success', 'build-release': 'failure', 'deploy-staging': 'skipped', 'contract-staging': 'skipped', 'smoke-staging': 'skipped', 'functional-staging': 'skipped' }, false],
+    ['main-push, R0 passed but the staging chain silently skipped → VIOLATION', main, { security: 'success', gate: 'success', 'build-release': 'success', 'deploy-staging': 'skipped', 'contract-staging': 'skipped', 'smoke-staging': 'skipped', 'functional-staging': 'skipped' }, true],
     ['PR (ci/*), T0 Gate (tests) skipped/absent alone → OK (not an expected gate)', pr, { security: 'success', gate: 'success', 'gate-tests': 'skipped', 'local-vetting': 'success' }, false],
     ['main-push, local vetting absent → OK (PR-only gate)', main, allRan, false],
     ['PR (ci/*), S0 skipped → VIOLATION (S0 always expected)', pr, { security: 'skipped', gate: 'success' }, true],

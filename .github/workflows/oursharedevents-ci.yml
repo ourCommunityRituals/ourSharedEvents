@@ -3805,12 +3805,14 @@ jobs:
     # violation (the failed gate is the real signal). Advisory for now; owner then
     # requires this check in branch protection to make it the enforcement anchor.
     # gate-tests is here so a red T0 test shard explains the skipped local-vetting
-    # and staging tiers; it is an upstream signal, not an expected gate.
+    # and staging tiers; it is an upstream signal, not an expected gate. build-release
+    # (R0) is one too: the deploys need it, so a red R0 explains their skips.
     needs:
       - supersede
       - security
       - gate
       - gate-tests
+      - build-release
       - local-vetting
       - deploy-staging
       - contract-staging

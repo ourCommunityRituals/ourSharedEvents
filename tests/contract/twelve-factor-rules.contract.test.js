@@ -15,22 +15,42 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..', '..');
 const REG = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/governance/twelve-factor-rules.json'), 'utf8'));
 const DOC = fs.readFileSync(path.join(ROOT, 'docs/governance/TWELVE-FACTOR.md'), 'utf8');
+const yaml = require('js-yaml');
 const WF_DIR = path.join(ROOT, '.github/workflows');
-const WORKFLOWS = fs
-  .readdirSync(WF_DIR)
-  .filter((f) => /\.ya?ml$/.test(f))
-  .map((f) => fs.readFileSync(path.join(WF_DIR, f), 'utf8'))
-  .join('\n');
+const WF_FILES = fs.readdirSync(WF_DIR).filter((f) => /\.ya?ml$/.test(f));
+
+/**
+ * The commands workflows really execute: every step's `run:` from the parsed YAML, with
+ * comment lines dropped. A check named only in a comment, a name: or an env value is not run.
+ */
+function runCommands(texts) {
+  const lines = [];
+  for (const text of texts) {
+    const wf = yaml.load(text) || {};
+    for (const job of Object.values(wf.jobs || {})) {
+      for (const step of job.steps || []) {
+        if (typeof step.run !== 'string') continue;
+        for (const l of step.run.split('\n')) {
+          const t = l.trim();
+          if (t && !t.startsWith('#')) lines.push(t);
+        }
+      }
+    }
+  }
+  return lines.join('\n');
+}
+const WF_TEXTS = WF_FILES.map((f) => fs.readFileSync(path.join(WF_DIR, f), 'utf8'));
+const RUN = runCommands(WF_TEXTS);
 
 const FACTORS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].map((n) => `12F-${n}`);
 const ids = REG.rules.map((r) => r.id);
 
-/** A check counts as run when a workflow names it (worker scripts run from the worker folder as scripts/<name>). */
-function runByWorkflow(check) {
-  if (WORKFLOWS.includes(check)) return true;
+/** A check counts as run when a step's command runs it (worker scripts run from the worker folder as scripts/<name>). */
+function runByWorkflow(check, run = RUN) {
+  if (run.includes(check)) return true;
   const base = path.basename(check);
-  if (check.startsWith('workers/oursharedevents/scripts/')) return WORKFLOWS.includes(`scripts/${base}`);
-  return new RegExp(`scripts/(ci/)?${base.replace(/[.]/g, '[.]')}\\b`).test(WORKFLOWS);
+  if (check.startsWith('workers/oursharedevents/scripts/')) return run.includes(`scripts/${base}`);
+  return new RegExp(`scripts/(ci/)?${base.replace(/[.]/g, '[.]')}\\b`).test(run);
 }
 
 describe('twelve-factor rule registry', () => {
@@ -75,5 +95,32 @@ describe('twelve-factor rule registry', () => {
     expect(row, `${id} row in TWELVE-FACTOR.md`).toBeTruthy();
     const word = { 'enforced-after-merge': 'enforced after merge', 'report-only': 'report-only' }[r.status] ?? r.status;
     expect(row).toContain(word);
+  });
+});
+
+describe('a check counts as run only when a step executes it', () => {
+  const ccrFile = WF_FILES.find((f) => f === 'ccr-gate.yml');
+  const others = WF_FILES.filter((f) => f !== ccrFile).map((f) => fs.readFileSync(path.join(WF_DIR, f), 'utf8'));
+  const ccrText = fs.readFileSync(path.join(WF_DIR, ccrFile), 'utf8');
+
+  test('the real ccr-gate workflow runs the CCR gate', () => {
+    expect(runByWorkflow('scripts/ci/ccr-gate.mjs', runCommands([ccrText, ...others]))).toBe(true);
+  });
+
+  test('planted: the CCR invocation removed, its comment kept, is caught', () => {
+    const wf = yaml.load(ccrText);
+    for (const job of Object.values(wf.jobs)) {
+      for (const step of job.steps || []) {
+        if (typeof step.run === 'string' && step.run.includes('ccr-gate.mjs')) step.run = 'echo skipped';
+      }
+    }
+    const planted = yaml.dump(wf);
+    expect(ccrText).toMatch(/#.*ccr-gate\.mjs/); // the comment that used to satisfy this contract
+    expect(runByWorkflow('scripts/ci/ccr-gate.mjs', runCommands([planted, ...others]))).toBe(false);
+  });
+
+  test('planted: a check named only in a commented run line is caught', () => {
+    const text = 'jobs:\n  a:\n    steps:\n      - run: |\n          # node scripts/ci/config-literals.mjs\n          echo hi\n';
+    expect(runByWorkflow('scripts/ci/config-literals.mjs', runCommands([text]))).toBe(false);
   });
 });
