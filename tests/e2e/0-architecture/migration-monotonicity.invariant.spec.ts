@@ -7,15 +7,13 @@
  *   - brain canonical: OCR-docs/ocr-docs-brain/architectural-invariants.yaml
  *
  * Every D1 migration file must follow the NNNN_*.sql naming convention and
- * must carry a unique, monotonically increasing prefix number. A duplicate
- * migration number causes two files to sort to the same apply position in
- * `wrangler d1 migrations apply` — the second file either overwrites or is
- * silently skipped depending on wrangler version, corrupting the schema
- * state for every environment that has already applied the first file.
- * A non-monotonic sequence (e.g., 0040 followed by 0038) causes a similar
- * apply-order failure: wrangler applies migrations in alphabetical order by
- * filename, so a lower-numbered file added after a higher-numbered one is
- * never applied on databases that have already run the higher-numbered file.
+ * use a unique, monotonically increasing prefix number. D1 records applied
+ * migrations by filename, not by a highest-applied sequence number, so a
+ * newly added lower-numbered migration can remain pending and still be applied
+ * later to an existing database. It can therefore run after a higher-numbered
+ * migration on a long-lived database but before it on a fresh database.
+ * Duplicate numeric prefixes also make intended ordering ambiguous; the files
+ * remain distinct by filename and are not silently skipped by the prefix alone.
  *
  * No migration may DROP a load-bearing table. The listed tables are the
  * primary data stores for all OSE functionality: events (the core entity),
@@ -33,10 +31,10 @@
  * What this spec locks:
  *   (a) All migration files in the migrations/ directory match NNNN_*.sql
  *       (4-digit zero-padded prefix) — wrangler's canonical naming convention
- *   (b) No two migration files share the same 4-digit prefix number — prevents
- *       non-deterministic apply order across environments
+ *   (b) No two migration files share the same 4-digit prefix number — keeps
+ *       intended ordering unambiguous
  *   (c) Migration prefix numbers are strictly increasing when files are sorted
- *       alphabetically — ensures the intended apply order matches the file sort
+ *       alphabetically — helps keep fresh and existing database histories aligned
  *   (d) No migration contains a DROP TABLE on a load-bearing table — prevents
  *       accidental or adversarial data wipe via a schema migration
  *
@@ -107,8 +105,7 @@ test.describe('Invariant 19: Migration Monotonicity — structural schema integr
       expect(
         files.length,
         `prefix ${prefix} is shared by multiple migration files: [${files.join(', ')}] — ` +
-          'duplicate prefix numbers cause non-deterministic apply order: ' +
-          'wrangler may apply the wrong file or silently skip one'
+          'duplicate prefixes make intended migration order ambiguous'
       ).toBe(1);
     }
   });
@@ -126,8 +123,8 @@ test.describe('Invariant 19: Migration Monotonicity — structural schema integr
         num,
         `${file} (number ${num}) is ≤ previous file ${prevFile} (number ${prevNum}) — ` +
           'migration numbers must be strictly increasing in sort order; ' +
-          'a lower-numbered file added after a higher-numbered one is never applied ' +
-          'on databases that have already applied the higher number'
+          'a lower-numbered file added later can apply after the higher-numbered ' +
+          'file on existing databases but before it on fresh databases'
       ).toBeGreaterThan(prevNum);
       prevNum = num;
       prevFile = file;

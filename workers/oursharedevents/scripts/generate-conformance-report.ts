@@ -176,6 +176,8 @@ export const INLINE_INVARIANTS: InvariantEntry[] = [
     label: '#15 — CORS Allowlist Immutability',
     group: 'security_isolation',
     status: 'live',
+    protective_statement:
+      'An explicit CORS allowlist scopes browser access to cross-origin responses. Wildcard CORS does not grant credentialed admin access; authentication, authorization, and CSRF protections remain separate requirements.',
   },
   {
     id: 16,
@@ -204,6 +206,8 @@ export const INLINE_INVARIANTS: InvariantEntry[] = [
     label: '#19 — Migration Monotonicity',
     group: 'infrastructure_ci',
     status: 'live',
+    protective_statement:
+      'D1 tracks applied migrations by filename, so a pending lower-numbered migration can still apply later to an existing database. Monotonic numbering reduces ordering divergence between existing and freshly bootstrapped databases.',
   },
   {
     id: 20,

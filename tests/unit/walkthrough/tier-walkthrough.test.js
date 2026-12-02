@@ -179,6 +179,26 @@ describe('the runner and its workflow', () => {
     expect(run).toMatch(/assertTarget\(env\.WALKTHROUGH_BASE_URL \|\| STAGING_BASE_URL/);
     // A SharedReport link is a bearer link: never kept in the results or the page.
     expect(run).not.toMatch(/links\.SharedReport\s*=/);
+    expect(run).toMatch(/const note = safeErrorNote\(err\)/);
+    expect(run).toMatch(/process\.stderr\.write\(`walkthrough: \$\{safeErrorNote\(err\)\}/);
+  });
+
+  test('signed-link errors fail before report screenshots or map checks', () => {
+    expect(run).toMatch(
+      /signedLinkError[\s\S]*?if \(ready === 'error'\) \{[\s\S]*?throw new Error\('signed-link report failed[\s\S]*?waitForTimeout\(1500\)/
+    );
+  });
+
+  test('sponsor acceptance requires the UI control, successful response, and accepted state', () => {
+    expect(run).toMatch(
+      /accept\.waitFor\(\{ state: 'visible'[\s\S]*?page\.waitForResponse\([\s\S]*?if \(!resp\.ok\(\)\)[\s\S]*?placement-state[\s\S]*?hasText: \/\^Accepted\$\/[\s\S]*?accept\.waitFor\(\{ state: 'hidden'/
+    );
+    expect(run).not.toMatch(/page\.request\.post\([\s\S]*?placements/);
+  });
+
+  test('both check-in walkthroughs require a successful POST and submission UI state', () => {
+    expect(run.match(/\.then\(\(res\) => res\.ok\(\)\)\.catch\(\(\) => false\)/g)).toHaveLength(2);
+    expect(run.match(/responseOk && uiOk/g)).toHaveLength(2);
   });
 
   test('daily, by hand, only from main, one stg writer at a time', () => {
@@ -212,13 +232,17 @@ describe('the language walk', () => {
   const good = {
     htmlLang: 'ar',
     htmlDir: 'rtl',
+    url: 'https://stg.oursharedevents.com/ar/events/evt_1/register',
     links: [
       { href: '/ar/events/evt_1/register', hreflang: null },
+      { href: 'https://stg.oursharedevents.com/ar/events/evt_1', hreflang: null },
+      { href: '../../events/evt_2', hreflang: null },
       { href: '/events/evt_1/calendar.ics', hreflang: null },
       { href: '/events/evt_1/poster?kind=digital', hreflang: null },
       { href: '/privacy', hreflang: null },
       { href: '/events/evt_1', hreflang: 'en' },
       { href: 'https://example.org/x', hreflang: null },
+      { href: '//example.org/events/evt_2', hreflang: null },
     ],
   };
 
@@ -235,5 +259,35 @@ describe('the language walk', () => {
     });
     expect(dropped.ok).toBe(false);
     expect(dropped.problems.join()).toContain('/events');
+  });
+
+  test('resolves absolute and relative same-origin links but ignores protocol-relative external links', () => {
+    const result = W.judgeLanguagePage(ar, {
+      ...good,
+      links: [
+        { href: 'https://stg.oursharedevents.com/events/evt_2', hreflang: null },
+        { href: '../../../events/evt_2', hreflang: null },
+        { href: '//external.example/events/evt_2', hreflang: null },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join()).toContain('/events/evt_2');
+    expect(result.problems.join()).not.toContain('external.example');
+  });
+});
+
+describe('walkthrough error notes', () => {
+  test('redacts sensitive query values in browser errors before they are stored', async () => {
+    const { safeErrorNote, redactSensitiveQueryParams } =
+      await import('../../../scripts/walkthrough/run.mjs');
+    const message =
+      'Navigation failed: https://example.test/report?event=e1&token=minted-bearer&api_key=api-secret.';
+    const safe = safeErrorNote(new Error(message));
+    expect(safe).not.toContain('minted-bearer');
+    expect(safe).not.toContain('api-secret');
+    expect(safe).toContain('token=%5BREDACTED%5D');
+    expect(redactSensitiveQueryParams('https://example.test/?q=ok')).toBe(
+      'https://example.test/?q=ok'
+    );
   });
 });

@@ -191,10 +191,10 @@ describe('the Type row is the event-type categories (owner 2026-11-09)', () => {
         )?.[1]
         ?.split(' ') ?? [];
     expect(typeCss(html)).toContain(
-      '#cat-art:checked ~ .area .event-card:not(.cat-art),#cat-art:checked ~ .area .amap-f:not(.cat-art){display:none}'
+      '#cat-art:checked ~ .area .event-card:not(.cat-art),#cat-art:checked ~ .area .amap-f:not([data-amap-event-filters]):not(.cat-art){display:none}'
     );
     expect(typeCss(html)).toContain(
-      '#cat-biz:checked ~ .area .event-card:not(.cat-biz),#cat-biz:checked ~ .area .amap-f:not(.cat-biz){display:none}'
+      '#cat-biz:checked ~ .area .event-card:not(.cat-biz),#cat-biz:checked ~ .area .amap-f:not([data-amap-event-filters]):not(.cat-biz){display:none}'
     );
     // Both Arts types carry .cat-art, so #cat-art hides neither; the mixer does not.
     expect(cls('a')).toContain('cat-art');
@@ -621,7 +621,7 @@ describe('the attendee-map grade: phone filters, the search on /map, filters on 
     expect(html.indexOf('data-testid="area-filters-btn"')).toBeLessThan(fold);
     expect(html.indexOf('data-testid="toggle-window"')).toBeGreaterThan(fold);
     expect(html.indexOf('data-testid="toggle-modality"')).toBeGreaterThan(fold);
-    expect(html).toContain(
+    expect(html).toMatch(
       '<div class="toggles area-filters" data-testid="area-filters" data-tabs="Filter events" data-tabs-on="filter on">'
     );
     // The chip labels a checkbox that sits with the radios, before both rows,
@@ -698,20 +698,60 @@ describe('the attendee-map grade: phone filters, the search on /map, filters on 
     const html = render(twelve()).html;
     const hex = (cell: string) =>
       html.match(
-        new RegExp(`<g class="([^"]*)" data-testid="amap-area" data-cell="${cell}"`)
+        new RegExp(
+          `<g class="([^"]*)" data-amap-event-filters="[^"]*" data-testid="amap-area" data-cell="${cell}"`
+        )
       )?.[1] ?? '';
     // Area A holds events in this week and in the next 90 days, all in person.
     expect(hex(CELL_A).split(' ')).toEqual(
       expect.arrayContaining(['amap-f', 'when-week', 'when-next-90', 'modality-inperson'])
     );
     expect(hex(CELL_A)).not.toContain('modality-online');
-    // The same pill rule that hides a card hides an area none of whose events match.
+    // Event links retain the per-event class rule; aggregate areas use signatures below.
     expect(html).toContain(
-      '#mod-online:checked ~ .area .event-card:not(.modality-online),#mod-online:checked ~ .area .amap-f:not(.modality-online){display:none}'
+      '#mod-online:checked ~ .area .event-card:not(.modality-online),#mod-online:checked ~ .area .amap-f:not([data-amap-event-filters]):not(.modality-online){display:none}'
     );
-    expect(html).toMatch(/<li value="\d+" class="amap-f [^"]*" data-testid="amap-legend-area">/);
+    expect(html).toMatch(
+      /<li value="\d+" class="amap-f [^"]*" data-amap-event-filters="[^"]*" data-testid="amap-legend-area">/
+    );
     expect(html).toMatch(/<span class="amap-f [^"]*">(&middot; )?<a href="\/events\/p\d"/);
+    expect(html).toMatch(
+      /:is\(#win-week:checked,#win-month:checked[^)]*\) ~ :is\(#mod-all:checked,#mod-online:checked\) ~ \.area \[data-amap-event-filters~="[^"]*modality-online[^"]*when-week"\]\{display:revert\}/
+    );
     expect(html).toContain('The filters above narrow the map and the list.');
+  });
+
+  it('keeps area and disclosure visibility tied to one event matching every selected filter', () => {
+    const items = [
+      ...Array.from({ length: 5 }, (_, i) =>
+        ev({
+          id: `online-${i}`,
+          venue: '',
+          lat: undefined,
+          lon: undefined,
+          h3_res7: CELL_A,
+          startDateISO: inDays(3),
+        })
+      ),
+      ...Array.from({ length: 5 }, (_, i) =>
+        ev({
+          id: `inperson-${i}`,
+          h3_res7: CELL_A,
+          startDateISO: inDays(20),
+        })
+      ),
+    ];
+    const html = render(items).html;
+    expect(html).toMatch(/data-amap-event-filters="[^"]*modality-online[^"]*when-week/);
+    expect(html).toMatch(/data-amap-event-filters="[^"]*modality-inperson[^"]*when-next-90/);
+    expect(html).toContain('#win-week:checked ~ .area [data-amap-event-filters]{display:none}');
+    expect(html).toContain('#mod-inperson:checked ~ .area [data-amap-event-filters]{display:none}');
+    expect(html).not.toContain(
+      ':is(#win-week:checked) ~ :is(#mod-all:checked,#mod-inperson:checked)'
+    );
+    expect(html).toMatch(
+      /<details class="deeper-dive [^"]*" data-amap-event-filters="[^"]*modality-inperson[^"]*when-next-90/
+    );
   });
 
   it('under the gate the map note points to the list, which carries the id it names', () => {
@@ -749,7 +789,7 @@ describe('home before dark (owner, 2026-11-18, for attendees aged 55 to 75)', ()
       /<input type="radio" name="day" id="day-all" class="toggle-radio" checked \/>/
     );
     expect(html).toContain(
-      '#day-light:checked ~ .area .event-card:not(.daylight),#day-light:checked ~ .area .amap-f:not(.daylight){display:none}'
+      '#day-light:checked ~ .area .event-card:not(.daylight),#day-light:checked ~ .area .amap-f:not([data-amap-event-filters]):not(.daylight){display:none}'
     );
     expect(html).toContain('<input type="radio" name="day" id="day-light" class="toggle-radio" />');
     expect(html).toContain(

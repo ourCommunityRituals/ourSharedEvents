@@ -591,6 +591,7 @@ export function renderLandingArea(
     categories,
     defaultView,
     mapHtml,
+    mapFilterSignatures: [...new Set(live.map((e) => classesOf.get(e)!.slice().sort().join('.')))],
     mixedModality: modalities.size > 1,
     // Offered only when it can change what is shown, in the five's own order.
     formats: formats.size > 1 ? EVENT_FORMATS.filter((f) => formats.has(f)) : [],
@@ -623,6 +624,10 @@ export function renderLandingArea(
 
 function radio(id: string, group: string, checked: boolean): string {
   return `<input type="radio" name="${group}" id="${id}" class="toggle-radio"${checked ? ' checked' : ''} />`;
+}
+
+function fmtId(format: EventFormat): string {
+  return `fmt-${format.replace('_', '-')}`;
 }
 
 function pill(id: string, text: string): string {
@@ -675,7 +680,78 @@ function nearChipRules(id: string): string {
  * (`.amap-f`, lib/attendee-map), that lack the chosen class.
  */
 function hide(id: string, cls: string): string {
-  return `#${id}:checked ~ .area .event-card:not(.${cls}),#${id}:checked ~ .area .amap-f:not(.${cls}){display:none}`;
+  return `#${id}:checked ~ .area .event-card:not(.${cls}),#${id}:checked ~ .area .amap-f:not([data-amap-event-filters]):not(.${cls}){display:none}`;
+}
+
+function mapFilterRules({
+  signatures,
+  categories,
+  formats,
+  mixedModality,
+  mixedDaylight,
+}: {
+  signatures: readonly string[];
+  categories: { slug: string }[];
+  formats: readonly EventFormat[];
+  mixedModality: boolean;
+  mixedDaylight: boolean;
+}): string[] {
+  const activeFilters = [
+    ...LANDING_WINDOWS.map((w) => `win-${w}`),
+    ...(categories.length > 1 ? categories.map((c) => c.slug) : []),
+    ...(formats.length ? formats.map((f) => fmtId(f)) : []),
+    ...(mixedModality ? ['mod-online', 'mod-inperson'] : []),
+    ...(mixedDaylight ? ['day-light'] : []),
+  ];
+  const hide = activeFilters.map(
+    (id) => `#${id}:checked ~ .area [data-amap-event-filters]{display:none}`
+  );
+  const allow = [...new Set(signatures)]
+    .map((signature) => {
+      const classes = new Set(signature.split('.'));
+      const groups = [
+        LANDING_WINDOWS.filter((w) => classes.has(`when-${w}`)).map((w) => `#win-${w}:checked`),
+        ...(categories.length > 1
+          ? [
+              [
+                '#type-all:checked',
+                ...categories
+                  .filter((category) => classes.has(category.slug))
+                  .map((category) => `#${category.slug}:checked`),
+              ],
+            ]
+          : []),
+        ...(formats.length
+          ? [
+              [
+                '#fmt-all:checked',
+                ...formats
+                  .filter((format) => classes.has(eventFormatClass(format)))
+                  .map((format) => `#${fmtId(format)}:checked`),
+              ],
+            ]
+          : []),
+        ...(mixedModality
+          ? [
+              [
+                '#mod-all:checked',
+                ...(['online', 'inperson'] as const)
+                  .filter((modality) => classes.has(`modality-${modality}`))
+                  .map((modality) => `#mod-${modality}:checked`),
+              ],
+            ]
+          : []),
+        ...(mixedDaylight
+          ? [['#day-all:checked', ...(classes.has(DAYLIGHT_CLASS) ? ['#day-light:checked'] : [])]]
+          : []),
+      ];
+      if (groups[0]!.length === 0) return '';
+      const selected = groups.map((group) => `:is(${group.join(',')})`).join(' ~ ');
+      const escapedSignature = signature.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      return `${selected} ~ .area [data-amap-event-filters~="${escapedSignature}"]{display:revert}`;
+    })
+    .filter(Boolean);
+  return [...hide, ...allow];
 }
 
 function buildAreaMarkup(args: {
@@ -683,6 +759,7 @@ function buildAreaMarkup(args: {
   categories: { slug: string; code: string; label: string }[];
   defaultView: 'list' | 'map';
   mapHtml: string;
+  mapFilterSignatures: readonly string[];
   /** Both online and in-person events are listed, so the Where choice can differ. */
   mixedModality: boolean;
   /** The formats listed, when more than one is (owner 2026-11-28); else empty. */
@@ -698,6 +775,7 @@ function buildAreaMarkup(args: {
     categories,
     defaultView,
     mapHtml,
+    mapFilterSignatures,
     mixedModality,
     formats,
     mixedDaylight,
@@ -722,7 +800,6 @@ function buildAreaMarkup(args: {
       radio('mod-online', 'mod', false) +
       radio('mod-inperson', 'mod', false)
     : '';
-  const fmtId = (f: EventFormat) => `fmt-${f.replace('_', '-')}`;
   const fmtRadios = formats.length
     ? radio('fmt-all', 'fmt', true) + formats.map((f) => radio(fmtId(f), 'fmt', false)).join('')
     : '';
@@ -756,6 +833,15 @@ function buildAreaMarkup(args: {
     rules.push(chipRules('day-all'));
     rules.push(chipRules('day-light') + hide('day-light', DAYLIGHT_CLASS));
   }
+  rules.push(
+    ...mapFilterRules({
+      signatures: mapFilterSignatures,
+      categories,
+      formats,
+      mixedModality,
+      mixedDaylight,
+    })
+  );
   const winStyle = `<style data-testid="area-window-css">\n${rules.join('\n')}\n</style>`;
   // Category pills are dynamic, so their rules are too. A card (and a map dot)
   // carries the one class of its category, so a category's rule keeps every

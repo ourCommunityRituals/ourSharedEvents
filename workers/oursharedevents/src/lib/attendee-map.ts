@@ -53,11 +53,11 @@
 // stays a number.
 //
 // THE LANDING'S FILTERS NARROW THE HEXAGONS TOO (the grade of 2026-11-17).
-// Each hexagon, legend row and event link carries the window, type and
-// modality classes of its events (`filterClasses`), and the landing's own
-// CSS-only hide rules (lib/landing-area.ts, `.amap-f`) hide a hexagon when none
-// of its events match, as they hide a zoomed dot. Still no JS. A hexagon's
-// number, shading and count stay those of every event in it.
+// Each hexagon and legend row carries per-event filter signatures
+// (`data-amap-event-filters`), while each event link carries its own classes.
+// The landing's CSS-only rules (lib/landing-area.ts) keep filter dimensions
+// together for area visibility and disclosure. Still no JS. A hexagon's number,
+// shading and count stay those of every event in it.
 //
 // ZOOMED IN ON ONE AREA (owner, 2026-11-09). On the landing each hexagon links
 // to `?area=<cell>`, which draws that one res-7 area over the street map with a
@@ -639,9 +639,23 @@ function areaClasses(a: AttendeeMapArea, filterClasses: FilterClasses): string {
   return ['amap-f', ...new Set(all)].join(' ');
 }
 
+/**
+ * Per-event filter signatures keep class dimensions together for each event.
+ * Each token is one event's sorted classes joined with `.`.
+ */
+function areaEventFilterSigs(a: AttendeeMapArea, filterClasses: FilterClasses): string {
+  const sigs = a.events
+    .map((e) => [...(filterClasses.get(e.id) ?? [])].sort().join('.'))
+    .filter((signature) => signature.length > 0);
+  return sigs.join(' ');
+}
+
 /** ` class="amap-f …"` on the landing, nothing anywhere else. */
 function areaClassAttr(a: AttendeeMapArea, filterClasses?: FilterClasses): string {
-  return filterClasses ? ` class="${escapeHtml(areaClasses(a, filterClasses))}"` : '';
+  if (!filterClasses) return '';
+  const classes = escapeHtml(areaClasses(a, filterClasses));
+  const eventSigs = escapeHtml(areaEventFilterSigs(a, filterClasses));
+  return ` class="${classes}" data-amap-event-filters="${eventSigs}"`;
 }
 
 /** Half the height of a hexagon's number, and the band its name is set in, in map units. */
@@ -786,7 +800,7 @@ function legendFor(
       const links = filterClasses
         ? a.events.slice(0, LEGEND_SHOW).map(one).join(' ') +
           (a.events.length > LEGEND_SHOW
-            ? ` <details class="deeper-dive ${escapeHtml(areaClasses({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses))}" data-testid="amap-legend-rest"><summary>${msg(lang, 'area.more')}</summary>${a.events
+            ? ` <details class="deeper-dive ${escapeHtml(areaClasses({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses))}" data-amap-event-filters="${escapeHtml(areaEventFilterSigs({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses))}" data-testid="amap-legend-rest"><summary>${msg(lang, 'area.more')}</summary>${a.events
                 .slice(LEGEND_SHOW)
                 .map((e, i) => one(e, LEGEND_SHOW + i))
                 .join(' ')}</details>`
@@ -1078,7 +1092,7 @@ export function groupForTaps(
     if (tappable(groups)) return groups;
     coarsest = groups;
   }
-  return coarsest && coarsest.length <= MAX_MAP_AREAS ? coarsest : areas.slice(0, MAX_MAP_AREAS);
+  return coarsest ?? areas;
 }
 
 /** Inside a region: which one, and the way back to all of them. */
@@ -1147,23 +1161,24 @@ export function renderAttendeeMap(
     });
   const latched = opts?.latched ?? new Set<string>();
   const regionHref = opts?.zoomHref ? opts.regionHref : undefined;
-  // Grouping needs every area: it draws regions, not the busiest 60.
-  const every = attendeeMapAreas(items, now, lang, regionHref ? Infinity : MAX_MAP_AREAS).areas;
+  // Build from every area first, then apply readiness/latch filtering before any cap.
+  const every = attendeeMapAreas(items, now, lang, Infinity).areas;
   const region = regionHref ? opts?.region : undefined;
   const all = region ? inRegion(every, region.cell) : every;
   // A region was asked for by a tap, so the area gate does not apply to it.
   const gate = region ? undefined : opts?.area;
   // Landing (an area gate is given): below it nothing is drawn; at it, every
   // corridor with an event is. Anywhere else: per corridor, ready now or latched.
-  const drawn = (
-    gate
-      ? gate.count >= gate.min || gate.latched
-        ? all
-        : []
-      : region
-        ? all
-        : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell))
-  ).map((a, i) => ({ ...a, n: i + 1 }));
+  const eligible = gate
+    ? gate.count >= gate.min || gate.latched
+      ? all
+      : []
+    : region
+      ? all
+      : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell));
+  // Apply the landing cap only after the readiness/latch filter.
+  const limited = !regionHref && !region ? eligible.slice(0, MAX_MAP_AREAS) : eligible;
+  const drawn = limited.map((a, i) => ({ ...a, n: i + 1 }));
   const count = drawn.reduce((s, a) => s + a.events.length, 0);
   // An area opens zoomed in; a region shows its own areas.
   const linkTo =

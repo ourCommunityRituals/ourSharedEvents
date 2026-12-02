@@ -648,7 +648,7 @@ const EXISTING_COVERAGE: ThreatEntry[] = [
     id: 'TL-029',
     layer: 'worker_surface',
     threat:
-      'CORS wildcard or new unlisted origin: attacker adds a permissive origin to the CORS allowlist or smuggles a wildcard, enabling cross-origin data exfiltration',
+      'CORS wildcard or new unlisted origin: attacker broadens cross-origin response access for otherwise reachable endpoints; wildcard CORS does not grant credentialed admin access, authentication, authorization, or bypass CSRF protections',
     severity: 'HIGH',
     target_invariant: { number: 15, name: 'cors_allowlist_immutability' },
     mitigation_story: null,
@@ -658,7 +658,7 @@ const EXISTING_COVERAGE: ThreatEntry[] = [
       date: '2026-08-03',
       method: 'design-time-negative-assertion',
       notes:
-        'Structural gate: cors.ts allowlist must not change without updating the gate; any wildcard fails CI',
+        'Structural gate: cors.ts allowlist must not change without updating the gate; any wildcard fails CI. Wildcard ACAO is rejected by browsers for credentials mode include; auth and CSRF remain separate controls.',
     },
     last_run_green: '2026-08-03',
   },
@@ -683,7 +683,7 @@ const EXISTING_COVERAGE: ThreatEntry[] = [
     id: 'TL-031',
     layer: 'pipeline',
     threat:
-      'Out-of-order migration: a migration applied with a lower sequence number than an already-applied migration, corrupting the schema state',
+      'Out-of-order migration: filename-based D1 tracking lets a pending lower-numbered migration apply after a higher-numbered migration on existing databases but before it on fresh databases, causing migration-history divergence',
     severity: 'HIGH',
     target_invariant: { number: 19, name: 'migration_monotonicity' },
     mitigation_story: null,
@@ -692,7 +692,8 @@ const EXISTING_COVERAGE: ThreatEntry[] = [
     red_birth: {
       date: '2026-08-03',
       method: 'design-time-negative-assertion',
-      notes: 'CI gate fails if migration numbering regresses; D1 migrations numbered sequentially',
+      notes:
+        'CI gate fails if migration numbering regresses; D1 tracks applied migrations by filename, so ordering divergence is the risk rather than skipping a pending lower-numbered file.',
     },
     last_run_green: '2026-08-03',
   },

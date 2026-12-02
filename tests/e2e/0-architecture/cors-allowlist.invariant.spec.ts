@@ -5,11 +5,12 @@
  *   - status: live (structural gate is the enforcement mechanism)
  *   - brain canonical: OCR-docs/ocr-docs-brain/architectural-invariants.yaml
  *
- * The CORS origin allowlist in src/lib/cors.ts controls which origins can
- * make credentialed cross-origin requests to the OSE Worker. A wildcard ('*')
- * or true unconditional passthrough would allow any origin — including
- * adversarial ones — to make requests to the admin API and read/write event
- * data. The allowlist must remain an explicit set of OCR-owned domains.
+ * The CORS origin allowlist in src/lib/cors.ts controls which origins can read
+ * cross-origin responses from the OSE Worker. A wildcard ('*') broadens that
+ * response access for requests that do not use credentials mode `include`;
+ * browsers reject the wildcard for credentialed response access. CORS does not
+ * grant authentication or authorization and does not replace CSRF protections.
+ * The allowlist must remain an explicit set of OCR-owned domains.
  *
  * What this spec locks:
  *   - cors.ts exists at the canonical path
@@ -41,13 +42,12 @@ test.describe('Invariant 15: CORS Allowlist Immutability — structural code-sha
 
   test('OSE-INV15 | security | cors | no wildcard (*) origin appears in cors.ts', () => {
     const src = readFileSync(CORS_LIB, 'utf8');
-    // A wildcard CORS policy allows ANY origin — including adversarial clients —
-    // to make credentialed requests. This is the highest-impact single-char change
-    // that can silently open the admin API to every origin on the internet.
+    // A wildcard broadens cross-origin response access for non-credentialed requests.
+    // It does not by itself grant authenticated admin access or replace CSRF controls.
     expect(
       src,
       'cors.ts must not contain a wildcard origin (*) — ' +
-        "a '*' CORS policy lets any origin query the admin API"
+        "a '*' CORS policy removes origin scoping for cross-origin responses"
     ).not.toMatch(/'[*]'|"[*]"/);
   });
 

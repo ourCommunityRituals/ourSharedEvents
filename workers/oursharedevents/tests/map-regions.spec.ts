@@ -276,12 +276,23 @@ describe('groupForTaps picks what can be tapped', () => {
     expect(shown.every((a) => getResolution(a.cell) === 5)).toBe(true);
   });
 
-  test('more areas than the map can hold, even grouped: the busiest areas, as before', () => {
+  test('when grouping cannot bring the map under its cap, retain every event for the legend', () => {
     const many = Array.from({ length: 70 }, (_, i) =>
       latLngToCell(-60 + (i % 10) * 13, -170 + Math.floor(i / 10) * 50, 7)
     );
     const shown = groupForTaps(asAreas(many), 'en', regionHref);
-    expect(shown.map((a) => a.cell)).toEqual(many.slice(0, MAX_MAP_AREAS));
+    const events = shown.flatMap((area) => area.events.map((event) => event.id));
+    expect(events).toHaveLength(many.length);
+    expect(new Set(events).size).toBe(many.length);
+
+    const rendered = renderAttendeeMap(
+      many.map((cell, i) => ({ ...eventAt(i, 0, 0), h3_res7: cell })),
+      { now: NOW, latched: new Set(many), zoomHref: areaHref, regionHref }
+    );
+    expect(rendered.count).toBe(many.length);
+    expect(rendered.areas.reduce((count, area) => count + area.events.length, 0)).toBe(
+      rendered.count
+    );
   });
 
   test('a map nothing on which can be tapped shows its list', () => {

@@ -265,6 +265,30 @@ describe('attendee map | shape', () => {
     expect(out.areas.length).toBe(MAX_MAP_AREAS);
   });
 
+  it('applies the area cap after readiness filtering and counts only the retained areas', () => {
+    const cells = Array.from({ length: MAX_MAP_AREAS + 1 }, (_, i) => cellAt(i));
+    const items = [
+      ...cells.slice(0, MAX_MAP_AREAS).flatMap((cell, area) =>
+        Array.from({ length: CORRIDOR_READY_MIN_EVENTS - 1 }, (_, i) =>
+          ev(area * (CORRIDOR_READY_MIN_EVENTS - 1) + i, {
+            h3_res7: cell,
+            startDateISO: inDays(3),
+          })
+        )
+      ),
+      ev(MAX_MAP_AREAS * (CORRIDOR_READY_MIN_EVENTS - 1), {
+        h3_res7: cells[MAX_MAP_AREAS],
+        startDateISO: inDays(3),
+      }),
+    ];
+    const out = renderAttendeeMap(items, {
+      now: NOW,
+      latched: new Set([cells[MAX_MAP_AREAS]]),
+    });
+    expect(out.areas.map((area) => area.cell)).toEqual([cells[MAX_MAP_AREAS]]);
+    expect(out.count).toBe(1);
+  });
+
   it('its one <style> fits the 400-char design-check budget and uses tokens, not hex', () => {
     const out = renderAttendeeMap(many(5), { now: NOW });
     const css = out.html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
@@ -841,16 +865,18 @@ describe('attendee map | the grade of 2026-11-17, at the edges', () => {
       filterClasses,
     }).html;
     expect(html).toContain(
-      `<g class="amap-f when-week modality-online when-month" data-testid="amap-area" data-cell="${BLUE7}"`
+      `<g class="amap-f when-week modality-online when-month" data-amap-event-filters="modality-online.when-week when-month" data-testid="amap-area" data-cell="${BLUE7}"`
     );
-    expect(html).toContain(`<g class="amap-f" data-testid="amap-area" data-cell="${BEV7}"`);
     expect(html).toContain(
-      '<li value="1" class="amap-f when-week modality-online when-month" data-testid="amap-legend-area"><strong>2 events:</strong> ' +
+      `<g class="amap-f" data-amap-event-filters="" data-testid="amap-area" data-cell="${BEV7}"`
+    );
+    expect(html).toContain(
+      '<li value="1" class="amap-f when-week modality-online when-month" data-amap-event-filters="modality-online.when-week when-month" data-testid="amap-legend-area"><strong>2 events:</strong> ' +
         '<span class="amap-f when-week modality-online"><a href="/events/e1" data-testid="amap-event">Event 1</a></span> ' +
         '<span class="amap-f when-month">&middot; <a href="/events/e2" data-testid="amap-event">Event 2</a></span></li>'
     );
     expect(html).toContain(
-      '<li value="2" class="amap-f" data-testid="amap-legend-area"><strong>1 event:</strong> <span class="amap-f"><a href="/events/e3" data-testid="amap-event">Event 3</a></span></li>'
+      '<li value="2" class="amap-f" data-amap-event-filters="" data-testid="amap-legend-area"><strong>1 event:</strong> <span class="amap-f"><a href="/events/e3" data-testid="amap-event">Event 3</a></span></li>'
     );
     expect(html).toContain('The filters above narrow the map and the list.');
     // Without them (every other surface): plain, as before.
@@ -886,8 +912,27 @@ describe('the landing legend shows three events per area and keeps the rest one 
         ['e4', ['when-month']],
       ]),
     }).html;
-    expect(filtered).toContain('<details class="deeper-dive amap-f when-month"');
+    expect(filtered).toContain(
+      '<details class="deeper-dive amap-f when-month" data-amap-event-filters="when-month"'
+    );
     expect(filtered).not.toContain('<details class="deeper-dive amap-f when-week');
+  });
+  it('keeps the active filter dimensions attached to each event in the area and disclosure', () => {
+    const filtered = renderAttendeeMap(many(5), {
+      now: NOW,
+      area: { count: 10, min: 10 },
+      filterClasses: new Map([
+        ['e0', ['when-week', 'modality-online']],
+        ['e4', ['when-month', 'modality-inperson']],
+      ]),
+    }).html;
+    expect(filtered).toContain(
+      'data-amap-event-filters="modality-online.when-week modality-inperson.when-month"'
+    );
+    expect(filtered).toContain(
+      'data-amap-event-filters="modality-inperson.when-month" data-testid="amap-legend-rest"'
+    );
+    expect(filtered).not.toContain('modality-inperson.when-week');
   });
   it('an area with three or fewer events has no details; other surfaces never do', () => {
     const few = renderAttendeeMap(many(3), {

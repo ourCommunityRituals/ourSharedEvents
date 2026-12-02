@@ -313,7 +313,7 @@ audit_layer:
 existing_coverage:
 
   - id: TL-029
-    threat: "CORS wildcard or new unlisted origin: attacker adds a permissive origin to the CORS allowlist or smuggles a wildcard, enabling cross-origin data exfiltration"
+    threat: "CORS wildcard or new unlisted origin: attacker broadens cross-origin response access for otherwise reachable endpoints; wildcard CORS does not grant credentialed admin access, authentication, authorization, or bypass CSRF protections"
     severity: HIGH
     target_invariant: "15 — cors_allowlist_immutability"
     test_ref: "tests/architecture.spec.ts > CORS allowlist gate"
@@ -329,7 +329,7 @@ existing_coverage:
     red_birth: { date: "2026-08-03", method: design-time-negative-assertion }
 
   - id: TL-031
-    threat: "Out-of-order migration: a migration applied with a lower sequence number than an already-applied migration, corrupting the schema state"
+    threat: "Out-of-order migration: filename-based D1 tracking lets a pending lower-numbered migration apply after a higher-numbered migration on existing databases but before it on fresh databases, causing migration-history divergence"
     severity: HIGH
     target_invariant: "19 — migration_monotonicity"
     test_ref: "CI gate: migration-apply with sequence check (oursharedevents-ci.yml)"

@@ -78,21 +78,29 @@ const NOT_A_PAGE = /^\/(ui\.css|flags\/|api\/)|\.(?:svg|png|ico|js|css|ics|json|
 // has no catalog keys yet. /privacy has no translation. Both are tracked as gaps, not hidden.
 const NOT_ON_LAYER = [/^\/privacy$/, /^\/events\/[^/]+\/poster$/];
 
-function internalLinks(html: string): string[] {
+function internalLinks(html: string, pageUrl: string): string[] {
   const out: string[] = [];
+  const base = new URL(pageUrl, ORIGIN);
   // The language menu's own links (they carry `hreflang`) lead to other languages on purpose.
   for (const m of html.matchAll(/<a\b([^>]*)>/g)) {
     if (/\shreflang=/.test(m[1])) continue;
-    const href = m[1].match(/\shref="(\/[^"#]*)/);
-    if (href) out.push(href[1].replace(/&amp;/g, '&'));
+    const href = m[1].match(/\shref=(["'])(.*?)\1/i);
+    if (!href) continue;
+    try {
+      const url = new URL(href[2].replace(/&amp;/g, '&'), base);
+      if (['http:', 'https:'].includes(url.protocol) && url.origin === base.origin) {
+        out.push(url.pathname);
+      }
+    } catch {
+      // Invalid links are not navigable internal pages.
+    }
   }
   return [...new Set(out)];
 }
 
-function expectKeptLanguage(html: string, lang: Lang, where: string) {
+function expectKeptLanguage(html: string, lang: Lang, where: string, pageUrl: string) {
   expect(html, where).toContain(`<html lang="${lang}" dir="${DIRECTION[lang]}"`);
-  const bad = internalLinks(html).filter((href) => {
-    const path = href.split('?')[0];
+  const bad = internalLinks(html, pageUrl).filter((path) => {
     if (NOT_A_PAGE.test(path) || NOT_ON_LAYER.some((re) => re.test(path))) return false;
     return !path.startsWith(`/${lang}/`) && path !== `/${lang}`;
   });
@@ -107,13 +115,14 @@ describe('the guest keeps the language from the short link to the last screen', 
       expect(hop.status).toBe(302);
       const location = hop.headers.get('location') ?? '';
       expect(location, 'the short link lands on the same language').toContain(`/${lang}/events/`);
-      const page = await get(new URL(location, ORIGIN).pathname);
+      const landedPath = new URL(location, ORIGIN).pathname;
+      const page = await get(landedPath);
       expect(page.status).toBe(200);
-      expectKeptLanguage(await page.text(), lang, 'event page');
+      expectKeptLanguage(await page.text(), lang, 'event page', landedPath);
       for (const screen of ['register', 'checkin', 'survey', 'updates']) {
         const res = await get(`/${lang}/events/${e.id}/${screen}`);
         expect(res.status, screen).toBe(200);
-        expectKeptLanguage(await res.text(), lang, screen);
+        expectKeptLanguage(await res.text(), lang, screen, `/${lang}/events/${e.id}/${screen}`);
       }
     });
 
@@ -124,12 +133,33 @@ describe('the guest keeps the language from the short link to the last screen', 
         const hop = await get(`/${lead}/${e.code}`, accept);
         expect([301, 302, 303], lead).toContain(hop.status);
         const location = hop.headers.get('location') ?? '';
+        const landedPath = new URL(location, ORIGIN).pathname;
         // A bare address negotiates by header, so the hop need not carry a prefix;
-        // the page it lands on must be in the phone's language, links and all.
-        const next = await get(new URL(location, ORIGIN).pathname, accept);
+        // the location itself must carry the phone's language prefix.
+        expect(
+          landedPath.startsWith(`/${lang}/`) || landedPath === `/${lang}`,
+          `/${lead}/ should land on a ${lang}-prefixed page`
+        ).toBe(true);
+        const next = await get(landedPath, accept);
         expect(next.status).toBe(200);
-        expectKeptLanguage(await next.text(), lang, `/${lead}/ landing`);
+        expectKeptLanguage(await next.text(), lang, `/${lead}/ landing`, landedPath);
       }
+
+      test('link checks resolve relative and absolute URLs against the page origin', () => {
+        const pageUrl = new URL('/ar/events/evt_1/register', ORIGIN).toString();
+        const html = `<html lang="ar" dir="rtl">
+          <a href="${new URL('/ar/events/evt_2', pageUrl).toString()}">same-origin absolute</a>
+          <a href="../../../events/evt_3">relative unprefixed</a>
+          <a href="${new URL('/events/evt_4', pageUrl).toString()}">absolute unprefixed</a>
+          <a href="//external.example/events/evt_5">external protocol-relative</a>
+        </html>`;
+        expect(() => expectKeptLanguage(html, 'ar', 'link URL forms', pageUrl)).toThrow();
+        expect(internalLinks(html, pageUrl)).toEqual([
+          '/ar/events/evt_2',
+          '/events/evt_3',
+          '/events/evt_4',
+        ]);
+      });
     });
   }
 });

@@ -52,6 +52,38 @@ const SECRETS = [
   'CF_ACCESS_CLIENT_SECRET',
   'OCR_CI_EDGE_TOKEN',
 ];
+const SENSITIVE_QUERY_KEY_RE =
+  /^(?:token|access_token|id_token|refresh_token|bearer|auth|authorization|key|api[_-]?key|secret|signature|sig)$/i;
+
+export function redactSensitiveQueryParams(text) {
+  if (!text) return text;
+  return text.replace(/https?:\/\/[^\s)<>"']+/gi, (raw) => {
+    const trimmed = raw.replace(/[),.;:!?]+$/, '');
+    const suffix = raw.slice(trimmed.length);
+    const question = trimmed.indexOf('?');
+    if (question < 0) return trimmed + suffix;
+    const hash = trimmed.indexOf('#', question);
+    const queryEnd = hash < 0 ? trimmed.length : hash;
+    const params = new URLSearchParams(trimmed.slice(question + 1, queryEnd));
+    let changed = false;
+    for (const key of params.keys()) {
+      if (SENSITIVE_QUERY_KEY_RE.test(key)) {
+        params.set(key, '[REDACTED]');
+        changed = true;
+      }
+    }
+    return (
+      (changed
+        ? `${trimmed.slice(0, question)}?${params.toString()}${hash < 0 ? '' : trimmed.slice(hash)}`
+        : trimmed) + suffix
+    );
+  });
+}
+
+export function safeErrorNote(err) {
+  const raw = String((err && err.message) || err || '');
+  return redactSensitiveQueryParams(raw).slice(0, 300);
+}
 const PHONE = { width: 390, height: 844 };
 const DESK = { width: 1280, height: 800 };
 const TZ = 'America/Chicago';
@@ -183,7 +215,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
           );
           return r.ok !== false;
         } catch (err) {
-          const note = String((err && err.message) || err).slice(0, 300);
+          const note = safeErrorNote(err);
           stepOk(entry, name, false, note, null);
           process.stdout.write(`FAIL ${tier.label}: ${name} (${note})\n`);
           return false;
@@ -226,11 +258,19 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
           await page.goto(`${base}/report?event=${q(evId)}&token=${q(token)}`, {
             waitUntil: 'networkidle',
           });
-          await page
-            .locator('[data-testid="signed-link-report-article"]')
-            .or(page.locator('[data-testid="signed-link-error"]:visible'))
-            .first()
-            .waitFor({ state: 'visible', timeout: 20_000 });
+          const article = page.locator('[data-testid="signed-link-report-article"]');
+          const signedLinkError = page.locator('[data-testid="signed-link-error"]:visible');
+          const ready = await Promise.race([
+            article
+              .waitFor({ state: 'visible', timeout: 20_000 })
+              .then(() => 'article'),
+            signedLinkError
+              .waitFor({ state: 'visible', timeout: 20_000 })
+              .then(() => 'error'),
+          ]);
+          if (ready === 'error') {
+            throw new Error('signed-link report failed: signed-link error is visible');
+          }
           // The map draws its layers after the article; give it a moment.
           await page.waitForTimeout(1500);
           const top = await shot(page, `${label} first screen`);
@@ -426,18 +466,23 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
             await page.goto(`${base}/sponsor?t=${q(t)}`, { waitUntil: 'networkidle' });
             await shot(page, 'Sponsor page: the offer');
             const accept = page.locator('[data-testid="placement-accept"]').first();
-            if (await accept.isVisible({ timeout: 8_000 }).catch(() => false)) {
-              await accept.click();
-              await page.waitForTimeout(1500);
-            } else {
-              const resp = await page.request.post(
-                `${base}/api/v2/sponsor/placements/${q(sponsor.placement_id)}/respond`,
-                {
-                  data: { token: t, accepted: true },
-                }
-              );
-              if (!resp.ok()) throw new Error(`respond answered ${resp.status()}`);
-            }
+            await accept.waitFor({ state: 'visible', timeout: 8_000 });
+            const [resp] = await Promise.all([
+              page.waitForResponse(
+                (r) =>
+                  r.request().method() === 'POST' &&
+                  new URL(r.url()).pathname ===
+                    `/api/v2/sponsor/placements/${q(sponsor.placement_id)}/respond`,
+                { timeout: 10_000 }
+              ),
+              accept.click(),
+            ]);
+            if (!resp.ok()) throw new Error(`respond answered ${resp.status()}`);
+            await page
+              .locator('[data-testid="placement-state"]')
+              .filter({ hasText: /^Accepted$/ })
+              .waitFor({ state: 'visible', timeout: 10_000 });
+            await accept.waitFor({ state: 'hidden', timeout: 10_000 });
             return { ok: true, shot: await shot(page, 'Sponsor page: accepted') };
           } finally {
             await ctx.close();
@@ -596,13 +641,22 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
           try {
             await page.goto(`${base}/c/${q(code)}`, { waitUntil: 'networkidle' });
             await shot(page, 'Check-in screen');
+            const checkinResponse = page.waitForResponse(
+              (res) =>
+                res.request().method() === 'POST' &&
+                /\/checkin(?:[/?#]|$)/.test(new URL(res.url()).pathname),
+              { timeout: 15_000 }
+            ).then((res) => res.ok()).catch(() => false);
             await page.locator('[data-testid="checkin-submit"]').click();
-            const done = await page
-              .locator('[data-testid="checkin-count"]')
-              .filter({ hasText: /\S/ })
-              .waitFor({ state: 'visible', timeout: 15_000 })
-              .then(() => true)
-              .catch(() => false);
+            const done = await Promise.all([
+              checkinResponse,
+              page
+                .locator('[data-testid="checkin-count"]')
+                .filter({ hasText: /\S/ })
+                .waitFor({ state: 'visible', timeout: 15_000 })
+                .then(() => true)
+                .catch(() => false),
+            ]).then(([responseOk, uiOk]) => responseOk && uiOk);
             return { ok: done, shot: await shot(page, 'Checked in') };
           } finally {
             await ctx.close();
@@ -627,6 +681,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
               pg.evaluate(() => ({
                 htmlLang: document.documentElement.lang,
                 htmlDir: document.documentElement.dir,
+                url: location.href,
                 links: [...document.querySelectorAll('a[href]')].map((a) => ({
                   href: a.getAttribute('href'),
                   hreflang: a.getAttribute('hreflang'),
@@ -670,14 +725,23 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
                 waitUntil: 'networkidle',
               });
               await judge('check-in screen');
+              const checkinResponse = page.waitForResponse(
+                (res) =>
+                  res.request().method() === 'POST' &&
+                  /\/checkin(?:[/?#]|$)/.test(new URL(res.url()).pathname),
+                { timeout: 15_000 }
+              ).then((res) => res.ok()).catch(() => false);
               await page.locator('[data-testid="checkin-submit"]').click();
-              const checked = await page
-                .locator('[data-testid="checkin-count"]')
-                .filter({ hasText: /\S/ })
-                .waitFor({ state: 'visible', timeout: 15_000 })
-                .then(() => true)
-                .catch(() => false);
-              if (!checked) problems.push('check-in: no answer');
+              const checked = await Promise.all([
+                checkinResponse,
+                page
+                  .locator('[data-testid="checkin-count"]')
+                  .filter({ hasText: /\S/ })
+                  .waitFor({ state: 'visible', timeout: 15_000 })
+                  .then(() => true)
+                  .catch(() => false),
+              ]).then(([responseOk, uiOk]) => responseOk && uiOk);
+              if (!checked) problems.push('check-in: submission not confirmed');
               await judge('checked in');
               const done = await shot(page, `Checked in in ${L.name}`);
               return {
@@ -763,7 +827,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   main().then(
     (code) => process.exit(code),
     (err) => {
-      process.stderr.write(`walkthrough: ${(err && err.message) || err}\n`);
+      process.stderr.write(`walkthrough: ${safeErrorNote(err)}\n`);
       process.exit(1);
     }
   );
