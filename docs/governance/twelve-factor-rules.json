@@ -90,9 +90,10 @@
       "id": "12F-IX",
       "factor": "Disposability",
       "rule": "A deploy can be rolled back, and a release that cannot (a migration that drops or renames) is named before it ships.",
-      "status": "enforced",
+      "status": "report-only",
       "checks": ["scripts/ci/release-rollbackability.mjs"],
       "gaps": [
+        "release-rollbackability.mjs names a release that cannot roll back but always exits 0, and the production step runs it with || true, so nothing turns red. It informs the operator; it does not block.",
         "Startup time is measured by workers/oursharedevents/scripts/measure-startup.mjs, but no workflow runs it, so a slow start would not turn anything red.",
         "The rollback drill runs on staging only, by hand (staging-rollback-drill.yml)."
       ]

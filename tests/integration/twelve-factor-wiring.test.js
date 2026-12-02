@@ -63,6 +63,7 @@ function wiringProblems(wf) {
     if (dep < 0) p.push(`${job} has no Deploy step`);
     if (!(dl < vf && vf < dep)) p.push(`${job}: download, verify and Deploy are out of order`);
     if (vf >= 0 && (st[vf]['continue-on-error'] || st[vf].if)) p.push(`${job}: verify can be skipped or swallowed`);
+    if (vf >= 0 && String(st[vf].run).split('\n').some((l) => swallows(l.trim()))) p.push(`${job}: verify swallows its own exit code`);
     const deployRuns = st.filter((s) => /wrangler deploy\b/.test(s.run ?? ''));
     for (const s of deployRuns) {
       if (!/dist\/worker-release\/index\.js" --no-bundle/.test(s.run)) p.push(`${job}: '${s.name}' deploys something other than the release artifact`);
@@ -116,6 +117,16 @@ describe('12F wiring in oursharedevents-ci.yml', () => {
     ['staging no longer needs R0', (w) => (w.jobs['deploy-staging'].needs = w.jobs['deploy-staging'].needs.filter((n) => n !== 'build-release'))],
     ['production rebuilds from source', (w) => (w.jobs['deploy-production'].steps.find((s) => s.name === 'Deploy').run = 'npx wrangler deploy --env production')],
     ['production verify made skippable', (w) => (w.jobs['deploy-production'].steps.find((s) => /release-bundle\.mjs verify/.test(s.run ?? ''))['continue-on-error'] = true)],
+    ...['build-release-verify', 'deploy-staging', 'deploy-production'].flatMap((job) => [
+      [`${job} verify swallowed with || true`, (w) => {
+        const s = w.jobs[job].steps.find((x) => /release-bundle\.mjs verify/.test(x.run ?? ''));
+        s.run = `${s.run.trimEnd()} || true`;
+      }],
+      [`${job} verify swallowed with ; true on its own line`, (w) => {
+        const s = w.jobs[job].steps.find((x) => /release-bundle\.mjs verify/.test(x.run ?? ''));
+        s.run = `${s.run.trimEnd()}; true`;
+      }],
+    ]),
     ['staging verify drops the commit check', (w) => {
       const s = w.jobs['deploy-staging'].steps.find((x) => /release-bundle\.mjs verify/.test(x.run ?? ''));
       s.run = 'node scripts/ci/release-bundle.mjs verify --dir dist/worker-release';

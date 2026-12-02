@@ -161,6 +161,23 @@ describe('OSE-1255 — findViolations (legit-skip rule)', () => {
     expect(V(MAIN, { security: 'success', gate: 'success', 'build-release': 'cancelled', ...R0_CHAIN_SKIPPED })).toBe(true);
   });
 
+  test('a red R0 does not explain a skip of a gate outside the staging chain (local vetting on a PR)', () => {
+    const pr = { eventName: 'pull_request', headRef: 'ci/x' };
+    expect(V(pr, { security: 'success', gate: 'success', 'build-release': 'failure', 'local-vetting': 'skipped' })).toBe(true);
+  });
+
+  test('a red R0 still explains the staging chain on a full-pipeline PR', () => {
+    const fp = { eventName: 'pull_request', headRef: 'full-pipeline/x' };
+    expect(
+      V(fp, { security: 'success', gate: 'success', 'local-vetting': 'success', 'build-release': 'failure', ...R0_CHAIN_SKIPPED }),
+    ).toBe(false);
+  });
+
+  test('a red T0 Gate (tests) still explains any skip', () => {
+    const pr = { eventName: 'pull_request', headRef: 'ci/x' };
+    expect(V(pr, { security: 'success', gate: 'success', 'gate-tests': 'failure', 'local-vetting': 'skipped' })).toBe(false);
+  });
+
   test('R0 Release build is an upstream signal, not an expected gate', () => {
     expect(expectedGates(MAIN).has('build-release')).toBe(false);
   });

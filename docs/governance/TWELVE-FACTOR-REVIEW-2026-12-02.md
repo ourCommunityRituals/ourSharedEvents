@@ -69,6 +69,7 @@ Lenses taken in every loop (one reviewer, not separate agents): PO, Lead BE Arch
 
 - [Agent] An automated reviewer raised six items on #1686 and #160. Each was checked against the code; all six were real and are fixed with born-red tests.
 - The gate reconciler did not count a red R0 as an upstream failure (R1). The contract test counted a check named only in a comment (R2). The swallow detector missed `|| :` (R3). The drift measure used deploy age, not lag behind main (R4). The ourWKRP smoke did not check the env /health reports (R5). One ourWKRP logging item is recorded privately (R6).
+- A second pass after the pull request opened for review raised three more, all real and fixed: R7 to R9.
 - Score: held at 92%. Findings fixed in a loop do not count against it. Confidence held at 85%.
 
 ## Findings register
@@ -85,6 +86,9 @@ Lenses taken in every loop (one reviewer, not separate agents): PO, Lead BE Arch
 | R4 | Drift measured deploy age, not lag behind main | Medium 5 | Fixed, loop 6 (git lag) |
 | R5 | ourWKRP smoke did not check the env /health reports | Medium 5 | Fixed, loop 6 (#160) |
 | R6 | ourWKRP logging item (detail in the private record) | High 10 | Fixed, loop 6 (#160) |
+| R7 | A red R0 excused skips outside the staging chain | High 10 | Fixed (R0 explains only staging-chain skips) |
+| R8 | Wiring test did not catch a swallowed release verify | High 10 | Fixed (planted cases on all three verify jobs) |
+| R9 | Rollbackability listed as enforced; its check never fails | Medium 5 | Fixed (marked report-only, gap recorded) |
 | C1 | The remote upload of `--no-bundle` is proven by dry-run only | Low 2 | Open until the first staging deploy after merge |
 | C2 | Drift job never run (main only, needs the D1 read token) | Low 2 | Open until the owner creates the token and it runs |
 | C3 | The domain ratchet matches text; it stops accidents, not deliberate hiding | Low 2 | Open, proposed as accepted risk |
