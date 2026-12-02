@@ -698,7 +698,9 @@ describe('the attendee-map grade: phone filters, the search on /map, filters on 
     const html = render(twelve()).html;
     const hex = (cell: string) =>
       html.match(
-        new RegExp(`<g class="([^"]*)" data-testid="amap-area" data-cell="${cell}"`)
+        new RegExp(
+          `<g class="([^"]*)" data-amap-event-filters="[^"]*" data-testid="amap-area" data-cell="${cell}"`
+        )
       )?.[1] ?? '';
     // Area A holds events in this week and in the next 90 days, all in person.
     expect(hex(CELL_A).split(' ')).toEqual(
@@ -709,7 +711,9 @@ describe('the attendee-map grade: phone filters, the search on /map, filters on 
     expect(html).toContain(
       '#mod-online:checked ~ .area .event-card:not(.modality-online),#mod-online:checked ~ .area .amap-f:not(.modality-online){display:none}'
     );
-    expect(html).toMatch(/<li value="\d+" class="amap-f [^"]*" data-testid="amap-legend-area">/);
+    expect(html).toMatch(
+      /<li value="\d+" class="amap-f [^"]*" data-amap-event-filters="[^"]*" data-testid="amap-legend-area">/
+    );
     expect(html).toMatch(/<span class="amap-f [^"]*">(&middot; )?<a href="\/events\/p\d"/);
     expect(html).toContain('The filters above narrow the map and the list.');
   });

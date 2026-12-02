@@ -118,14 +118,14 @@ describe('the landing groups areas it cannot draw large enough to tap', () => {
     expect(map.html).not.toContain('?region=');
   });
 
-  test('without a region link, nothing is grouped (the /map page and the corridor map)', () => {
+  test('without a region link, the area gate keeps every cell (the /map page)', () => {
     const map = renderAttendeeMap(WIDE, {
       now: NOW,
       area: { count: WIDE.length, min: 5 },
       zoomHref: areaHref,
     });
     expect(map.areas.every((a) => getResolution(a.cell) === 7)).toBe(true);
-    expect(map.areas.length).toBe(MAX_MAP_AREAS);
+    expect(map.areas.length).toBe(WIDE.length);
   });
 });
 
@@ -276,12 +276,28 @@ describe('groupForTaps picks what can be tapped', () => {
     expect(shown.every((a) => getResolution(a.cell) === 5)).toBe(true);
   });
 
-  test('more areas than the map can hold, even grouped: the busiest areas, as before', () => {
+  test('more areas than the map can hold, even grouped: no event is dropped', () => {
     const many = Array.from({ length: 70 }, (_, i) =>
       latLngToCell(-60 + (i % 10) * 13, -170 + Math.floor(i / 10) * 50, 7)
     );
     const shown = groupForTaps(asAreas(many), 'en', regionHref);
-    expect(shown.map((a) => a.cell)).toEqual(many.slice(0, MAX_MAP_AREAS));
+    const events = shown.flatMap((a) => a.events.map((event) => event.id));
+    expect(events).toHaveLength(many.length);
+    expect(new Set(events).size).toBe(many.length);
+  });
+
+  test('readiness and latch filtering happen before the area cap', () => {
+    const busy = WIDE.slice(0, MAX_MAP_AREAS).flatMap((area, i) =>
+      Array.from(
+        { length: 4 },
+        (_, n) => ({ ...eventAt(i * 4 + n, 0, 0), h3_res7: area.h3_res7 }) as AttendeeMapItem
+      )
+    );
+    const latchedCell = WIDE[MAX_MAP_AREAS]!.h3_res7 as string;
+    const items = [...busy, { ...eventAt(999, 0, 0), h3_res7: latchedCell }];
+    const map = renderAttendeeMap(items, { now: NOW, latched: new Set([latchedCell]) });
+    expect(map.areas.map((area) => area.cell)).toEqual([latchedCell]);
+    expect(map.count).toBe(1);
   });
 
   test('a map nothing on which can be tapped shows its list', () => {

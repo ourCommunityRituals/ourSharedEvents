@@ -282,6 +282,23 @@ describe('attendee map | shape', () => {
     // plain-web link blue in light, so a token colour is the measured contrast.
     expect(rule).toMatch(/(^|;)color:var\(--accent\)/);
   });
+
+  it('keeps each event filter signature together on the area and the disclosure', () => {
+    const items = many(8);
+    const filterClasses = new Map(
+      items.map((item, i) => [
+        item.id,
+        i < 3 ? ['when-week', 'modality-online'] : ['when-month', 'modality-inperson'],
+      ])
+    );
+    const out = renderAttendeeMap(items, { now: NOW, filterClasses });
+    expect(out.html).toContain(
+      'data-amap-event-filters="modality-online.when-week modality-online.when-week'
+    );
+    const rest = out.html.match(/<details class="deeper-dive[^>]*>/)?.[0] ?? '';
+    expect(rest).toContain('data-amap-event-filters="modality-inperson.when-month');
+    expect(rest).not.toContain('modality-online.when-week');
+  });
 });
 
 describe('attendee map | the landing area gate', () => {
@@ -292,6 +309,27 @@ describe('attendee map | the landing area gate', () => {
     expect(out.state).toBe('thin');
     expect(out.html).toContain('once this area has 10 events');
     expect(out.html).toContain('There are 7 so far');
+  });
+
+  describe('landing map | filter dimensions stay attached to one event', () => {
+    it('hides an area when its events separately match filters but none match both', () => {
+      const items = [
+        ...Array.from({ length: LIST_MAX / 2 }, (_, i) => ({
+          ...ev(i, { startDateISO: inDays(3), venue: '', location: '', h3_res7: BLUE7 }),
+          lat: null,
+          lon: null,
+          h3_res9: null,
+        })),
+        ...Array.from({ length: LIST_MAX / 2 }, (_, i) =>
+          ev(20 + i, { startDateISO: inDays(30), venue: 'Test Hall', h3_res7: BLUE7 })
+        ),
+      ];
+      const html = renderLandingArea(items, { now: NOW }).html;
+      expect(html).toContain(
+        '#win-week:checked ~ #mod-inperson:checked ~ .area [data-amap-event-filters]{display:none}'
+      );
+      expect(html).toContain('data-amap-event-filters="');
+    });
   });
 
   it('says "is" for one event and "None yet" for none', () => {
@@ -841,16 +879,18 @@ describe('attendee map | the grade of 2026-11-17, at the edges', () => {
       filterClasses,
     }).html;
     expect(html).toContain(
-      `<g class="amap-f when-week modality-online when-month" data-testid="amap-area" data-cell="${BLUE7}"`
+      `<g class="amap-f when-week modality-online when-month" data-amap-event-filters="modality-online.when-week when-month" data-testid="amap-area" data-cell="${BLUE7}"`
     );
-    expect(html).toContain(`<g class="amap-f" data-testid="amap-area" data-cell="${BEV7}"`);
     expect(html).toContain(
-      '<li value="1" class="amap-f when-week modality-online when-month" data-testid="amap-legend-area"><strong>2 events:</strong> ' +
+      `<g class="amap-f" data-amap-event-filters="" data-testid="amap-area" data-cell="${BEV7}"`
+    );
+    expect(html).toContain(
+      '<li value="1" class="amap-f when-week modality-online when-month" data-amap-event-filters="modality-online.when-week when-month" data-testid="amap-legend-area"><strong>2 events:</strong> ' +
         '<span class="amap-f when-week modality-online"><a href="/events/e1" data-testid="amap-event">Event 1</a></span> ' +
         '<span class="amap-f when-month">&middot; <a href="/events/e2" data-testid="amap-event">Event 2</a></span></li>'
     );
     expect(html).toContain(
-      '<li value="2" class="amap-f" data-testid="amap-legend-area"><strong>1 event:</strong> <span class="amap-f"><a href="/events/e3" data-testid="amap-event">Event 3</a></span></li>'
+      '<li value="2" class="amap-f" data-amap-event-filters="" data-testid="amap-legend-area"><strong>1 event:</strong> <span class="amap-f"><a href="/events/e3" data-testid="amap-event">Event 3</a></span></li>'
     );
     expect(html).toContain('The filters above narrow the map and the list.');
     // Without them (every other surface): plain, as before.

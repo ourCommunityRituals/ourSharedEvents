@@ -126,9 +126,32 @@ export function judgeLanguagePage({ lang, dir }, page) {
   if (page.htmlDir !== dir) problems.push(`html dir is "${page.htmlDir}", not "${dir}"`);
   const notPage = /^\/(ui\.css|flags\/|api\/)|\.(?:svg|png|ico|js|css|ics|json|webmanifest)$/;
   const notOnLayer = [/^\/privacy$/, /^\/events\/[^/]+\/poster$/];
+  const rawPageUrl =
+    typeof page.url === 'string'
+      ? page.url
+      : typeof page.href === 'string'
+        ? page.href
+        : typeof page.location === 'string'
+          ? page.location
+          : 'http://localhost/';
+  let base;
+  try {
+    base = new URL(rawPageUrl, 'http://localhost/');
+  } catch {
+    base = new URL('http://localhost/');
+  }
   const dropped = (page.links || [])
-    .filter((l) => !l.hreflang && typeof l.href === 'string' && l.href.startsWith('/'))
-    .map((l) => l.href.split(/[?#]/)[0])
+    .filter((l) => !l.hreflang && typeof l.href === 'string')
+    .map((l) => {
+      try {
+        return new URL(l.href, base);
+      } catch {
+        return null;
+      }
+    })
+    .filter((url) => url && (url.protocol === 'http:' || url.protocol === 'https:'))
+    .filter((url) => url.origin === base.origin)
+    .map((url) => url.pathname)
     .filter((path) => !notPage.test(path) && !notOnLayer.some((re) => re.test(path)))
     .filter((path) => path !== `/${lang}` && !path.startsWith(`/${lang}/`));
   if (dropped.length)

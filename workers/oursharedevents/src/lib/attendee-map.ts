@@ -639,9 +639,22 @@ function areaClasses(a: AttendeeMapArea, filterClasses: FilterClasses): string {
   return ['amap-f', ...new Set(all)].join(' ');
 }
 
+function areaEventFilterSigs(a: AttendeeMapArea, filterClasses: FilterClasses): string {
+  return a.events
+    .map((e) => [...(filterClasses.get(e.id) ?? [])].sort().join('.'))
+    .filter((signature) => signature.length > 0)
+    .join(' ');
+}
+
+function areaEventFilterAttr(a: AttendeeMapArea, filterClasses: FilterClasses): string {
+  return ` data-amap-event-filters="${escapeHtml(areaEventFilterSigs(a, filterClasses))}"`;
+}
+
 /** ` class="amap-f …"` on the landing, nothing anywhere else. */
 function areaClassAttr(a: AttendeeMapArea, filterClasses?: FilterClasses): string {
-  return filterClasses ? ` class="${escapeHtml(areaClasses(a, filterClasses))}"` : '';
+  return filterClasses
+    ? ` class="${escapeHtml(areaClasses(a, filterClasses))}"${areaEventFilterAttr(a, filterClasses)}`
+    : '';
 }
 
 /** Half the height of a hexagon's number, and the band its name is set in, in map units. */
@@ -786,7 +799,7 @@ function legendFor(
       const links = filterClasses
         ? a.events.slice(0, LEGEND_SHOW).map(one).join(' ') +
           (a.events.length > LEGEND_SHOW
-            ? ` <details class="deeper-dive ${escapeHtml(areaClasses({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses))}" data-testid="amap-legend-rest"><summary>${msg(lang, 'area.more')}</summary>${a.events
+            ? ` <details class="deeper-dive ${escapeHtml(areaClasses({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses))}"${areaEventFilterAttr({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses)} data-testid="amap-legend-rest"><summary>${msg(lang, 'area.more')}</summary>${a.events
                 .slice(LEGEND_SHOW)
                 .map((e, i) => one(e, LEGEND_SHOW + i))
                 .join(' ')}</details>`
@@ -1078,7 +1091,7 @@ export function groupForTaps(
     if (tappable(groups)) return groups;
     coarsest = groups;
   }
-  return coarsest && coarsest.length <= MAX_MAP_AREAS ? coarsest : areas.slice(0, MAX_MAP_AREAS);
+  return coarsest ?? areas;
 }
 
 /** Inside a region: which one, and the way back to all of them. */
@@ -1147,23 +1160,24 @@ export function renderAttendeeMap(
     });
   const latched = opts?.latched ?? new Set<string>();
   const regionHref = opts?.zoomHref ? opts.regionHref : undefined;
-  // Grouping needs every area: it draws regions, not the busiest 60.
-  const every = attendeeMapAreas(items, now, lang, regionHref ? Infinity : MAX_MAP_AREAS).areas;
+  // Build from every area first, then apply readiness/latch filtering before any cap.
+  const every = attendeeMapAreas(items, now, lang, Infinity).areas;
   const region = regionHref ? opts?.region : undefined;
   const all = region ? inRegion(every, region.cell) : every;
   // A region was asked for by a tap, so the area gate does not apply to it.
   const gate = region ? undefined : opts?.area;
   // Landing (an area gate is given): below it nothing is drawn; at it, every
   // corridor with an event is. Anywhere else: per corridor, ready now or latched.
-  const drawn = (
-    gate
-      ? gate.count >= gate.min || gate.latched
-        ? all
-        : []
-      : region
-        ? all
-        : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell))
-  ).map((a, i) => ({ ...a, n: i + 1 }));
+  const eligible = gate
+    ? gate.count >= gate.min || gate.latched
+      ? all
+      : []
+    : region
+      ? all
+      : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell));
+  // Apply the landing cap only after the readiness/latch filter.
+  const limited = !regionHref && !region && !gate ? eligible.slice(0, MAX_MAP_AREAS) : eligible;
+  const drawn = limited.map((a, i) => ({ ...a, n: i + 1 }));
   const count = drawn.reduce((s, a) => s + a.events.length, 0);
   // An area opens zoomed in; a region shows its own areas.
   const linkTo =

@@ -596,6 +596,8 @@ export function renderLandingArea(
     formats: formats.size > 1 ? EVENT_FORMATS.filter((f) => formats.has(f)) : [],
     // Offered only when it can change what is shown.
     mixedDaylight: daylightCount > 0 && daylightCount < live.length,
+    eventSignatures:
+      map.state === 'map' ? live.map((e) => [...classesOf.get(e)!].sort().join('.')) : [],
     emptyWindows: LANDING_WINDOWS.filter((w) => !filledWindows.has(`when-${w}`)),
     lang,
   });
@@ -678,6 +680,36 @@ function hide(id: string, cls: string): string {
   return `#${id}:checked ~ .area .event-card:not(.${cls}),#${id}:checked ~ .area .amap-f:not(.${cls}){display:none}`;
 }
 
+interface AreaFilterChoice {
+  id: string;
+  classes: readonly string[];
+}
+
+function areaFilterConjunctionRules(
+  choices: readonly (readonly AreaFilterChoice[])[],
+  eventSignatures: readonly string[]
+): string[] {
+  let states: { ids: string[]; classes: string[] }[] = [{ ids: [], classes: [] }];
+  for (const group of choices) {
+    states = states.flatMap((state) =>
+      group.map((choice) => ({
+        ids: [...state.ids, choice.id],
+        classes: [...state.classes, ...choice.classes],
+      }))
+    );
+  }
+  return states.map(({ ids, classes }) => {
+    const matches = eventSignatures.filter((signature) =>
+      classes.every((filterClass) => signature.split('.').includes(filterClass))
+    );
+    const selector = ids.map((id) => `#${id}:checked`).join(' ~ ');
+    const excludes = matches
+      .map((signature) => `:not([data-amap-event-filters~="${signature}"])`)
+      .join('');
+    return `${selector} ~ .area [data-amap-event-filters]${excludes}{display:none}`;
+  });
+}
+
 function buildAreaMarkup(args: {
   cards: string;
   categories: { slug: string; code: string; label: string }[];
@@ -689,6 +721,7 @@ function buildAreaMarkup(args: {
   formats: readonly EventFormat[];
   /** Some listed events end before dark and some do not, so the choice can differ. */
   mixedDaylight: boolean;
+  eventSignatures: readonly string[];
   /** Windows with no listed event: each gets a message instead of a blank list. */
   emptyWindows: readonly LandingWindow[];
   lang: Lang;
@@ -701,6 +734,7 @@ function buildAreaMarkup(args: {
     mixedModality,
     formats,
     mixedDaylight,
+    eventSignatures,
     emptyWindows,
     lang,
   } = args;
@@ -755,6 +789,37 @@ function buildAreaMarkup(args: {
   if (mixedDaylight) {
     rules.push(chipRules('day-all'));
     rules.push(chipRules('day-light') + hide('day-light', DAYLIGHT_CLASS));
+  }
+  const filterChoices: AreaFilterChoice[][] = [
+    LANDING_WINDOWS.map((w) => ({ id: `win-${w}`, classes: [`when-${w}`] })),
+  ];
+  if (showTypes) {
+    filterChoices.push([
+      { id: 'type-all', classes: [] },
+      ...categories.map((c) => ({ id: c.slug, classes: [c.slug] })),
+    ]);
+  }
+  if (formats.length) {
+    filterChoices.push([
+      { id: 'fmt-all', classes: [] },
+      ...formats.map((f) => ({ id: fmtId(f), classes: [eventFormatClass(f)] })),
+    ]);
+  }
+  if (mixedModality) {
+    filterChoices.push([
+      { id: 'mod-all', classes: [] },
+      { id: 'mod-online', classes: ['modality-online'] },
+      { id: 'mod-inperson', classes: ['modality-inperson'] },
+    ]);
+  }
+  if (mixedDaylight) {
+    filterChoices.push([
+      { id: 'day-all', classes: [] },
+      { id: 'day-light', classes: [DAYLIGHT_CLASS] },
+    ]);
+  }
+  if (filterChoices.length > 1 && eventSignatures.length) {
+    rules.push(...areaFilterConjunctionRules(filterChoices, eventSignatures));
   }
   const winStyle = `<style data-testid="area-window-css">\n${rules.join('\n')}\n</style>`;
   // Category pills are dynamic, so their rules are too. A card (and a map dot)

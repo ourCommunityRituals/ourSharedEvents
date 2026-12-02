@@ -10,8 +10,10 @@ const yaml = require('js-yaml');
 
 const ROOT = join(__dirname, '..', '..', '..');
 let W;
+let redactSensitiveQueryParams;
 beforeAll(async () => {
   W = await import('../../../scripts/walkthrough/tier-walkthrough.mjs');
+  ({ redactSensitiveQueryParams } = await import('../../../scripts/walkthrough/run.mjs'));
 });
 
 const row = (over = {}) => ({
@@ -181,6 +183,30 @@ describe('the runner and its workflow', () => {
     expect(run).not.toMatch(/links\.SharedReport\s*=/);
   });
 
+  test('navigation errors redact sensitive query parameters before they are stored or printed', () => {
+    const message =
+      'page.goto failed: https://example.test/report?event=one&token=minted.secret&mode=full';
+    const safe = redactSensitiveQueryParams(message);
+    expect(safe).toContain('event=one');
+    expect(safe).toContain('mode=full');
+    expect(safe).toContain('token=%5BREDACTED%5D');
+    expect(safe).not.toContain('minted.secret');
+    const sponsorSafe = redactSensitiveQueryParams(
+      'page.goto failed: https://example.test/sponsor?t=sponsor.access&mode=offer'
+    );
+    expect(sponsorSafe).toContain('t=%5BREDACTED%5D');
+    expect(sponsorSafe).not.toContain('sponsor.access');
+    expect(run).toContain('const note = safeErrorNote(err)');
+  });
+
+  test('sponsor and check-in walkthrough steps require confirmed UI actions', () => {
+    expect(run).toContain("await accept.waitFor({ state: 'visible', timeout: 8_000 })");
+    expect(run).toContain("await accept.waitFor({ state: 'hidden', timeout: 10_000 })");
+    expect(run).toContain('page.waitForResponse(');
+    expect(run).toContain('locator(\'[data-testid="form-success"]\')');
+    expect(run).not.toContain('locator(\'[data-testid="checkin-count"]\')');
+  });
+
   test('daily, by hand, only from main, one stg writer at a time', () => {
     const on = wf.on ?? wf[true];
     expect(on.schedule).toEqual([{ cron: '40 10 * * *' }]);
@@ -212,6 +238,7 @@ describe('the language walk', () => {
   const good = {
     htmlLang: 'ar',
     htmlDir: 'rtl',
+    url: 'https://t.test/ar/events/evt_1/register',
     links: [
       { href: '/ar/events/evt_1/register', hreflang: null },
       { href: '/events/evt_1/calendar.ics', hreflang: null },
@@ -235,5 +262,27 @@ describe('the language walk', () => {
     });
     expect(dropped.ok).toBe(false);
     expect(dropped.problems.join()).toContain('/events');
+  });
+
+  test('same-origin absolute and relative unprefixed links fail; protocol-relative external links are ignored', () => {
+    const page = {
+      ...good,
+      links: [
+        { href: 'https://t.test/events/evt_1', hreflang: null },
+        { href: '../../../events/evt_1/register', hreflang: null },
+        { href: '../register', hreflang: null },
+        { href: '//example.org/events/evt_1', hreflang: null },
+      ],
+    };
+    const judged = W.judgeLanguagePage(ar, page);
+    expect(judged.ok).toBe(false);
+    expect(judged.problems.join()).toContain('/events/evt_1');
+    expect(judged.problems.join()).not.toContain('example.org');
+    expect(
+      W.judgeLanguagePage(ar, {
+        ...good,
+        links: [{ href: '../register', hreflang: null }],
+      }).ok
+    ).toBe(true);
   });
 });
