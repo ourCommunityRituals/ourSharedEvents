@@ -36,7 +36,7 @@ A rule is enforced only when a CI check fails on a broken build, and that check 
 
 ## Dev/prod parity (12F-X)
 
-`twelve-factor-drift.yml` runs daily and on dispatch, on main only. It reads each environment's unapplied migration count (`wrangler d1 migrations list --remote`, read only) and the build date in `/health`'s version, and compares them with the limits. It reports in the job summary. It blocks only when the owner sets the repository variable `TWELVE_FACTOR_DRIFT_MODE` to `block`, which should follow the production catch-up (OSE-1511).
+`twelve-factor-drift.yml` runs daily and on dispatch, on main only. It reads each environment's unapplied migration count (`wrangler d1 migrations list --remote`, read only) and how far the deployed commit (from `/health`'s version) is behind main: the commits not yet shipped and the age of the oldest of them. It compares both with the limits. It reports in the job summary. It blocks only when the owner sets the repository variable `TWELVE_FACTOR_DRIFT_MODE` to `block`, which should follow the production catch-up (OSE-1511).
 
 ## Tests, by pyramid layer
 
@@ -54,3 +54,4 @@ A rule is enforced only when a CI check fails on a broken build, and that check 
 - Creating a Cloudflare API token with D1 read only, saved as the repository secret `CLOUDFLARE_API_TOKEN_D1_READ`, for the drift check. Without it the drift check reads "unknown".
 - Setting `CCR_GATE_MODE` and, after the production catch-up, `TWELVE_FACTOR_DRIFT_MODE` to `block`.
 - The production catch-up deploy itself (OSE-1511).
+- Deciding whether the CCR gate should count these rules, their checks and their workflows as governed paths. Today it does not (`isGoverned` in `ccr-gate.mjs`), so a change to them passes the gate without a tied worksheet even in block mode. Changing that list is itself a governed CCR change.
