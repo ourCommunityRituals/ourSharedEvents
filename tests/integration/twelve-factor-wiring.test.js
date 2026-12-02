@@ -43,7 +43,12 @@ function wiringProblems(wf) {
     if (s['continue-on-error']) p.push(`build-release step '${s.name}' continues on error`);
     if (s.if) p.push(`build-release step '${s.name}' has an if:`);
   }
-  for (const job of ['deploy-staging', 'deploy-production']) {
+  // The PR-time rehearsal of the deploy jobs' first steps.
+  const rv = wf.jobs['build-release-verify'];
+  if (!rv) p.push('no build-release-verify job');
+  else if (rv.if || rv['continue-on-error']) p.push('build-release-verify can be skipped or swallowed');
+  for (const job of ['build-release-verify', 'deploy-staging', 'deploy-production']) {
+    if (!wf.jobs[job]) { if (job !== 'build-release-verify') p.push(`no ${job} job`); continue; }
     if (!needsOf(wf, job).includes('build-release')) p.push(`${job} does not need build-release`);
     const st = steps(wf, job);
     const dl = st.findIndex((s) => String(s.uses ?? '').startsWith('actions/download-artifact@') && s.with?.name === 'worker-release');
@@ -51,7 +56,7 @@ function wiringProblems(wf) {
     if (vf >= 0 && String(st[vf].env?.RELEASE_DIGEST ?? '').replace(/\s/g, '') !== '${{needs.build-release.outputs.digest}}') {
       p.push(`${job}: verify does not pin the digest R0 published`);
     }
-    const dep = st.findIndex((s) => s.name === 'Deploy');
+    const dep = job === 'build-release-verify' ? st.length : st.findIndex((s) => s.name === 'Deploy');
     if (dl < 0) p.push(`${job} does not download worker-release`);
     if (vf < 0) p.push(`${job} does not verify the release against this commit`);
     if (dep < 0) p.push(`${job} has no Deploy step`);
@@ -91,6 +96,11 @@ describe('12F wiring in oursharedevents-ci.yml', () => {
     }],
     ['the digest pin reads from the artifact instead of R0', (w) => {
       w.jobs['deploy-staging'].steps.find((x) => /release-bundle\.mjs verify/.test(x.run ?? '')).env.RELEASE_DIGEST = '${{ steps.read.outputs.digest }}';
+    }],
+    ['the PR-time verify is dropped', (w) => delete w.jobs['build-release-verify']],
+    ['the PR-time verify skips the digest pin', (w) => {
+      const s = w.jobs['build-release-verify'].steps.find((x) => /release-bundle\.mjs verify/.test(x.run ?? ''));
+      s.run = 'node scripts/ci/release-bundle.mjs verify --dir dist/worker-release --expect-sha "$GITHUB_SHA"';
     }],
     ['R0 stops publishing the digest', (w) => delete w.jobs['build-release'].outputs],
     ['the promote check removed', (w) => (w.jobs['build-release'].steps = w.jobs['build-release'].steps.filter((s) => !(s.run ?? '').includes('promote-check')))],

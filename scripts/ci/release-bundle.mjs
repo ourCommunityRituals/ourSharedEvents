@@ -16,8 +16,8 @@
  *            manifest exactly (no file missing, added or changed) and, with --expect-sha, unless
  *            the manifest names that commit, and, with --expect-digest, unless its digest is the
  *            one R0 published as a job output. Deploy jobs run this on the downloaded artifact.
- *            The digest pin matters: without it, whoever can change the artifact can also rewrite
- *            the manifest to match. A job output is stored apart from the artifact.
+ *            The pin ties what ships to what R0 built, through a job output that is stored apart
+ *            from the artifact.
  *   promote-check
  *            Dry-run the exact deploy command the deploy jobs use (`wrangler deploy <release>/
  *            index.js --no-bundle --env <env>`) and fail unless what wrangler would upload is the
@@ -277,7 +277,7 @@ export function selfTest() {
     ['another commit fails', verifyRelease(m, { ...a }, 'e'.repeat(40)).ok === false],
     ['a tampered digest fails', verifyRelease({ ...m, bundleSha256: '0'.repeat(64) }, { ...a }).ok === false],
     ['no manifest fails', verifyRelease(null, a).ok === false],
-    ['a rewritten manifest fails the digest pin', (() => {
+    ['another release fails the digest pin', (() => {
       const evil = { ...a, 'index.js': '9'.repeat(64) };
       return verifyRelease(makeManifest({ sha, files: evil }), evil, sha, m.bundleSha256).ok === false;
     })()],
