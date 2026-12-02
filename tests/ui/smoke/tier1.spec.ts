@@ -211,6 +211,23 @@ if (manifest.app === 'ose') {
     { path: '/demo/bocce/league', status: 200, title: 'Demo — All of Us Bocce League' },
     { path: '/demo/bocce/network', status: 200, title: 'Demo — All of Us Bocce Network' },
     { path: '/demo/bocce/no-such-site', status: 404, title: 'No such demo site' },
+    { path: '/demo/hosts', status: 200, title: 'Demo — Who hosts, and where' },
+    { path: '/demo/hosts/backyard', status: 200, title: 'Demo — A backyard night' },
+    { path: '/demo/hosts/park', status: 200, title: 'Demo — A park gathering' },
+    { path: '/demo/hosts/bar', status: 200, title: 'Demo — A bar night' },
+    { path: '/demo/hosts/community-centre', status: 200, title: 'Demo — A community centre' },
+    { path: '/demo/hosts/worship', status: 200, title: 'Demo — A place of worship' },
+    { path: '/demo/hosts/business', status: 200, title: 'Demo — A private business' },
+    {
+      path: '/demo/hosts/partnership',
+      status: 200,
+      title: 'Demo — A public and private partnership',
+    },
+    { path: '/demo/hosts/fair', status: 200, title: 'Demo — A fair or market' },
+    { path: '/demo/hosts/boosters', status: 200, title: 'Demo — A boosters group' },
+    { path: '/demo/hosts/all-gender', status: 200, title: 'Demo — An all-gender event' },
+    { path: '/demo/hosts/social', status: 200, title: 'Demo — Social eventing' },
+    { path: '/demo/hosts/no-such-site', status: 404, title: 'No such demo site' },
   ];
 
   for (const demo of demoPages) {
