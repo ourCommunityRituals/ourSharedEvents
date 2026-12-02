@@ -134,7 +134,8 @@
       "checks": ["scripts/ci/ccr-gate.mjs"],
       "gaps": [
         "The CCR gate runs in warn mode until the owner sets CCR_GATE_MODE to block.",
-        "The new 12F checks are not required status checks until the owner adds them to branch protection."
+        "The new 12F checks are not required status checks until the owner adds them to branch protection.",
+        "The CCR gate does not yet count these rules, their checks or their workflows as governed paths (isGoverned in scripts/ci/ccr-gate.mjs), so a change to them passes without a tied worksheet even in block mode. Widening that list is itself a governed CCR change and waits for the owner."
       ]
     }
   ]
