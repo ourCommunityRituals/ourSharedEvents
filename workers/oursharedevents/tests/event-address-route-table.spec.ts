@@ -156,6 +156,8 @@ const OUTSIDE_THE_FOLDER: Readonly<Record<string, { why: Why; reason: string }>>
   '/demo/:param': { why: 'site', reason: 'A demo site, not an event.' },
   '/demo/bocce': { why: 'site', reason: 'The practice bocce family page, not an event.' },
   '/demo/bocce/:param': { why: 'site', reason: 'One practice bocce venture page, not an event.' },
+  '/demo/hosts': { why: 'site', reason: 'The host-type demo index, not an event.' },
+  '/demo/hosts/:param': { why: 'site', reason: 'One host-type demo page, not an event.' },
   '/.well-known/openid-configuration': { why: 'site', reason: 'Workload identity.' },
   '/.well-known/jwks.json': { why: 'site', reason: 'Workload identity.' },
   'const:EVENT_DEFAULT_THUMB_PATH': {
