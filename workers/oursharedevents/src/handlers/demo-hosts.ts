@@ -65,7 +65,8 @@ export const HOST_PAGES: readonly HostPage[] = [
     tab: 'Park',
     looks: 'A public gathering anyone nearby can find.',
     gets: 'A map listing for the area, a poster, and a count of scans.',
-    mapNote: 'On the map, by neighbourhood-sized area, never an address.',
+    mapNote:
+      'On the map as an area, not a pin on a door. Any address the host writes into the event is shown as written.',
     event: 'Saturday park bocce (stand-in)',
     codes: [
       ['Park entrance poster', 61],
@@ -252,7 +253,7 @@ function pageBody(h: HostPage): string {
   </section>
   <section class="demo-section" aria-labelledby="counts-h">
     <h2 id="counts-h">${esc(h.event)}</h2>
-    <p class="demo-note">Made-up figures. Each code is counted on its own, and none of them counts people.</p>
+    <p class="demo-note">Made-up whole-event figures. Each code is counted on its own, and none of them counts people. In a real report each code\u2019s hourly count under 5 is withheld before the hours are added, so a real total can read lower.</p>
     <table class="ladder" id="host-codes" aria-labelledby="counts-h">
       <thead><tr><th scope="col">Code</th><th scope="col">Scans</th></tr></thead>
       <tbody>${rows}</tbody>

@@ -55,6 +55,16 @@ describe('host-type demo pages', () => {
     expect(await handleHostsDemo('fair').text()).toContain('paid-report example');
   });
 
+  it('the park does not promise that an address is never shown', async () => {
+    const html = await handleHostsDemo('park').text();
+    expect(html).not.toContain('never an address');
+    expect(html).toContain('shown as written');
+  });
+
+  it('the figures say a real report withholds hourly counts under 5', async () => {
+    expect(await handleHostsDemo('bar').text()).toContain('hourly count under 5 is withheld');
+  });
+
   it('every event is marked as a stand-in', () => {
     for (const h of HOST_PAGES) expect(h.event).toContain('(stand-in)');
   });
