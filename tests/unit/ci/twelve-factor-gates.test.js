@@ -67,13 +67,11 @@ describe('12F-V release-bundle', () => {
     expect(rb.verifyRelease({ ...m, files: tampered }, tampered).ok).toBe(false);
   });
 
-  test('red team A: a manifest fully rewritten to match tampered files passes on its own, and fails the digest pin', () => {
+  test('the digest pin holds a release to the digest R0 built', () => {
     const m = rb.makeManifest({ sha: SHA, files });
-    const tampered = { ...files, 'index.js': H('7') };
-    const rewritten = rb.makeManifest({ sha: SHA, files: tampered });
-    // Self-consistent, so the manifest alone cannot catch it. This is why the pin exists.
-    expect(rb.verifyRelease(rewritten, tampered, SHA).ok).toBe(true);
-    expect(rb.verifyRelease(rewritten, tampered, SHA, m.bundleSha256).ok).toBe(false);
+    const other = { ...files, 'index.js': H('7') };
+    const otherManifest = rb.makeManifest({ sha: SHA, files: other });
+    expect(rb.verifyRelease(otherManifest, other, SHA, m.bundleSha256).ok).toBe(false);
     expect(rb.verifyRelease(m, { ...files }, SHA, m.bundleSha256).ok).toBe(true);
   });
 

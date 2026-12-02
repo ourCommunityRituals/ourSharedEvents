@@ -29,9 +29,10 @@ A rule is enforced only when a CI check fails on a broken build, and that check 
 ## Build once, promote the same bundle (12F-V)
 
 1. `R0 Build release (build once)` runs on every pull request and push. It bundles the Worker for staging and for production with `wrangler deploy --dry-run`, fails unless the two are byte-identical (README.md and source maps aside), and uploads one copy with `release-manifest.json` (commit, sha256 of each file, one digest). It also dry-runs the exact promote command for both environments and fails unless wrangler would upload exactly the built files.
-2. `T1 Deploy → Staging` and `T1 Deploy → Production` download that artifact, run `release-bundle.mjs verify --expect-sha $GITHUB_SHA`, and deploy it with `wrangler deploy <release>/index.js --no-bundle`. Production uses the artifact from the same run that staging used, so production ships the bytes T2 to T4 tested.
+2. `T1 Deploy → Staging` and `T1 Deploy → Production` download that artifact, run `release-bundle.mjs verify --expect-sha $GITHUB_SHA --expect-digest <R0's digest output>`, and deploy it with `wrangler deploy <release>/index.js --no-bundle`. Production uses the artifact from the same run that staging used, so production ships the bytes T2 to T4 tested.
 3. Before upload, R0 boots the artifact with `wrangler dev --no-bundle` on the runner (local only, no remote bindings) and requires `/health` to answer 200 with `"ok":true` (`release-smoke.sh`).
-4. `WORKER_BUILD_VERSION` is still stamped per environment; it is a var (a binding), not part of the bundle, so the digest is the same for both.
+4. `R0 Release verify (download path)` runs the deploy jobs' download and verify steps on every pull request, so the path is exercised before it reaches a deploy.
+5. `WORKER_BUILD_VERSION` is still stamped per environment; it is a var (a binding), not part of the bundle, so the digest is the same for both.
 
 ## Dev/prod parity (12F-X)
 
