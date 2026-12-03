@@ -29,6 +29,10 @@ on:
           - us
           - ca
           - mx
+          - evergreen-park
+          - oak-lawn
+          - blue-island
+          - sawyer
         default: all
   pull_request:
     paths:
@@ -81,8 +85,8 @@ jobs:
         run: |
           set -euo pipefail
           case "${ASKED:-all}" in
-            all) echo 'list=["us","ca","mx"]' >> "$GITHUB_OUTPUT" ;;
-            us|ca|mx) echo "list=[\"${ASKED}\"]" >> "$GITHUB_OUTPUT" ;;
+            all) echo 'list=["us","ca","mx","evergreen-park","oak-lawn","blue-island","sawyer"]' >> "$GITHUB_OUTPUT" ;;
+            us|ca|mx|evergreen-park|oak-lawn|blue-island|sawyer) echo "list=[\"${ASKED}\"]" >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::Unknown region ${ASKED}"; exit 1 ;;
           esac
 
