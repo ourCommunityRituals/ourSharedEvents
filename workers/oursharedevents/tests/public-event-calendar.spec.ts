@@ -83,9 +83,9 @@ async function seedEvent(opts: {
       opts.isPublished ?? 1,
       'Eagles Bowl',
       opts.description ?? 'Bring friends.',
-      opts.startDate ?? startIso,
-      opts.endDate ?? endIso,
-      opts.timezone ?? 'America/Chicago',
+      opts.startDate === undefined ? startIso : opts.startDate,
+      opts.endDate === undefined ? endIso : opts.endDate,
+      opts.timezone === undefined ? 'America/Chicago' : opts.timezone,
       opts.startsAt ?? null
     )
     .run();
@@ -140,6 +140,20 @@ describe('OSE-1358 public event calendar action', () => {
     expect(html).toContain(`href="/events/${eventId}/calendar.ics"`);
     // never-who: the calendar link carries no scan-ingest path or tracking params.
     expect(html).not.toContain('utm_');
+  });
+
+  test('a date-only event links Google Calendar to its literal day', async () => {
+    const eventId = 'evt_calendar_page_date_only';
+    await seedEvent({
+      id: eventId,
+      startDate: '2099-10-24',
+      endDate: '2099-10-24',
+      startsAt: null,
+    });
+
+    const res = await SELF.fetch(`https://t.test/events/${eventId}`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('dates=20991024/20991025');
   });
 });
 
@@ -222,6 +236,29 @@ describe('OSE-1358 public event calendar download', () => {
       .first<{ clicks: number }>();
     expect(row?.clicks).toBe(0);
   });
+
+  test('a null start date returns the missing-time error', async () => {
+    const eventId = 'evt_calendar_null_start';
+    await seedEvent({ id: eventId, startDate: null });
+    await seedShortlink(eventId, 'NullS1');
+
+    const res = await SELF.fetch(`https://t.test/events/${eventId}/calendar.ics`);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'EVENT_TIME_MISSING' });
+  });
+
+  test('a null end date defaults to one hour and a null timezone uses UTC', async () => {
+    const eventId = 'evt_calendar_null_end_timezone';
+    await seedEvent({ id: eventId, endDate: null, timezone: null });
+    await seedShortlink(eventId, 'NullE1');
+
+    const res = await SELF.fetch(`https://t.test/events/${eventId}/calendar.ics`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain(`DTSTART:${compactUtc(DEFAULT_START)}`);
+    expect(body).toContain(`DTEND:${compactUtc(new Date(DEFAULT_START.getTime() + 3_600_000))}`);
+    expect(body).not.toContain('TZID=');
+  });
 });
 
 describe('OSE-2022 the per-event calendar file is rate-limited like other public reads', () => {
@@ -270,12 +307,19 @@ describe('OSE-1313 calendar prefers the canonical UTC start instant', () => {
 
   test('a date-only event (no starts_at) keeps the prior start_date behaviour', async () => {
     const eventId = 'evt_ose1313_calendar_date_only';
-    await seedEvent({ id: eventId, startsAt: null });
+    await seedEvent({
+      id: eventId,
+      startDate: '2099-10-24',
+      endDate: '2099-10-25',
+      startsAt: null,
+    });
     await seedShortlink(eventId, 'Tz13B1');
 
     const res = await SELF.fetch(`https://t.test/events/${eventId}/calendar.ics`);
+    expect(res.status).toBe(200);
     const body = await res.text();
-    expect(body).toContain(`DTSTART;TZID=America/Chicago:${chicagoLocal(DEFAULT_START)}`);
+    expect(body).toContain('DTSTART;TZID=America/Chicago:20991023T190000');
+    expect(body).toContain('DTEND;TZID=America/Chicago:20991024T190000');
   });
 });
 
