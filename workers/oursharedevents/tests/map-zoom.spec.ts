@@ -1323,7 +1323,8 @@ describe('the place panel under the map', () => {
   test('edge: a place with more events than a panel shows says how many are in the list', () => {
     const many = Array.from({ length: 14 }, (_, i) => ev(`e${i}`));
     const html = panelled(many);
-    expect(html.match(/data-testid="amap-card"/g)).toHaveLength(12);
+    expect(html.match(/data-testid="amap-card"/g)).toHaveLength(14);
+    expect(html).toMatch(/<details class="amap-pm amap-f [^"]*"/);
     expect(html).toContain('2 more here');
   });
 
@@ -1420,7 +1421,7 @@ describe('the zoomed area, edge by edge', () => {
       .map((v) => v.toFixed(5))
       .join(',');
     expect(html).toContain(
-      `<a href="#amap-dot-1" class="amap-f amap-d1 type-trivia when-week" data-testid="amap-dot" data-exact="1" data-count="1" data-ll="${ll}" data-tip="Event solo">` +
+      `<a href="#amap-dot-1" class="amap-f amap-d1 type-trivia when-week" data-testid="amap-dot" data-exact="1" data-count="1" data-ll="${ll}" data-tip="Event solo" data-amap-combos="">` +
         '<title>Event solo</title>' +
         `<circle class="amap-hit" cx="${x}" cy="${y}" r="39" fill-opacity="0"/>` +
         `<circle class="amap-dot" cx="${x}" cy="${y}" r="17"/>` +
@@ -1454,10 +1455,10 @@ describe('the zoomed area, edge by edge', () => {
         .map((v) => v.toFixed(5))
         .join(',');
     expect(html).toContain(
-      `<a href="#amap-dot-1" class="amap-f amap-d1 amap-blk" data-testid="amap-dot" data-exact="0" data-count="1" data-ll="${ll(far.lat, far.lon)}" data-tip="Event n"><title>Event n</title>`
+      `<a href="#amap-dot-1" class="amap-f amap-d1 amap-blk" data-testid="amap-dot" data-exact="0" data-count="1" data-ll="${ll(far.lat, far.lon)}" data-tip="Event n" data-amap-combos=""><title>Event n</title>`
     );
     expect(html).toContain(
-      `</a><a href="#amap-dot-2" class="amap-f amap-d2" data-testid="amap-dot" data-exact="1" data-count="2" data-ll="${ll(RIPH.lat, RIPH.lon)}" data-tip="Spot 2: 2 events"><title>Spot 2: 2 events</title>`
+      `</a><a href="#amap-dot-2" class="amap-f amap-d2" data-testid="amap-dot" data-exact="1" data-count="2" data-ll="${ll(RIPH.lat, RIPH.lon)}" data-tip="Spot 2: 2 events" data-amap-combos=""><title>Spot 2: 2 events</title>`
     );
     // No text list sits between the drawing and the caption, only the anchor.
     expect(html).not.toContain('data-testid="amap-legend-dot"');

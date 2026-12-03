@@ -141,8 +141,8 @@ describe('home page: the Format group inside Filters', () => {
     const html = renderLandingArea([ev('a', 'one_time'), ev('b', 'league')], { now: NOW }).html;
     expect(html).toContain(
       '<input type="radio" name="fmt" id="fmt-all" class="toggle-radio" checked />' +
-        '<input type="radio" name="fmt" id="fmt-one-time" class="toggle-radio" />' +
-        '<input type="radio" name="fmt" id="fmt-league" class="toggle-radio" />'
+        '<input type="radio" name="fmt" id="fmt-one-time" class="toggle-radio" data-map-filter="format-one-time" />' +
+        '<input type="radio" name="fmt" id="fmt-league" class="toggle-radio" data-map-filter="format-league" />'
     );
     expect(html).toContain(
       "#fmt-all:checked ~ .toggles label[for='fmt-all']{background:var(--accent)"
@@ -161,7 +161,9 @@ describe('home page: the Format group inside Filters', () => {
     expect(html).not.toContain('fmt-');
     expect(html).not.toContain('data-tab="format"');
     // The window radios are followed by a tag, never by stray text.
-    expect(html).toMatch(/id="win-next-90" class="toggle-radio" checked \/>(<|\s*\n)/);
+    expect(html).toMatch(
+      /id="win-next-90" class="toggle-radio" checked data-map-filter="when-next-90" \/>(<|\s*\n)/
+    );
     // After the When tab comes a tag, never stray text.
     const afterWhen = html.slice(html.indexOf('data-testid="toggle-window"'));
     const tabEnd = afterWhen.indexOf('</fieldset></div>') + '</fieldset></div>'.length;

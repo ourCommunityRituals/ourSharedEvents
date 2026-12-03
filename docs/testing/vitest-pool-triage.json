@@ -531,7 +531,7 @@
       "bucket": "node",
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
-      "testCount": 30
+      "testCount": 33
     },
     {
       "file": "workers/oursharedevents/tests/as-display-public-admin.spec.ts",
@@ -2274,7 +2274,7 @@
       "bucket": "node",
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
-      "testCount": 29
+      "testCount": 32
     },
     {
       "file": "workers/oursharedevents/tests/map-text-contrast.spec.ts",
@@ -2841,7 +2841,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 10
+      "testCount": 13
     },
     {
       "file": "workers/oursharedevents/tests/public-event-error-pages.spec.ts",

@@ -30,7 +30,7 @@
 // what it was: the same chips, the same CSS-only radios, the phone's Filters fold.
 
 // WHY A RENDERER, NOT A TEMPLATE EDIT (same reasoning as event-list.ts): the
-// filtering is CSS-only — hidden radios + `:checked ~` sibling rules — precisely
+// card filtering uses hidden radios + `:checked ~` sibling rules — precisely
 // so the page keeps the promise it prints: NO cookies, NO analytics, NO JS that
 // records the viewer. That means the *tags a card carries* are the whole
 // mechanism, and they are computed here, once, on the server. This is a pure
@@ -107,6 +107,7 @@ import {
   type EventFormat,
 } from './event-format.js';
 import { AREA_TABS_SCRIPT } from './area-tabs-script.js';
+import { mapFilterRules } from './map-filter.js';
 import { ICON_SLIDER_SCRIPT, renderIconSlider } from './category-slider.js';
 import { areaPager } from './area-pager.js';
 import { DEFAULT_LANG, type Lang } from './i18n/languages.js';
@@ -621,8 +622,9 @@ export function renderLandingArea(
 // The pills are the shared filter chips (`.disc-chip`, lib/event-list's
 // stylesheet), the same control /events renders as links.
 
-function radio(id: string, group: string, checked: boolean): string {
-  return `<input type="radio" name="${group}" id="${id}" class="toggle-radio"${checked ? ' checked' : ''} />`;
+function radio(id: string, group: string, checked: boolean, filter?: string): string {
+  const mapFilter = filter ? ` data-map-filter="${escapeHtml(filter)}"` : '';
+  return `<input type="radio" name="${group}" id="${id}" class="toggle-radio"${checked ? ' checked' : ''}${mapFilter} />`;
 }
 
 function pill(id: string, text: string): string {
@@ -711,23 +713,25 @@ function buildAreaMarkup(args: {
   // ── radios (all groups, before .toggles / .area) ──
   const viewRadios =
     radio('view-list', 'view', listChecked) + radio('view-map', 'view', !listChecked);
-  const winRadios = LANDING_WINDOWS.map((w) => radio(`win-${w}`, 'win', w === DEFAULT_WINDOW)).join(
-    ''
-  );
+  const winRadios = LANDING_WINDOWS.map((w) =>
+    radio(`win-${w}`, 'win', w === DEFAULT_WINDOW, `when-${w}`)
+  ).join('');
   const typeRadios = showTypes
-    ? radio('type-all', 'type', true) + categories.map((c) => radio(c.slug, 'type', false)).join('')
+    ? radio('type-all', 'type', true) +
+      categories.map((c) => radio(c.slug, 'type', false, c.slug)).join('')
     : '';
   const modRadios = mixedModality
     ? radio('mod-all', 'mod', true) +
-      radio('mod-online', 'mod', false) +
-      radio('mod-inperson', 'mod', false)
+      radio('mod-online', 'mod', false, 'modality-online') +
+      radio('mod-inperson', 'mod', false, 'modality-inperson')
     : '';
   const fmtId = (f: EventFormat) => `fmt-${f.replace('_', '-')}`;
   const fmtRadios = formats.length
-    ? radio('fmt-all', 'fmt', true) + formats.map((f) => radio(fmtId(f), 'fmt', false)).join('')
+    ? radio('fmt-all', 'fmt', true) +
+      formats.map((f) => radio(fmtId(f), 'fmt', false, eventFormatClass(f))).join('')
     : '';
   const dayRadios = mixedDaylight
-    ? radio('day-all', 'day', true) + radio('day-light', 'day', false)
+    ? radio('day-all', 'day', true) + radio('day-light', 'day', false, DAYLIGHT_CLASS)
     : '';
 
   // ── generated rules: selected look + focus ring + (for filters) the hide rule ──
@@ -756,6 +760,15 @@ function buildAreaMarkup(args: {
     rules.push(chipRules('day-all'));
     rules.push(chipRules('day-light') + hide('day-light', DAYLIGHT_CLASS));
   }
+  rules.push(
+    mapFilterRules([
+      LANDING_WINDOWS.map((w) => `when-${w}`),
+      showTypes ? categories.map((c) => c.slug) : [],
+      formats.map(eventFormatClass),
+      mixedModality ? ['modality-online', 'modality-inperson'] : [],
+      mixedDaylight ? [DAYLIGHT_CLASS] : [],
+    ])
+  );
   const winStyle = `<style data-testid="area-window-css">\n${rules.join('\n')}\n</style>`;
   // Category pills are dynamic, so their rules are too. A card (and a map dot)
   // carries the one class of its category, so a category's rule keeps every

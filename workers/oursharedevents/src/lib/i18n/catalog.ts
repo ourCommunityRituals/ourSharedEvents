@@ -396,6 +396,7 @@ const en = {
     '{events} over the next {days} days, with neighborhoods near each other grouped together. Tap a hexagon to see the neighborhoods in it. The filters above narrow the map and the list.',
   'map.captionFiltered':
     '{events} in {areas} over the next {days} days. The filters above narrow the map and the list. Each hexagon is a few square kilometres, never a street address.',
+  'map.overflow': 'The map shows only some areas. The list includes the rest.',
   'map.credit': 'Street map data © {osm} contributors, prepared by {protomaps}.',
   'map.tapToZoom': 'Tap a hexagon to see its events on the map.',
   'map.zoomIn': 'Zoom in',
@@ -981,6 +982,7 @@ const es: Record<MessageKey, string> = {
     '{events} en los próximos {days} días, con los barrios cercanos agrupados. Toca un hexágono para ver sus barrios. Los filtros de arriba acotan el mapa y la lista.',
   'map.captionFiltered':
     '{events} en {areas} en los próximos {days} días. Los filtros de arriba acotan el mapa y la lista. Cada hexágono mide unos pocos kilómetros cuadrados y nunca es una dirección.',
+  'map.overflow': 'El mapa muestra solo algunas zonas. La lista incluye las demás.',
   'map.credit': 'Datos del mapa de calles © colaboradores de {osm}, preparados por {protomaps}.',
   'map.tapToZoom': 'Toca un hexágono para ver sus eventos en el mapa.',
   'map.zoomIn': 'Acercar',
