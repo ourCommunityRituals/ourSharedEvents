@@ -224,13 +224,29 @@ export function createResults({ startedAt, base }) {
 // a token minted during the run, so a value under a sensitive key is replaced
 // before any note is stored or printed. Text the walkthrough itself writes
 // never needs the value, so nothing is lost.
-const SENSITIVE_KEYS =
-  't|token|access_token|id_token|refresh_token|bearer|auth|authorization|key|api[_-]?key|secret|signature|sig|pass';
-const SENSITIVE_PARAM_RE = new RegExp(`([?&#])(${SENSITIVE_KEYS})=[^&#\\s"')\\]>]*`, 'gi');
+// A key is sensitive by its ending, not by a list of names we remember:
+// anything ending in token, secret, key, pass/password/passwd, sig/signature
+// or auth(orization), plus the two short signed-link keys `t` (sponsor link,
+// vote and crowd pass) and `w` (vote-code stamp).
+const KEY = String.raw`(?:[\w.-]*(?:token|secret|key|pass(?:word|wd)?|sig(?:nature)?|auth(?:orization)?|bearer)|t|w)`;
+// One value: up to the next separator, quote, space or closing bracket. The
+// percent-encoded form (an address inside another address) also stops at an
+// encoded separator.
+const VALUE = String.raw`(?:%26|%23|%3B|[&#;\s"')\]>])`;
+const SENSITIVE_PARAM_RE = new RegExp(
+  String.raw`((?:[?&#;]|%3F|%26|%23|%3B)${KEY})(=|%3D)(?:(?!${VALUE})[^])*`,
+  'gi'
+);
+// "token": "value" in a JSON body a browser error may quote.
+const SENSITIVE_JSON_RE = new RegExp(String.raw`("${KEY}"\s*:\s*")[^"]*(")`, 'gi');
+const BEARER_RE = /(\bBearer\s+)[\w.~+/=-]+/gi;
 
 export function redactSensitiveQueryParams(text) {
   if (!text) return '';
-  return String(text).replace(SENSITIVE_PARAM_RE, '$1$2=[REDACTED]');
+  return String(text)
+    .replace(SENSITIVE_PARAM_RE, '$1$2[REDACTED]')
+    .replace(SENSITIVE_JSON_RE, '$1[REDACTED]$2')
+    .replace(BEARER_RE, '$1[REDACTED]');
 }
 
 // Redact first, then cut: a token past the cut must not survive as a prefix.
