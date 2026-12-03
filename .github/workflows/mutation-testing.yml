@@ -386,34 +386,3 @@ jobs:
           path: reports/mutation-layers/**
           retention-days: 14
           if-no-files-found: error
-
-  announce:
-    name: 'Announce: open or close the mutation-testing issue'
-    needs: [mutation-group, mutation, mutation-ci-scripts, mutation-layers]
-    # Only main's scheduled or dispatched runs speak for this check (a branch run announces nothing).
-    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: '22'
-      - name: Announce
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          NEEDS: ${{ toJSON(needs) }}
-          ANNOUNCE_KEY: mutation-testing
-          ANNOUNCE_TITLE: 'Mutation testing is red on its scheduled run'
-          ANNOUNCE_HINT: 'Open the run and read the red job. The issue closes itself on the next green run.'
-          ANNOUNCE_ASSIGNEE: ${{ vars.PR_REVIEWER }}
-        run: node scripts/ci/announce-run.mjs
