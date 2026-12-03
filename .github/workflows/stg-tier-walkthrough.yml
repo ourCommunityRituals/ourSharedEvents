@@ -113,8 +113,9 @@ jobs:
   announce:
     name: 'Announce: open or close the stg-tier-walkthrough issue'
     needs: [walkthrough]
-    # Only main's scheduled or dispatched runs speak for this check (a branch run announces nothing).
-    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    # Only main's scheduled runs, or a full dispatch (every tier, every language), speak for this
+    # check: a partial dispatch must not close an issue it did not retest.
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'all' && inputs.langs == 'all')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

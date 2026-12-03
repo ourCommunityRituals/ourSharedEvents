@@ -50,6 +50,26 @@ const EXEMPT = {
   'wcag-audit.yml': 'follow-up: not yet announcing',
 };
 
+/** The announce condition must be: always() && main-only [&& more], never narrowed by a result. */
+function conditionProblem(raw) {
+  const c = String(raw || '')
+    .replace(/^\s*\$\{\{|\}\}\s*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!/^always\(\) && /.test(c)) return 'announce must start with always() &&';
+  if (!/ github\.ref == 'refs\/heads\/main'( |$)/.test(c))
+    return 'announce must be limited to main';
+  if (/success\(\)|failure\(\)|cancelled\(\)|!=/.test(c)) {
+    return 'announce condition may not depend on a result or exclude main';
+  }
+  let flat = c;
+  while (/\([^()]*\)/.test(flat.replace(/always\(\)/g, ''))) {
+    flat = flat.replace(/always\(\)/g, 'A').replace(/\([^()]*\)/g, 'G');
+  }
+  if (/\|\|/.test(flat)) return 'announce condition has a top-level || that can bypass main';
+  return '';
+}
+
 /** Problems with one workflow's announce wiring, as short strings. [] when sound. */
 function problems(text, seenKeys = new Set()) {
   const out = [];
@@ -67,10 +87,8 @@ function problems(text, seenKeys = new Set()) {
   const others = Object.keys(jobs).filter((j) => j !== 'announce');
   const needs = [].concat(ann.needs || []);
   for (const j of others) if (!needs.includes(j)) out.push(`announce does not wait for job "${j}"`);
-  if (!/always\(\)/.test(String(ann.if || ''))) {
-    out.push('announce must run even when a job failed (always())');
-  }
-  if (!/refs\/heads\/main/.test(String(ann.if || ''))) out.push('announce must be limited to main');
+  const cond = conditionProblem(ann.if);
+  if (cond) out.push(cond);
   const perms = ann.permissions || {};
   if (perms.issues !== 'write') out.push('announce needs issues: write');
   if (perms.contents !== 'read') out.push('announce must have contents: read only');
@@ -84,6 +102,12 @@ function problems(text, seenKeys = new Set()) {
     else if (seenKeys.has(key)) out.push(`ANNOUNCE_KEY "${key}" is used by another workflow`);
     else seenKeys.add(key);
     if (!(step.env && step.env.ANNOUNCE_TITLE)) out.push('ANNOUNCE_TITLE missing');
+    if (!/toJSON\(\s*needs\s*\)/.test(String(step.env && step.env.NEEDS))) {
+      out.push('NEEDS must be ${{ toJSON(needs) }}');
+    }
+    if (!/github\.token|secrets\.GITHUB_TOKEN/.test(String(step.env && step.env.GITHUB_TOKEN))) {
+      out.push('GITHUB_TOKEN must be set from github.token');
+    }
   }
   return out;
 }
@@ -101,7 +125,7 @@ jobs:
     permissions: { contents: read, issues: write }
     steps:
       - run: node scripts/ci/announce-run.mjs
-        env: { ANNOUNCE_KEY: planted-check, ANNOUNCE_TITLE: x }
+        env: { ANNOUNCE_KEY: planted-check, ANNOUNCE_TITLE: x, NEEDS: '\${{ toJSON(needs) }}', GITHUB_TOKEN: '\${{ github.token }}' }
 `;
 
 describe('announce wiring detector (planted faults)', () => {
@@ -121,6 +145,23 @@ describe('announce wiring detector (planted faults)', () => {
   test('a missing always() is caught', () => {
     expect(problems(GOOD.replace('always() && ', '')).join()).toMatch(/always\(\)/);
   });
+  test('a success-only, non-main or bypassable condition is caught', () => {
+    expect(problems(GOOD.replace('always() &&', 'always() && success() &&')).join()).toMatch(
+      /result/
+    );
+    expect(problems(GOOD.replace("== 'refs/heads/main'", "!= 'refs/heads/main'")).join()).toMatch(
+      /main/
+    );
+    expect(
+      problems(GOOD.replace("'refs/heads/main' }}", "'refs/heads/main' || true }}")).join()
+    ).toMatch(/\|\|/);
+  });
+  test('a missing NEEDS or GITHUB_TOKEN binding is caught', () => {
+    expect(problems(GOOD.replace("NEEDS: '${{ toJSON(needs) }}', ", '')).join()).toMatch(/NEEDS/);
+    expect(problems(GOOD.replace(", GITHUB_TOKEN: '${{ github.token }}'", '')).join()).toMatch(
+      /GITHUB_TOKEN/
+    );
+  });
   test('a wrong permission is caught', () => {
     expect(problems(GOOD.replace('issues: write', 'issues: read')).join()).toMatch(/issues: write/);
     expect(
@@ -139,7 +180,7 @@ describe('announce wiring detector (planted faults)', () => {
 });
 
 describe('scheduled workflows announce their red runs', () => {
-  const files = readdirSync(DIR).filter((f) => f.endsWith('.yml'));
+  const files = readdirSync(DIR).filter((f) => /\.ya?ml$/.test(f));
   const scheduled = files.filter((f) => {
     const doc = yaml.load(readFileSync(join(DIR, f), 'utf8'));
     return doc && doc.on && doc.on.schedule;
