@@ -99,3 +99,30 @@ jobs:
             workers/oursharedevents/test-results/**
           retention-days: 30
           if-no-files-found: ignore
+
+  announce:
+    name: 'Announce: open or close the overnight-fuzz issue'
+    needs: [fuzz]
+    # Only main's scheduled or dispatched runs speak for this check (a branch run announces nothing).
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+      - name: Announce
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          ANNOUNCE_KEY: overnight-fuzz
+          ANNOUNCE_TITLE: 'Overnight fuzz is red'
+          ANNOUNCE_HINT: 'Open the run and read the red job. The issue closes itself on the next green run.'
+          ANNOUNCE_ASSIGNEE: ${{ vars.PR_REVIEWER }}
+        run: node scripts/ci/announce-run.mjs

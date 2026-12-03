@@ -1,0 +1,169 @@
+/* eslint-disable security/detect-non-literal-fs-filename -- reads the repo's own workflow files */
+/**
+ * [Claude] Every scheduled workflow either announces its own red run or is on a
+ * named list with a reason, and that list may only shrink.
+ *
+ * Why: a red scheduled run only reaches whoever last edited its cron. "Stock data
+ * (stg)" failed every day from 2026-11-07 unseen, and the rate-limit nightly has gone
+ * 60 nights without a pass. scripts/ci/announce-run.mjs opens one issue per check and
+ * closes it on the next green run; this test keeps that wired in, and makes a NEW
+ * scheduled workflow choose: announce, or be listed here with a reason.
+ *
+ * Born red: the detector is run on planted workflow texts below (no announce job, a job
+ * the announce job does not wait for, a wrong permission, a reused key), so it cannot
+ * pass vacuously. The repo's own workflows are then held to it.
+ */
+const { readdirSync, readFileSync } = require('fs');
+const { join } = require('path');
+const yaml = require('js-yaml');
+
+const DIR = join(__dirname, '..', '..', '..', '.github', 'workflows');
+const KEY_RE = /^[a-z0-9][a-z0-9-]{0,48}$/;
+
+// Scheduled workflows that do not announce yet, with the reason. This list may only
+// shrink: a workflow that starts announcing must be removed from it (checked below).
+const EXEMPT = {
+  // Private by design: a red security run is reported through the private red-runs
+  // status with a named owner, never as a public issue.
+  'advanced-security-scan.yml': 'security: private red-runs status',
+  'branch-protection-drift.yml': 'security: private red-runs status',
+  'codeql.yml': 'security: private red-runs status',
+  'dast-zap-baseline.yml': 'security: private red-runs status',
+  'hub-read-token-check.yml': 'security: private red-runs status',
+  'security-monitoring.yml': 'security: opens its own Linear issues',
+  'security-regression.yml': 'security: private red-runs status',
+  'security-scan.yml': 'security: private red-runs status',
+  'security-sla-enforcement.yml': 'security: private red-runs status',
+  // The main chain: a red main push is visible as the red status on main itself.
+  'oursharedevents-ci.yml': 'the main chain; red shows on main',
+  // Not yet done. Each is a follow-up; take the entry out when it announces.
+  'ci-cost-collector.yml': 'follow-up: not yet announcing',
+  'client-test-site.yml': 'follow-up: not yet announcing',
+  'conformance-report.yml': 'follow-up: not yet announcing',
+  'mobile-workability-audit.yml': 'follow-up: not yet announcing',
+  'premature-close-detector.yml': 'follow-up: not yet announcing',
+  'review-canary.yml': 'follow-up: not yet announcing',
+  'staging-event-lifecycle.yml': 'follow-up: not yet announcing',
+  'wcag-audit.yml': 'follow-up: not yet announcing',
+};
+
+/** Problems with one workflow's announce wiring, as short strings. [] when sound. */
+function problems(text, seenKeys = new Set()) {
+  const out = [];
+  let doc;
+  try {
+    doc = yaml.load(text);
+  } catch {
+    return ['workflow is not valid YAML'];
+  }
+  const jobs = doc && doc.jobs ? doc.jobs : {};
+  const ann = jobs.announce;
+  if (!ann) return ['no `announce` job'];
+  const others = Object.keys(jobs).filter((j) => j !== 'announce');
+  const needs = [].concat(ann.needs || []);
+  for (const j of others) if (!needs.includes(j)) out.push(`announce does not wait for job "${j}"`);
+  if (!/always\(\)/.test(String(ann.if || '')))
+    out.push('announce must run even when a job failed (always())');
+  if (!/refs\/heads\/main/.test(String(ann.if || ''))) out.push('announce must be limited to main');
+  const perms = ann.permissions || {};
+  if (perms.issues !== 'write') out.push('announce needs issues: write');
+  if (perms.contents !== 'read') out.push('announce must have contents: read only');
+  const topPerms = doc.permissions || {};
+  if (topPerms.issues === 'write') out.push('issues: write must be on the announce job only');
+  const step = (ann.steps || []).find((s) => /announce-run\.mjs/.test(String(s.run || '')));
+  if (!step) out.push('announce job does not run scripts/ci/announce-run.mjs');
+  else {
+    const key = step.env && step.env.ANNOUNCE_KEY;
+    if (!key || !KEY_RE.test(String(key))) out.push('ANNOUNCE_KEY missing or not a plain key');
+    else if (seenKeys.has(key)) out.push(`ANNOUNCE_KEY "${key}" is used by another workflow`);
+    else seenKeys.add(key);
+    if (!(step.env && step.env.ANNOUNCE_TITLE)) out.push('ANNOUNCE_TITLE missing');
+  }
+  return out;
+}
+
+const GOOD = `
+on: { schedule: [{ cron: '1 2 * * *' }] }
+permissions: { contents: read }
+jobs:
+  work:
+    runs-on: ubuntu-24.04
+    steps: [{ run: echo hi }]
+  announce:
+    needs: [work]
+    if: \${{ always() && github.ref == 'refs/heads/main' }}
+    permissions: { contents: read, issues: write }
+    steps:
+      - run: node scripts/ci/announce-run.mjs
+        env: { ANNOUNCE_KEY: planted-check, ANNOUNCE_TITLE: x }
+`;
+
+describe('announce wiring detector (planted faults)', () => {
+  test('a sound workflow has no problems', () => {
+    expect(problems(GOOD)).toEqual([]);
+  });
+  test('no announce job is caught', () => {
+    expect(problems(GOOD.replace('announce:', 'other:'))).toContain('no `announce` job');
+  });
+  test('a job the announce job does not wait for is caught', () => {
+    const t = GOOD.replace(
+      'steps: [{ run: echo hi }]',
+      'steps: [{ run: echo hi }]\n  extra:\n    runs-on: ubuntu-24.04\n    steps: [{ run: echo hi }]'
+    );
+    expect(problems(t).join()).toMatch(/does not wait for job "extra"/);
+  });
+  test('a missing always() is caught', () => {
+    expect(problems(GOOD.replace('always() && ', '')).join()).toMatch(/always\(\)/);
+  });
+  test('a wrong permission is caught', () => {
+    expect(problems(GOOD.replace('issues: write', 'issues: read')).join()).toMatch(/issues: write/);
+    expect(
+      problems(
+        GOOD.replace(
+          'permissions: { contents: read }\njobs',
+          'permissions: { contents: read, issues: write }\njobs'
+        )
+      ).join()
+    ).toMatch(/announce job only/);
+  });
+  test('a reused key is caught', () => {
+    const seen = new Set(['planted-check']);
+    expect(problems(GOOD, seen).join()).toMatch(/used by another workflow/);
+  });
+});
+
+describe('scheduled workflows announce their red runs', () => {
+  const files = readdirSync(DIR).filter((f) => f.endsWith('.yml'));
+  const scheduled = files.filter((f) => {
+    const doc = yaml.load(readFileSync(join(DIR, f), 'utf8'));
+    return doc && doc.on && doc.on.schedule;
+  });
+  const announcing = scheduled.filter((f) => !EXEMPT[f]);
+
+  test('the scan finds the scheduled workflows', () => {
+    expect(scheduled.length).toBeGreaterThanOrEqual(20);
+    expect(announcing.length).toBeGreaterThanOrEqual(8);
+  });
+
+  test('every scheduled workflow not on the list announces, soundly', () => {
+    const seen = new Set();
+    const bad = {};
+    for (const f of announcing) {
+      const p = problems(readFileSync(join(DIR, f), 'utf8'), seen);
+      if (p.length) bad[f] = p;
+    }
+    expect(bad).toEqual({});
+  });
+
+  test('a listed workflow does not announce yet (take it off the list when it does)', () => {
+    const stale = Object.keys(EXEMPT).filter(
+      (f) => scheduled.includes(f) && problems(readFileSync(join(DIR, f), 'utf8')).length === 0
+    );
+    expect(stale).toEqual([]);
+  });
+
+  test('every listed workflow still exists and is still scheduled', () => {
+    const gone = Object.keys(EXEMPT).filter((f) => !scheduled.includes(f));
+    expect(gone).toEqual([]);
+  });
+});
