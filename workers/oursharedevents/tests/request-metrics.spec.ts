@@ -143,9 +143,15 @@ describe('telemetry never breaks a request', () => {
 describe('every environment declares its own binding', () => {
   const toml = readFileSync(resolve(__dirname, '../wrangler.toml'), 'utf8');
   it.each(['', 'env.staging.', 'env.production.'])('[[%sanalytics_engine_datasets]]', (prefix) => {
-    const re = new RegExp(
-      `\\[\\[${prefix.replace(/\./g, '\\.')}analytics_engine_datasets\\]\\]\\s*\\nbinding = "SIGNALS_METRICS"\\s*\\ndataset = "ose_signals_[a-z]+"`
-    );
-    expect(toml).toMatch(re);
+    // A plain text search, no pattern built from the prefix.
+    const header = `[[${prefix}analytics_engine_datasets]]`;
+    const at = toml.indexOf(header);
+    expect(at).toBeGreaterThanOrEqual(0);
+    const block = toml
+      .slice(at + header.length)
+      .split('\n')
+      .slice(1, 3);
+    expect(block[0]).toBe('binding = "SIGNALS_METRICS"');
+    expect(block[1]).toMatch(/^dataset = "ose_signals_[a-z]+"$/);
   });
 });
