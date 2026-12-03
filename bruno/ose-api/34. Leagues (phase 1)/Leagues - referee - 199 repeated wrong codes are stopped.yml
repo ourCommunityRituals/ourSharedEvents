@@ -1,0 +1,60 @@
+info:
+  name: "Leagues | referee | repeated wrong codes are stopped"
+  type: http
+  seq: 199
+
+# Last in this folder on purpose: the limit counts by caller address for one
+# minute, so a later referee call from this runner would be stopped too. Only
+# wrong codes are sent (no seat needed), at most 45, stopping at the first 429.
+# The right-code-does-not-bypass case is proven in the worker pool (referee-seats.spec.ts).
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/referee/matches"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: "{\"code\": \"ZZZZ-ZZZZ-ZZZZ\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        const guess = () => Array.from({ length: 12 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+        let sent = 1;
+        let firstStop = res.getStatus() === 429 ? 1 : -1;
+        let others = res.getStatus() === 404 ? 0 : 1;
+        while (firstStop < 0 && sent < 45) {
+          sent += 1;
+          let status = 0;
+          try {
+            const r = await bru.sendRequest({
+              method: 'POST',
+              url: bru.interpolate('{{baseUrl}}/api/v2/referee/matches'),
+              headers: { 'Content-Type': 'application/json' },
+              data: JSON.stringify({ code: guess() }),
+            });
+            status = r.status;
+          } catch (e) {
+            status = e && (e.status || (e.response && e.response.status)) || 0;
+          }
+          if (status === 429) firstStop = sent;
+          else if (status !== 404) others += 1;
+        }
+        test('referee code: every wrong guess is one 404 until the limit', function () {
+          expect(others).to.eql(0);
+        });
+        test('referee code: repeated wrong guesses are stopped with a 429', function () {
+          expect(firstStop, 'no 429 in ' + sent + ' guesses').to.be.greaterThan(1);
+          expect(firstStop).to.be.at.most(40);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
