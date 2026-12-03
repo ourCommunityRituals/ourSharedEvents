@@ -11,6 +11,34 @@ interface TestEnv {
 
 const BRAND = 'ose1358-test';
 
+// The page offers "Add to calendar" only for an event that has not ended, so the
+// default seed sits 30 days ahead of the run (a fixed date went stale on 2 Dec 2026
+// and turned this file red). Every expected string below is derived from it.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const now = new Date();
+const SEED_START = new Date(
+  Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + 30 * DAY_MS + 2 * 3600_000
+);
+const SEED_END = new Date(SEED_START.getTime() + 2 * 3600_000);
+const utcStamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace('.000', '');
+const chicagoStamp = (d: Date) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value])
+  );
+  return `${p.year}${p.month}${p.day}T${p.hour}${p.minute}${p.second}`;
+};
+
 async function applyMigrations(): Promise<void> {
   const tenv = env as unknown as TestEnv;
   const stmts: string[] = JSON.parse(tenv.TEST_MIGRATION_STATEMENTS);
@@ -59,8 +87,8 @@ async function seedEvent(opts: {
       opts.isPublished ?? 1,
       'Eagles Bowl',
       opts.description ?? 'Bring friends.',
-      opts.startDate ?? '2026-12-02T02:00:00.000Z',
-      opts.endDate ?? '2026-12-02T04:00:00.000Z',
+      opts.startDate ?? SEED_START.toISOString(),
+      opts.endDate ?? SEED_END.toISOString(),
       opts.timezone ?? 'America/Chicago',
       opts.startsAt ?? null
     )
@@ -98,7 +126,7 @@ describe('OSE-1358 public event calendar action', () => {
 
   test('Add to calendar is a disclosure offering Google + .ics deep links', async () => {
     const eventId = 'evt_ose1358_page_menu';
-    // Default seed: start 2026-12-02T02:00:00Z, end 04:00:00Z, America/Chicago.
+    // Default seed: SEED_START to SEED_END (two hours), America/Chicago.
     await seedEvent({ id: eventId });
 
     const res = await SELF.fetch(`https://t.test/events/${eventId}`);
@@ -110,7 +138,7 @@ describe('OSE-1358 public event calendar action', () => {
     // Google Calendar deep link on the event's own UTC instant.
     expect(html).toContain('data-testid="add-to-calendar-google"');
     expect(html).toContain('https://calendar.google.com/calendar/render');
-    expect(html).toContain('dates=20261202T020000Z/20261202T040000Z');
+    expect(html).toContain(`dates=${utcStamp(SEED_START)}/${utcStamp(SEED_END)}`);
     // .ics option preserved (Apple / Outlook desktop / everywhere).
     expect(html).toContain('data-testid="add-to-calendar-ics"');
     expect(html).toContain(`href="/events/${eventId}/calendar.ics"`);
@@ -134,8 +162,8 @@ describe('OSE-1358 public event calendar download', () => {
     const body = await res.text();
     expect(body).toContain('BEGIN:VCALENDAR');
     expect(body).toContain('BEGIN:VEVENT');
-    expect(body).toContain('DTSTART;TZID=America/Chicago:20261201T200000');
-    expect(body).toContain('DTEND;TZID=America/Chicago:20261201T220000');
+    expect(body).toContain(`DTSTART;TZID=America/Chicago:${chicagoStamp(SEED_START)}`);
+    expect(body).toContain(`DTEND;TZID=America/Chicago:${chicagoStamp(SEED_END)}`);
     expect(body).toContain('SUMMARY:Calendar\\, commas\\; and details');
     expect(body).toContain('DESCRIPTION:Bring friends.\\n\\nhttps://t.test/s/AbC123');
     expect(body).toContain('URL:https://t.test/s/AbC123');
@@ -251,7 +279,7 @@ describe('OSE-1313 calendar prefers the canonical UTC start instant', () => {
 
     const res = await SELF.fetch(`https://t.test/events/${eventId}/calendar.ics`);
     const body = await res.text();
-    expect(body).toContain('DTSTART;TZID=America/Chicago:20261201T200000');
+    expect(body).toContain(`DTSTART;TZID=America/Chicago:${chicagoStamp(SEED_START)}`);
   });
 });
 
