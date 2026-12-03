@@ -58,7 +58,7 @@ function conditionProblem(raw) {
     .trim();
   if (!/^always\(\) && /.test(c)) return 'announce must start with always() &&';
   if (!/ github\.ref == 'refs\/heads\/main'( |$)/.test(c))
-    return 'announce must be limited to main';
+    {return 'announce must be limited to main';}
   if (/success\(\)|failure\(\)|cancelled\(\)|!=/.test(c)) {
     return 'announce condition may not depend on a result or exclude main';
   }
