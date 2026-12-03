@@ -3212,7 +3212,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
-      "testCount": 15
+      "testCount": 17
     },
     {
       "file": "workers/oursharedevents/tests/reg1-event-types.spec.ts",
