@@ -218,8 +218,34 @@ export function createResults({ startedAt, base }) {
   };
 }
 
+// A browser error can quote the address it was opening, and the report is
+// opened with its signed token in the query string (or a sponsor link's ?t=,
+// or a vote pass in the fragment). Masking environment secrets does not cover
+// a token minted during the run, so a value under a sensitive key is replaced
+// before any note is stored or printed. Text the walkthrough itself writes
+// never needs the value, so nothing is lost.
+const SENSITIVE_KEYS =
+  't|token|access_token|id_token|refresh_token|bearer|auth|authorization|key|api[_-]?key|secret|signature|sig|pass';
+const SENSITIVE_PARAM_RE = new RegExp(`([?&#])(${SENSITIVE_KEYS})=[^&#\\s"')\\]>]*`, 'gi');
+
+export function redactSensitiveQueryParams(text) {
+  if (!text) return '';
+  return String(text).replace(SENSITIVE_PARAM_RE, '$1$2=[REDACTED]');
+}
+
+// Redact first, then cut: a token past the cut must not survive as a prefix.
+export function safeErrorNote(err) {
+  const raw = String((err && err.message) || err || '');
+  return redactSensitiveQueryParams(raw).slice(0, 300);
+}
+
 export function stepOk(entry, name, ok, note = '', shot = null) {
-  entry.steps.push({ name, ok: Boolean(ok), note: String(note || ''), shot });
+  entry.steps.push({
+    name,
+    ok: Boolean(ok),
+    note: redactSensitiveQueryParams(String(note || '')),
+    shot,
+  });
   return Boolean(ok);
 }
 
