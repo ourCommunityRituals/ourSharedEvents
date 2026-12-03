@@ -103,17 +103,24 @@ export async function runHeartbeat(
   log(heartbeatLine(results, new Date(now())));
   const summary = summarize(results);
   if (!summary.ok && env.ALERT_WEBHOOK_URL) {
+    // The alert goes to one place only: a redirect is not followed. A non-2xx answer or a
+    // failed call is logged (status only, never the address) so a broken recipient shows.
+    let delivered = 0;
     try {
-      await (fetchFn as unknown as (u: string, i: unknown) => Promise<unknown>)(
-        env.ALERT_WEBHOOK_URL,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ text: alertText(summary.down) }),
-        }
-      );
+      const res = await (
+        fetchFn as unknown as (u: string, i: unknown) => Promise<{ status: number }>
+      )(env.ALERT_WEBHOOK_URL, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: alertText(summary.down) }),
+      });
+      delivered = res.status;
     } catch {
-      /* the log line above is the record; a failed send must not hide it */
+      delivered = 0;
+    }
+    if (delivered < 200 || delivered > 299) {
+      log(JSON.stringify({ type: 'HEARTBEAT_DELIVERY', ok: false, status: delivered }));
     }
   }
   return summary;

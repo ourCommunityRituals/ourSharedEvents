@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   TARGETS,
   probeTarget,
@@ -7,6 +7,7 @@ import {
   alertText,
   runHeartbeat,
   SLOW_MS,
+  TIMEOUT_MS,
 } from '../../workers/heartbeat/src/probe';
 
 const ok = async () => ({ status: 200 });
@@ -114,5 +115,85 @@ describe('runHeartbeat', () => {
         return { status: 500 };
       })
     ).resolves.toBeTruthy();
+  });
+});
+
+describe('delivery and stalls', () => {
+  it('the alert POST does not follow redirects', async () => {
+    const { calls } = await (async () => {
+      const calls: unknown[][] = [];
+      await runHeartbeat(
+        { ALERT_WEBHOOK_URL: 'https://hook.example/x' },
+        (async (u: string, i: unknown) => {
+          calls.push([u, i]);
+          return { status: u.includes('ourwkrp') ? 503 : 200 };
+        }) as never,
+        () => {}
+      );
+      return { calls };
+    })();
+    const post = calls.find((c) => c[0] === 'https://hook.example/x');
+    expect((post?.[1] as { redirect: string }).redirect).toBe('manual');
+  });
+
+  it.each([401, 429, 503, 307])(
+    'a %i from the recipient is logged without the address',
+    async (status) => {
+      const logs: string[] = [];
+      await runHeartbeat(
+        { ALERT_WEBHOOK_URL: 'https://hook.example/secret-path' },
+        (async (u: string) => ({
+          status: u.includes('hook.example') ? status : u.includes('ourwkrp') ? 503 : 200,
+        })) as never,
+        (l) => logs.push(l)
+      );
+      const line = logs.find((l) => l.includes('HEARTBEAT_DELIVERY'));
+      expect(JSON.parse(line as string)).toEqual({ type: 'HEARTBEAT_DELIVERY', ok: false, status });
+      expect(logs.join('')).not.toContain('secret-path');
+    }
+  );
+
+  it('a send that throws is logged as status 0', async () => {
+    const logs: string[] = [];
+    await runHeartbeat(
+      { ALERT_WEBHOOK_URL: 'https://hook.example/x' },
+      (async (u: string) => {
+        if (u.includes('hook.example')) throw new Error('down');
+        return { status: 500 };
+      }) as never,
+      (l) => logs.push(l)
+    );
+    expect(logs.some((l) => l.includes('"status":0') && l.includes('HEARTBEAT_DELIVERY'))).toBe(
+      true
+    );
+  });
+
+  it('a 2xx from the recipient logs no delivery failure', async () => {
+    const logs: string[] = [];
+    await runHeartbeat(
+      { ALERT_WEBHOOK_URL: 'https://hook.example/x' },
+      (async (u: string) => ({ status: u.includes('hook.example') ? 204 : 500 })) as never,
+      (l) => logs.push(l)
+    );
+    expect(logs.some((l) => l.includes('HEARTBEAT_DELIVERY'))).toBe(false);
+  });
+
+  it('a stalled target is aborted at the timeout and the run still completes with it down', async () => {
+    vi.useFakeTimers();
+    try {
+      const stalled = (_u: string, init?: { signal?: AbortSignal }) =>
+        new Promise<{ status: number }>((_res, rej) => {
+          init?.signal?.addEventListener('abort', () => rej(new Error('aborted')));
+        });
+      const logs: string[] = [];
+      const run = runHeartbeat({}, stalled as never, (l) => logs.push(l));
+      await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 1);
+      const summary = await run;
+      expect(summary.ok).toBe(false);
+      expect(summary.down).toEqual(['ose-staging', 'ow-staging']);
+      expect(JSON.parse(logs[0]).probes.map((p: { status: number }) => p.status)).toEqual([0, 0]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
