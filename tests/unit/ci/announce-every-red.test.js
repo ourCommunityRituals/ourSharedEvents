@@ -58,12 +58,15 @@ function problems(text, seenKeys = new Set()) {
   }
   const jobs = doc && doc.jobs ? doc.jobs : {};
   const ann = jobs.announce;
-  if (!ann) return ['no `announce` job'];
+  if (!ann) {
+    return ['no `announce` job'];
+  }
   const others = Object.keys(jobs).filter((j) => j !== 'announce');
   const needs = [].concat(ann.needs || []);
   for (const j of others) if (!needs.includes(j)) out.push(`announce does not wait for job "${j}"`);
-  if (!/always\(\)/.test(String(ann.if || '')))
+  if (!/always\(\)/.test(String(ann.if || ''))) {
     out.push('announce must run even when a job failed (always())');
+  }
   if (!/refs\/heads\/main/.test(String(ann.if || ''))) out.push('announce must be limited to main');
   const perms = ann.permissions || {};
   if (perms.issues !== 'write') out.push('announce needs issues: write');
