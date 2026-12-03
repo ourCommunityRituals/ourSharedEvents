@@ -417,7 +417,7 @@ describe('the referee scores with the code alone', () => {
         expect(res.status, `${side}=${JSON.stringify(v)}`).toBeLessThan(500);
       }
     }
-    // Wrong shapes of the whole body, and a body that is not JSON at all.
+    // Wrong shapes of the whole body, and a body over the size limit.
     for (const body of [null, [], 'text', 7, { code: { a: 1 }, score_a: 1, score_b: 0 }]) {
       const res = await put(body);
       expect(res.status).toBeGreaterThanOrEqual(400);
@@ -428,7 +428,8 @@ describe('the referee scores with the code alone', () => {
       new Request(`https://ose.test/api/v2/referee/fixtures/${m}/result`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.251' },
-        body: '{"code": "' + 'x'.repeat(200_000) + '"',
+        // Valid JSON with a valid score, padded with spaces: only the size guard can refuse it.
+        body: JSON.stringify({ code, score_a: 2, score_b: 1 }) + ' '.repeat(200_000),
       }),
       routerEnv,
       ctx
