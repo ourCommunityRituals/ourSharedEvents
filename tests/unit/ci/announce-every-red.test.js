@@ -57,10 +57,10 @@ function conditionProblem(raw) {
     .replace(/\s+/g, ' ')
     .trim();
   if (!/^always\(\) && /.test(c)) return 'announce must start with always() &&';
-  if (!/ github\.ref == 'refs\/heads\/main'( |$)/.test(c)) {
-    return 'announce must be limited to main';
+  if (!/^always\(\) && github\.ref == 'refs\/heads\/main'( && |$)/.test(c)) {
+    return 'announce must be limited to main, as the second leading condition';
   }
-  if (/success\(\)|failure\(\)|cancelled\(\)|!=/.test(c)) {
+  if (/success\(\)|failure\(\)|cancelled\(\)|!=|needs\./.test(c)) {
     return 'announce condition may not depend on a result or exclude main';
   }
   let flat = c;
@@ -98,8 +98,15 @@ function problems(text, seenKeys = new Set()) {
       !['contents', 'issues', 'actions'].includes(k) || (k === 'actions' && perms[k] !== 'read')
   );
   if (extra.length) out.push(`announce has a permission it may not: ${extra.join(', ')}`);
-  const topPerms = doc.permissions || {};
-  if (topPerms.issues === 'write') out.push('issues: write must be on the announce job only');
+  const grants = (perms) =>
+    perms === 'write-all' || (perms && typeof perms === 'object' && perms.issues === 'write');
+  if (grants(doc.permissions)) out.push('issues: write must be on the announce job only');
+  for (const j of others) {
+    if (grants(jobs[j] && jobs[j].permissions)) {
+      out.push(`issues: write must be on the announce job only, not "${j}"`);
+    }
+  }
+  if (ann.permissions === 'write-all') out.push('announce may not use write-all');
   const step = (ann.steps || []).find((s) => /announce-run\.mjs/.test(String(s.run || '')));
   if (!step) out.push('announce job does not run scripts/ci/announce-run.mjs');
   else {
@@ -175,6 +182,33 @@ describe('announce wiring detector (planted faults)', () => {
     expect(problems(GOOD.replace('issues: write', 'issues: write, checks: read')).join()).toMatch(
       /may not/
     );
+  });
+  test('a bypassing disjunction or a result-dependent condition is caught', () => {
+    const bad =
+      "always() && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')";
+    expect(
+      problems(GOOD.replace("always() && github.ref == 'refs/heads/main'", bad)).join()
+    ).toMatch(/main/);
+    expect(
+      problems(GOOD.replace('always() &&', "always() && needs.work.result == 'failure' &&")).join()
+    ).toMatch(/main|result/);
+  });
+  test('issues: write on another job or write-all is caught', () => {
+    const other = GOOD.replace(
+      'steps: [{ run: echo hi }]',
+      'permissions: { issues: write }\n    steps: [{ run: echo hi }]'
+    );
+    expect(problems(other).join()).toMatch(/not "work"/);
+    expect(
+      problems(
+        GOOD.replace('permissions: { contents: read }\njobs', 'permissions: write-all\njobs')
+      ).join()
+    ).toMatch(/announce job only/);
+    expect(
+      problems(
+        GOOD.replace('permissions: { contents: read, issues: write }', 'permissions: write-all')
+      ).join()
+    ).toMatch(/write-all/);
   });
   test('a wrong permission is caught', () => {
     expect(problems(GOOD.replace('issues: write', 'issues: read')).join()).toMatch(/issues: write/);
