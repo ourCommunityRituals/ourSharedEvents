@@ -110,6 +110,13 @@ name = "VOTE_FLOOD_LIMITER"
 namespace_id = "22341"
 simple = { limit = 300, period = 60 }
 
+# ── Request and error counts (Workers Analytics Engine, local dev only) ──────
+# lib/request-metrics.ts. Named environments do not inherit bindings; see
+# [[env.staging.analytics_engine_datasets]] and the production block.
+[[analytics_engine_datasets]]
+binding = "SIGNALS_METRICS"
+dataset = "ose_signals_dev"
+
 # ── Observability: structured logs and traces ────────────────────
 # Enables Workers Logs in CF Dashboard (real-time + historical)
 # See: https://developers.cloudflare.com/workers/observability/
@@ -123,6 +130,22 @@ enabled = true
 # tests/e2e/0-architecture/log-redaction.invariant.spec.ts.
 [observability.logs]
 invocation_logs = false
+
+# ── Request and error counts (Workers Analytics Engine, staging) ────────────────
+# lib/request-metrics.ts writes one count per request: route pattern, brand and
+# outcome only. Bindings are not inherited by named environments (as triggers,
+# OSE-813), so each declares its own. The dataset is created on first write.
+[[env.staging.analytics_engine_datasets]]
+binding = "SIGNALS_METRICS"
+dataset = "ose_signals_staging"
+
+# ── Request and error counts (Workers Analytics Engine, production) ────────────────
+# lib/request-metrics.ts writes one count per request: route pattern, brand and
+# outcome only. Bindings are not inherited by named environments (as triggers,
+# OSE-813), so each declares its own. The dataset is created on first write.
+[[env.production.analytics_engine_datasets]]
+binding = "SIGNALS_METRICS"
+dataset = "ose_signals_production"
 
 # ── Cron trigger: data lifecycle job (destroy expired forms data) ──
 # Runs daily at 3 AM UTC. Deletes expired registrations, scrubs survey PII,
