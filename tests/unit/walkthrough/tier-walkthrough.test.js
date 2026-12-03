@@ -281,6 +281,51 @@ describe('walkthrough errors never carry a token', () => {
     expect(W.redactSensitiveQueryParams('https://x.test/r?TOKEN=LEAKED')).not.toContain('LEAKED');
   });
 
+  test('the common variants are hidden by suffix, not by a list of names', () => {
+    for (const key of [
+      'w',
+      'password',
+      'passwd',
+      'client_secret',
+      'sessionToken',
+      'session_token',
+      'x-api-key',
+      'accessKey',
+      'oauth',
+      'client_sig',
+    ]) {
+      const o = W.redactSensitiveQueryParams(`https://x.test/q?a=1&${key}=LEAKED`);
+      expect(o).not.toContain('LEAKED');
+      expect(o).toContain('a=1');
+    }
+  });
+
+  test('an address inside another address (percent-encoded) is hidden', () => {
+    const o = W.redactSensitiveQueryParams(
+      'next=https%3A%2F%2Fx.test%2Fr%3Fevent%3D1%26token%3DLEAKED%26b%3D2'
+    );
+    expect(o).not.toContain('LEAKED');
+    expect(o).toContain('event%3D1');
+  });
+
+  test('a JSON body and a bearer header are hidden', () => {
+    expect(W.redactSensitiveQueryParams('body {"token":"LEAKED","n":1}')).not.toContain('LEAKED');
+    expect(W.redactSensitiveQueryParams('{"clientSecret": "LEAKED"}')).not.toContain('LEAKED');
+    expect(W.redactSensitiveQueryParams('Authorization: Bearer LEAKED.abc-def')).not.toContain(
+      'LEAKED'
+    );
+    expect(W.redactSensitiveQueryParams('body {"n":1,"title":"hello"}')).toBe(
+      'body {"n":1,"title":"hello"}'
+    );
+  });
+
+  test('a semicolon separator is hidden', () => {
+    const o = W.redactSensitiveQueryParams('https://x.test/r?a=1;token=LEAKED;b=2');
+    expect(o).not.toContain('LEAKED');
+    expect(o).toContain('a=1');
+    expect(o).toContain('b=2');
+  });
+
   test('text with no address, an ordinary parameter and empty input pass through unchanged', () => {
     expect(W.redactSensitiveQueryParams('check-in answered 500')).toBe('check-in answered 500');
     expect(W.redactSensitiveQueryParams('https://x.test/events?when=today&lang=ar')).toBe(
