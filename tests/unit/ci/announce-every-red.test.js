@@ -60,8 +60,12 @@ function conditionProblem(raw) {
   if (!/^always\(\) && github\.ref == 'refs\/heads\/main'( && |$)/.test(c)) {
     return 'announce must be limited to main, as the second leading condition';
   }
-  if (/success\(\)|failure\(\)|cancelled\(\)|!=|needs\./.test(c)) {
+  if (/success\(\)|failure\(\)|cancelled\(\)|!=|needs\s*[.[]/.test(c)) {
     return 'announce condition may not depend on a result or exclude main';
+  }
+  // A condition that names the event must still let main-branch schedule runs through.
+  if (/event_name/.test(c) && !/event_name\s*==\s*'schedule'/.test(c)) {
+    return 'announce condition must allow scheduled runs';
   }
   let flat = c;
   while (/\([^()]*\)/.test(flat.replace(/always\(\)/g, ''))) {
@@ -107,6 +111,9 @@ function problems(text, seenKeys = new Set()) {
     }
   }
   if (ann.permissions === 'write-all') out.push('announce may not use write-all');
+  for (const s of ann.steps || []) {
+    if (s && s.if !== undefined) out.push('announce steps may not carry an if: keep it on the job');
+  }
   const step = (ann.steps || []).find((s) => /announce-run\.mjs/.test(String(s.run || '')));
   if (!step) out.push('announce job does not run scripts/ci/announce-run.mjs');
   else {
@@ -192,6 +199,29 @@ describe('announce wiring detector (planted faults)', () => {
     expect(
       problems(GOOD.replace('always() &&', "always() && needs.work.result == 'failure' &&")).join()
     ).toMatch(/main|result/);
+  });
+  test('indexed needs access, a dispatch-only condition and a step if are caught', () => {
+    expect(
+      problems(
+        GOOD.replace('always() &&', "always() && needs['work'].result == 'failure' &&")
+      ).join()
+    ).toMatch(/main|result/);
+    expect(
+      problems(
+        GOOD.replace(
+          "github.ref == 'refs/heads/main'",
+          "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'"
+        )
+      ).join()
+    ).toMatch(/scheduled/);
+    expect(
+      problems(
+        GOOD.replace(
+          '- run: node scripts',
+          "- if: needs.work.result == 'success'\n        run: node scripts"
+        )
+      ).join()
+    ).toMatch(/step/);
   });
   test('issues: write on another job or write-all is caught', () => {
     const other = GOOD.replace(
