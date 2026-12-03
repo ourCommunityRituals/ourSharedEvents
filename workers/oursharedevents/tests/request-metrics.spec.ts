@@ -144,13 +144,14 @@ describe('every environment declares its own binding', () => {
   const toml = readFileSync(resolve(__dirname, '../wrangler.toml'), 'utf8');
   it.each(['', 'env.staging.', 'env.production.'])('[[%sanalytics_engine_datasets]]', (prefix) => {
     // A plain text search, no pattern built from the prefix.
-    const header = `[[${prefix}analytics_engine_datasets]]`;
+    // Whole line, so a comment that names the table is not mistaken for it.
+    const header = `\n[[${prefix}analytics_engine_datasets]]\n`;
     const at = toml.indexOf(header);
     expect(at).toBeGreaterThanOrEqual(0);
     const block = toml
       .slice(at + header.length)
       .split('\n')
-      .slice(1, 3);
+      .slice(0, 2);
     expect(block[0]).toBe('binding = "SIGNALS_METRICS"');
     expect(block[1]).toMatch(/^dataset = "ose_signals_[a-z]+"$/);
   });
