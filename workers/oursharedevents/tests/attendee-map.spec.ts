@@ -17,6 +17,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { gridDisk, latLngToCell } from 'h3-js';
+import { JSDOM } from 'jsdom';
 import {
   namesClear,
   renderAttendeeMap,
@@ -899,6 +900,113 @@ describe('the landing legend shows three events per area and keeps the rest one 
     expect(
       renderAttendeeMap(many(5), { now: NOW, area: { count: 10, min: 10 } }).html
     ).not.toContain('amap-legend-rest');
+  });
+});
+
+// @born-red: the first three regressions failed against the original renderer;
+// removing the panel from the shared-dot selector made the zoom test fail.
+describe('attendee map | correlated filters and map limits', () => {
+  it('shows an area and its disclosure only when one event satisfies every selected filter', () => {
+    const items = many(5);
+    const classes = new Map([
+      ['e0', ['when-week', 'cat-music', 'modality-online', 'format-weekly', 'daylight']],
+      ['e1', ['when-month', 'cat-art', 'modality-inperson', 'format-class']],
+      ['e2', ['when-month', 'cat-art', 'modality-inperson', 'format-class']],
+      ['e3', ['when-week', 'cat-art', 'modality-inperson', 'format-class']],
+      ['e4', ['when-month', 'cat-music', 'modality-online', 'format-weekly', 'daylight']],
+    ]);
+    const map = renderAttendeeMap(items, {
+      now: NOW,
+      area: { count: 10, min: 10 },
+      filterClasses: classes,
+    });
+    const dom = new JSDOM(`<html><body>
+      <input type="radio" name="win" id="win-week" checked>
+      <input type="radio" name="type" id="cat-music" checked>
+      <input type="radio" name="mod" id="mod-online" checked>
+      <input type="radio" name="fmt" id="fmt-weekly" checked>
+      <input type="radio" name="day" id="day-light" checked>
+      <div class="area">${map.html}</div></body></html>`);
+    const doc = dom.window.document;
+    const sheet = doc.querySelector('style[data-testid="amap-filter-css"]') as HTMLStyleElement;
+    expect(sheet).not.toBeNull();
+    const visible = (el: Element) => dom.window.getComputedStyle(el).display !== 'none';
+    const shape = doc.querySelector('[data-testid="amap-area"]')!;
+    const row = doc.querySelector('[data-testid="amap-legend-area"]')!;
+    const rest = doc.querySelector('[data-testid="amap-legend-rest"]')!;
+    expect([visible(shape), visible(row), visible(rest)]).toEqual([true, true, false]);
+    doc.querySelector('#cat-music')!.id = 'cat-art';
+    expect([visible(shape), visible(row), visible(rest)]).toEqual([false, false, false]);
+    doc.querySelector('#mod-online')!.id = 'mod-inperson';
+    doc.querySelector('#fmt-weekly')!.id = 'fmt-class';
+    doc.querySelector('#day-light')!.id = 'day-all';
+    expect([visible(shape), visible(row), visible(rest)]).toEqual([true, true, true]);
+    doc.querySelector('#win-week')!.id = 'win-month';
+    doc.querySelector('#cat-art')!.id = 'type-all';
+    doc.querySelector('#mod-inperson')!.id = 'mod-all';
+    doc.querySelector('#fmt-class')!.id = 'fmt-all';
+    expect([visible(shape), visible(row), visible(rest)]).toEqual([true, true, true]);
+  });
+
+  it('filters a shared zoom dot and its panel by the same individual event', () => {
+    const block = latLngToCell(BLUE.lat, BLUE.lon, 9);
+    const events = [
+      { ...ev(0), h3_res9: block, classes: ['when-week', 'cat-music'] },
+      { ...ev(1), h3_res9: block, classes: ['when-month', 'cat-art'] },
+    ];
+    const html = renderAttendeeMap([], {
+      now: NOW,
+      zoom: { cell: BLUE7, events, backHref: '/' },
+      streets: { cellsKey: cellsKey([BLUE7]), svg: '<g></g>' },
+    }).html;
+    const dom = new JSDOM(`<html><body>
+      <input type="radio" name="win" id="win-week" checked>
+      <input type="radio" name="type" id="cat-art" checked>
+      <div class="area">${html}</div></body></html>`);
+    const doc = dom.window.document;
+    const dot = doc.querySelector('[data-testid="amap-dot"]')!;
+    const panel = doc.querySelector('[data-testid="amap-panel"]')!;
+    const sheet = doc.querySelector('style[data-testid="amap-filter-css"]') as HTMLStyleElement;
+    const hides = [...sheet.sheet!.cssRules].filter(
+      (rule): rule is CSSStyleRule => 'selectorText' in rule
+    );
+    const hidden = (el: Element) => hides.some((rule) => el.matches(rule.selectorText));
+    expect([hidden(dot), hidden(panel)]).toEqual([true, true]);
+    doc.querySelector('#cat-art')!.id = 'cat-music';
+    expect([hidden(dot), hidden(panel)]).toEqual([false, false]);
+  });
+
+  it('applies readiness before selecting the busiest capped areas', () => {
+    const cells = gridDisk(BLUE7, 7).slice(0, MAX_MAP_AREAS + 1);
+    const items = cells
+      .slice(0, MAX_MAP_AREAS)
+      .flatMap((cell, i) =>
+        Array.from({ length: 4 }, (_, j) =>
+          ev(i * 4 + j, { h3_res7: cell, startDateISO: inDays(5) })
+        )
+      );
+    const latched = cells[MAX_MAP_AREAS]!;
+    items.push(ev(999, { h3_res7: latched, startDateISO: inDays(5) }));
+    const out = renderAttendeeMap(items, { now: NOW, latched: new Set([latched]) });
+    expect(out.areas.map((a) => a.cell)).toEqual([latched]);
+    expect(out.count).toBe(1);
+  });
+
+  it('counts only the shapes actually displayed when even the coarsest grouping overflows', () => {
+    const cells = Array.from({ length: MAX_MAP_AREAS + 10 }, (_, i) =>
+      latLngToCell(-60 + Math.floor(i / 10) * 20, -170 + (i % 10) * 35, 7)
+    );
+    const items = cells.map((cell, i) => ev(i, { h3_res7: cell, startDateISO: inDays(5) }));
+    const out = renderAttendeeMap(items, {
+      now: NOW,
+      area: { count: items.length, min: 1 },
+      zoomHref: (cell) => `/?area=${cell}`,
+      regionHref: (cell) => `/?region=${cell}`,
+    });
+    expect(out.areas).toHaveLength(MAX_MAP_AREAS);
+    expect(out.count).toBe(out.areas.reduce((sum, area) => sum + area.events.length, 0));
+    expect(out.count).toBe(MAX_MAP_AREAS);
+    expect(out.html).toContain(`${MAX_MAP_AREAS} events`);
   });
 });
 

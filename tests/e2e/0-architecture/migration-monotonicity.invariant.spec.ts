@@ -7,15 +7,11 @@
  *   - brain canonical: OCR-docs/ocr-docs-brain/architectural-invariants.yaml
  *
  * Every D1 migration file must follow the NNNN_*.sql naming convention and
- * must carry a unique, monotonically increasing prefix number. A duplicate
- * migration number causes two files to sort to the same apply position in
- * `wrangler d1 migrations apply` — the second file either overwrites or is
- * silently skipped depending on wrangler version, corrupting the schema
- * state for every environment that has already applied the first file.
- * A non-monotonic sequence (e.g., 0040 followed by 0038) causes a similar
- * apply-order failure: wrangler applies migrations in alphabetical order by
- * filename, so a lower-numbered file added after a higher-numbered one is
- * never applied on databases that have already run the higher-numbered file.
+ * must carry a unique, monotonically increasing prefix number. D1 records
+ * applied migrations by filename. A lower-numbered file added after a higher
+ * one can still be applied to an existing database, but in a different order
+ * than on a fresh database. Duplicate prefixes add ambiguity to review and
+ * ordering, increasing the risk of schema divergence across environments.
  *
  * No migration may DROP a load-bearing table. The listed tables are the
  * primary data stores for all OSE functionality: events (the core entity),
@@ -34,7 +30,7 @@
  *   (a) All migration files in the migrations/ directory match NNNN_*.sql
  *       (4-digit zero-padded prefix) — wrangler's canonical naming convention
  *   (b) No two migration files share the same 4-digit prefix number — prevents
- *       non-deterministic apply order across environments
+ *       ambiguous numbering and ordering
  *   (c) Migration prefix numbers are strictly increasing when files are sorted
  *       alphabetically — ensures the intended apply order matches the file sort
  *   (d) No migration contains a DROP TABLE on a load-bearing table — prevents
