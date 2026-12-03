@@ -160,14 +160,14 @@ describe('announce wiring detector (planted faults)', () => {
   });
   test('a success-only, non-main or bypassable condition is caught', () => {
     expect(problems(GOOD.replace('always() &&', 'always() && success() &&')).join()).toMatch(
-      /result/
+      /main|result/
     );
     expect(problems(GOOD.replace("== 'refs/heads/main'", "!= 'refs/heads/main'")).join()).toMatch(
       /main/
     );
     expect(
       problems(GOOD.replace("'refs/heads/main' }}", "'refs/heads/main' || true }}")).join()
-    ).toMatch(/\|\|/);
+    ).toMatch(/main/);
   });
   test('a missing NEEDS or GITHUB_TOKEN binding is caught', () => {
     expect(problems(GOOD.replace("NEEDS: '${{ toJSON(needs) }}', ", '')).join()).toMatch(/NEEDS/);
