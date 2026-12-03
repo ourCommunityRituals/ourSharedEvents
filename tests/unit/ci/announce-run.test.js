@@ -46,9 +46,13 @@ function api({ issues = [], failOn = {} } = {}) {
     }
     if (route === 'GET /issues') {
       const label = u.searchParams.get('labels');
+      const page = Number(u.searchParams.get('page') || 1);
+      const perPage = Number(u.searchParams.get('per_page') || 30);
       return reply(
         200,
-        issues.filter((i) => i.state === 'open' && i.labels.includes(label))
+        issues
+          .filter((i) => i.state === 'open' && i.labels.includes(label))
+          .slice((page - 1) * perPage, page * perPage)
       );
     }
     if (route === 'POST /labels') return reply(201, { name: body.name });
@@ -161,8 +165,32 @@ describe('announce', () => {
         { number: 7, state: 'open', body: 'someone else', labels: ['ci-red:stock-data-stg'] },
       ],
     });
+
     const r = await go(RED, gh);
     expect(r.action).toBe('opened');
+  });
+
+  test.each([
+    ['red', RED, 'commented'],
+    ['green', GREEN, 'closed'],
+  ])('a %s run finds the marked issue beyond the first page', async (_name, run, action) => {
+    const label = 'ci-red:stock-data-stg';
+    const issues = Array.from({ length: 100 }, (_, i) => ({
+      number: i + 1,
+      state: 'open',
+      body: 'other issue',
+      labels: [label],
+    }));
+    issues.push({
+      number: 101,
+      state: 'open',
+      body: a.markerFor('stock-data-stg'),
+      labels: [label],
+    });
+    const gh = api({ issues });
+    expect((await go(run, gh)).action).toBe(action);
+    expect(gh.calls.filter((c) => c.route === 'GET /issues')).toHaveLength(2);
+    expect(gh.calls.some((c) => c.route === 'POST /issues')).toBe(false);
   });
 
   test('an assignee the repo refuses still opens the issue, without one', async () => {

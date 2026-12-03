@@ -19,6 +19,8 @@ const yaml = require('js-yaml');
 
 const DIR = join(__dirname, '..', '..', '..', '.github', 'workflows');
 const KEY_RE = /^[a-z0-9][a-z0-9-]{0,48}$/;
+const NEEDS_EXPR_RE = /^\s*\$\{\{\s*toJSON\(\s*needs\s*\)\s*\}\}\s*$/;
+const GITHUB_TOKEN_EXPR_RE = /^\s*\$\{\{\s*(github\.token|secrets\.GITHUB_TOKEN)\s*\}\}\s*$/;
 
 // Scheduled workflows that do not announce yet, with the reason. This list may only
 // shrink: a workflow that starts announcing must be removed from it (checked below).
@@ -67,6 +69,15 @@ function conditionProblem(raw) {
   if (/event_name/.test(c) && !/event_name\s*==\s*'schedule'/.test(c)) {
     return 'announce condition must allow scheduled runs';
   }
+  const suffix = c.slice("always() && github.ref == 'refs/heads/main'".length);
+  const supported = [
+    '',
+    " && github.event_name == 'schedule'",
+    " && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')",
+    " && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.runs == '' || github.event.inputs.runs == '50000')))",
+    " && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.tier == 'all' && inputs.langs == 'all'))",
+  ];
+  if (!supported.includes(suffix)) return 'announce condition has unsupported additional clauses';
   let flat = c;
   while (/\([^()]*\)/.test(flat.replace(/always\(\)/g, ''))) {
     flat = flat.replace(/always\(\)/g, 'A').replace(/\([^()]*\)/g, 'G');
@@ -122,10 +133,10 @@ function problems(text, seenKeys = new Set()) {
     else if (seenKeys.has(key)) out.push(`ANNOUNCE_KEY "${key}" is used by another workflow`);
     else seenKeys.add(key);
     if (!(step.env && step.env.ANNOUNCE_TITLE)) out.push('ANNOUNCE_TITLE missing');
-    if (!/toJSON\(\s*needs\s*\)/.test(String(step.env && step.env.NEEDS))) {
+    if (!NEEDS_EXPR_RE.test(String(step.env && step.env.NEEDS))) {
       out.push('NEEDS must be ${{ toJSON(needs) }}');
     }
-    if (!/github\.token|secrets\.GITHUB_TOKEN/.test(String(step.env && step.env.GITHUB_TOKEN))) {
+    if (!GITHUB_TOKEN_EXPR_RE.test(String(step.env && step.env.GITHUB_TOKEN))) {
       out.push('GITHUB_TOKEN must be set from github.token');
     }
   }
@@ -181,6 +192,28 @@ describe('announce wiring detector (planted faults)', () => {
     expect(problems(GOOD.replace(", GITHUB_TOKEN: '${{ github.token }}'", '')).join()).toMatch(
       /GITHUB_TOKEN/
     );
+  });
+  test('literal and surrounded bindings are caught', () => {
+    for (const [binding, expr] of [
+      ['NEEDS', 'toJSON(needs)'],
+      ['GITHUB_TOKEN', 'github.token'],
+    ]) {
+      for (const value of [expr, `prefix \${{ ${expr} }} suffix`]) {
+        const source = `${binding}: '\${{ ${expr} }}'`;
+        expect(problems(GOOD.replace(source, `${binding}: '${value}'`)).join()).toContain(binding);
+      }
+    }
+  });
+  test('contradictory and unsupported additional conditions are caught', () => {
+    for (const extra of [
+      "github.event_name == 'schedule' && github.event_name == 'workflow_dispatch'",
+      "github.event_name == 'schedule' && false",
+      "github.event_name == 'schedule' && github.ref == 'refs/heads/other'",
+    ]) {
+      expect(
+        problems(GOOD.replace("'refs/heads/main' }}", `'refs/heads/main' && ${extra} }}`))
+      ).not.toEqual([]);
+    }
   });
   test('a write permission beyond issues is caught', () => {
     expect(problems(GOOD.replace('issues: write', 'issues: write, actions: write')).join()).toMatch(

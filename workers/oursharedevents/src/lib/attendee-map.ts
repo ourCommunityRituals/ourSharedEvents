@@ -1078,7 +1078,7 @@ export function groupForTaps(
     if (tappable(groups)) return groups;
     coarsest = groups;
   }
-  return coarsest && coarsest.length <= MAX_MAP_AREAS ? coarsest : areas.slice(0, MAX_MAP_AREAS);
+  return coarsest ?? areas;
 }
 
 /** Inside a region: which one, and the way back to all of them. */
@@ -1147,23 +1147,24 @@ export function renderAttendeeMap(
     });
   const latched = opts?.latched ?? new Set<string>();
   const regionHref = opts?.zoomHref ? opts.regionHref : undefined;
-  // Grouping needs every area: it draws regions, not the busiest 60.
-  const every = attendeeMapAreas(items, now, lang, regionHref ? Infinity : MAX_MAP_AREAS).areas;
+  const every = attendeeMapAreas(items, now, lang, Infinity).areas;
   const region = regionHref ? opts?.region : undefined;
   const all = region ? inRegion(every, region.cell) : every;
   // A region was asked for by a tap, so the area gate does not apply to it.
   const gate = region ? undefined : opts?.area;
   // Landing (an area gate is given): below it nothing is drawn; at it, every
   // corridor with an event is. Anywhere else: per corridor, ready now or latched.
-  const drawn = (
-    gate
-      ? gate.count >= gate.min || gate.latched
-        ? all
-        : []
-      : region
-        ? all
-        : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell))
-  ).map((a, i) => ({ ...a, n: i + 1 }));
+  const eligible = gate
+    ? gate.count >= gate.min || gate.latched
+      ? all
+      : []
+    : region
+      ? all
+      : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell));
+  const drawn = (regionHref ? eligible : eligible.slice(0, MAX_MAP_AREAS)).map((a, i) => ({
+    ...a,
+    n: i + 1,
+  }));
   const count = drawn.reduce((s, a) => s + a.events.length, 0);
   // An area opens zoomed in; a region shows its own areas.
   const linkTo =
