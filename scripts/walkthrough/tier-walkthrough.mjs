@@ -230,14 +230,13 @@ export function createResults({ startedAt, base }) {
 // vote and crowd pass) and `w` (vote-code stamp).
 const KEY = String.raw`(?:[\w.-]*(?:token|secret|key|pass(?:word|wd)?|sig(?:nature)?|auth(?:orization)?|bearer)|t|w)`;
 const SENSITIVE_KEY_RE = new RegExp(`^${KEY}$`, 'i');
-// Every `name=value` pair after a separator is read, the name is decoded once,
-// and only then judged, so `%74=` is `t=`. A value runs to the next separator,
-// quote or space; `)` and `'` are legal in a token, so they stay inside it
-// (a trailing `)` of surrounding prose is redacted too, the safe direction).
-// The percent-encoded form (an address inside another address) also stops at
-// an encoded separator.
-const PAIR_RE =
-  /((?:[?&#;]|%3F|%26|%23|%3B))((?:[^=&#;\s"%]|%(?!3D|26|23|3B))*)(=|%3D)((?:(?!%26|%23|%3B)[^&#;\s"])*)/gi;
+// A query string or fragment (`?...` or `#...` stuck to the text before it) is
+// read as a list of pairs. A pair is kept only when its name is not sensitive
+// (decoded once, so `%74=` is `t=`) AND its value is plain: letters, digits,
+// `.`, `_`, `~`, `-`. Any other value (an escape, a nested address, a quote)
+// is hidden whole, because we cannot tell where a secret inside it ends.
+const PLAIN_VALUE_RE = /^[\w.~-]*$/;
+const SAFE_KEY_TEXT_RE = /^[\w.~%-]*$/;
 
 function decodeKey(key) {
   try {
@@ -246,16 +245,41 @@ function decodeKey(key) {
     return key;
   }
 }
-// "token": "value" in a JSON body a browser error may quote.
-const SENSITIVE_JSON_RE = new RegExp(String.raw`("${KEY}"\s*:\s*")[^"]*(")`, 'gi');
+
+function redactQueryTail(tail) {
+  return tail
+    .split(/([&;#?])/)
+    .map((part, i) => {
+      if (i % 2 === 1 || part === '') return part;
+      const eq = part.indexOf('=');
+      if (eq === -1) return PLAIN_VALUE_RE.test(part) ? part : '[REDACTED]';
+      const key = part.slice(0, eq);
+      const value = part.slice(eq + 1);
+      if (!SENSITIVE_KEY_RE.test(decodeKey(key)) && PLAIN_VALUE_RE.test(value)) return part;
+      return `${SAFE_KEY_TEXT_RE.test(key) ? key : 'x'}=[REDACTED]`;
+    })
+    .join('');
+}
+
+// A word with an encoded separator in it (an address inside another address,
+// with no real `?` in sight) is judged by what it holds once decoded: if that
+// has a sensitive pair, the whole word goes.
+const ENCODED_WORD_RE = /[^\s"]*%(?:3[FDBfdb]|2[36])[^\s"]*/g;
+const holdsSensitivePair = (decoded) =>
+  new RegExp(String.raw`(?:^|[?&#;])${KEY}=`, 'i').test(decoded);
+
+// A JSON string value: any run of non-quote characters or backslash escapes.
+const SENSITIVE_JSON_RE = new RegExp(String.raw`("${KEY}"\s*:\s*")(?:[^"\\]|\\.)*(")`, 'gi');
 const BEARER_RE = /(\bBearer\s+)[\w.~+/=-]+/gi;
 
 export function redactSensitiveQueryParams(text) {
   if (!text) return '';
   return String(text)
-    .replace(PAIR_RE, (m, d, key, eq) =>
-      SENSITIVE_KEY_RE.test(decodeKey(key)) ? `${d}${key}${eq}[REDACTED]` : m
-    )
+    .replace(/(?<=\S)([?#])([^\s"]+)/g, (_m, d, tail) => {
+      const prose = /[).,:!]+$/.exec(tail)?.[0] ?? '';
+      return d + redactQueryTail(tail.slice(0, tail.length - prose.length)) + prose;
+    })
+    .replace(ENCODED_WORD_RE, (word) => (holdsSensitivePair(decodeKey(word)) ? '[REDACTED]' : word))
     .replace(SENSITIVE_JSON_RE, '$1[REDACTED]$2')
     .replace(BEARER_RE, '$1[REDACTED]');
 }
