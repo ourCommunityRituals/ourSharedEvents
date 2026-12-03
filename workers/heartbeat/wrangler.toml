@@ -1,0 +1,16 @@
+# The heartbeat Worker (code only until the owner says yes; nothing deploys from
+# this file by itself). A watcher on Cloudflare's cron that GitHub cannot pause.
+# Needs: a Cloudflare route for none (cron only), an optional ALERT_WEBHOOK_URL
+# secret chosen by the owner. No D1, no KV, no routes.
+name = "ose-heartbeat"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
