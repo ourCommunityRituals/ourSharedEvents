@@ -3306,6 +3306,13 @@
       "testCount": 5
     },
     {
+      "file": "workers/oursharedevents/tests/request-metrics.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 11
+    },
+    {
       "file": "workers/oursharedevents/tests/return-count-rename.spec.ts",
       "bucket": "node",
       "needsReview": true,
