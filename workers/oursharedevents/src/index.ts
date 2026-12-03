@@ -63,6 +63,12 @@ export default {
       const refused = schemaDriftResponse(drift);
       const withTransport = new Response(refused.body, refused);
       applyTransportHeaders(withTransport.headers);
+      // A failed migration answers 503 to every request; those must be counted too.
+      recordRequestMetric(
+        env,
+        normalizeOperation(request.method, new URL(request.url).pathname),
+        withTransport.status
+      );
       return withTransport;
     }
 
