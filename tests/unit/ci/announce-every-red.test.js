@@ -57,8 +57,9 @@ function conditionProblem(raw) {
     .replace(/\s+/g, ' ')
     .trim();
   if (!/^always\(\) && /.test(c)) return 'announce must start with always() &&';
-  if (!/ github\.ref == 'refs\/heads\/main'( |$)/.test(c))
-    {return 'announce must be limited to main';}
+  if (!/ github\.ref == 'refs\/heads\/main'( |$)/.test(c)) {
+    return 'announce must be limited to main';
+  }
   if (/success\(\)|failure\(\)|cancelled\(\)|!=/.test(c)) {
     return 'announce condition may not depend on a result or exclude main';
   }
@@ -92,6 +93,11 @@ function problems(text, seenKeys = new Set()) {
   const perms = ann.permissions || {};
   if (perms.issues !== 'write') out.push('announce needs issues: write');
   if (perms.contents !== 'read') out.push('announce must have contents: read only');
+  const extra = Object.keys(perms).filter(
+    (k) =>
+      !['contents', 'issues', 'actions'].includes(k) || (k === 'actions' && perms[k] !== 'read')
+  );
+  if (extra.length) out.push(`announce has a permission it may not: ${extra.join(', ')}`);
   const topPerms = doc.permissions || {};
   if (topPerms.issues === 'write') out.push('issues: write must be on the announce job only');
   const step = (ann.steps || []).find((s) => /announce-run\.mjs/.test(String(s.run || '')));
@@ -160,6 +166,14 @@ describe('announce wiring detector (planted faults)', () => {
     expect(problems(GOOD.replace("NEEDS: '${{ toJSON(needs) }}', ", '')).join()).toMatch(/NEEDS/);
     expect(problems(GOOD.replace(", GITHUB_TOKEN: '${{ github.token }}'", '')).join()).toMatch(
       /GITHUB_TOKEN/
+    );
+  });
+  test('a write permission beyond issues is caught', () => {
+    expect(problems(GOOD.replace('issues: write', 'issues: write, actions: write')).join()).toMatch(
+      /may not/
+    );
+    expect(problems(GOOD.replace('issues: write', 'issues: write, checks: read')).join()).toMatch(
+      /may not/
     );
   });
   test('a wrong permission is caught', () => {
