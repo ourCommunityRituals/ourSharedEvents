@@ -17,6 +17,8 @@ export const NODE_SPECS = [
   // Batch 1 — pure-logic units (import a src/ module, assert its output; no DOM,
   // no axe, no cloudflare:test, no fs). Proven green in the node project.
   'tests/count-floor.spec.ts',
+  // Request and error counts: what a data point may carry (pure lib + reads wrangler.toml)
+  'tests/request-metrics.spec.ts',
   // OSE-2004 — scans per stall from the floored poster-hour cells (pure lib)
   'tests/booth-counts.spec.ts',
   // Stamp passport (owner 2026-11-28): setting, card and the no-request script (pure lib)

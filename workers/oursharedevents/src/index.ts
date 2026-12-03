@@ -6,6 +6,7 @@
  * Local dev:         cd workers/oursharedevents && npm run dev
  */
 
+import { recordRequestMetric } from './lib/request-metrics';
 import { route, type RouterEnv } from './router';
 import { checkSchema, schemaDriftResponse, isDiagnosticPath } from './lib/schema-guard';
 import { runBigQueryBackup } from './handlers/bigquery';
@@ -94,8 +95,12 @@ export default {
       );
     }
     // Emit exactly one aggregate-only cost line per request. Never throws.
+    const operation = normalizeOperation(request.method, new URL(request.url).pathname);
+    // One request count per request for the 5xx alert (lib/request-metrics.ts).
+    // Route pattern, brand and outcome only. Never throws.
+    recordRequestMetric(env, operation, response.status);
     emitOperationCost({
-      op: normalizeOperation(request.method, new URL(request.url).pathname),
+      op: operation,
       wallMs: Date.now() - startedAt,
       acc: costAcc,
       status: response.status,

@@ -680,6 +680,7 @@ import {
   type SharedReportReadEnv,
 } from './handlers/shared-report-read';
 import { errorLabel } from './lib/error-label';
+import type { RequestMetricsEnv } from './lib/request-metrics';
 import { linkOutSql } from './lib/event-settings';
 
 export type RouterEnv = PagesEnv &
@@ -704,6 +705,7 @@ export type RouterEnv = PagesEnv &
   AdminObjectScopeEnv &
   SponsorHomeEnv &
   VotingSwitchEnv &
+  RequestMetricsEnv &
   RateLimitEnv & {
     WORKER_ENV?: string;
     WORKER_BUILD_VERSION?: string;
