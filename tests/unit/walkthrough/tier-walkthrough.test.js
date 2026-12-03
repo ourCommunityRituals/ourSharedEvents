@@ -305,7 +305,6 @@ describe('walkthrough errors never carry a token', () => {
       'next=https%3A%2F%2Fx.test%2Fr%3Fevent%3D1%26token%3DLEAKED%26b%3D2'
     );
     expect(o).not.toContain('LEAKED');
-    expect(o).toContain('event%3D1');
   });
 
   test('a JSON body and a bearer header are hidden', () => {
@@ -339,6 +338,28 @@ describe('walkthrough errors never carry a token', () => {
     );
     expect(W.redactSensitiveQueryParams('https://x.test/r?%74=LEAKED&a=1')).toContain('a=1');
     expect(W.redactSensitiveQueryParams('https://x.test/r?%zz=1&a=2')).toContain('a=2');
+  });
+
+  test('a value is kept only when it is plain; escapes, nesting and escaped quotes are hidden whole', () => {
+    const r = (t) => W.redactSensitiveQueryParams(t);
+    // an encoded separator inside a sensitive value belongs to the value
+    for (const sep of ['%26', '%23', '%3B', '%3b']) {
+      expect(r(`https://x.test/r?token=prefix${sep}LEAKED&b=2`)).not.toContain('LEAKED');
+    }
+    // a nested address in a harmless-looking key is judged by what it holds
+    expect(
+      r('https://outer.test/login?next=https%3A%2F%2Fx.test%2Fr%3Ftoken%3DLEAKED%26b%3D2')
+    ).not.toContain('LEAKED');
+    expect(r('https://outer.test/login?next=https://x.test/r?token=LEAKED&b=2')).not.toContain(
+      'LEAKED'
+    );
+    // an escaped quote does not end a JSON string
+    expect(r(JSON.stringify({ password: 'prefix"LEAKED' }))).not.toContain('LEAKED');
+    expect(r(JSON.stringify({ a: 1, token: 'x\\y"LEAKED"z', b: 2 }))).not.toContain('LEAKED');
+    // what is plain stays
+    expect(r('https://x.test/events?when=today&lang=ar#top')).toBe(
+      'https://x.test/events?when=today&lang=ar#top'
+    );
   });
 
   test('text with no address, an ordinary parameter and empty input pass through unchanged', () => {
