@@ -229,14 +229,23 @@ export function createResults({ startedAt, base }) {
 // or auth(orization), plus the two short signed-link keys `t` (sponsor link,
 // vote and crowd pass) and `w` (vote-code stamp).
 const KEY = String.raw`(?:[\w.-]*(?:token|secret|key|pass(?:word|wd)?|sig(?:nature)?|auth(?:orization)?|bearer)|t|w)`;
-// One value: up to the next separator, quote, space or closing bracket. The
-// percent-encoded form (an address inside another address) also stops at an
-// encoded separator.
-const VALUE = String.raw`(?:%26|%23|%3B|[&#;\s"')\]>])`;
-const SENSITIVE_PARAM_RE = new RegExp(
-  String.raw`((?:[?&#;]|%3F|%26|%23|%3B)${KEY})(=|%3D)(?:(?!${VALUE})[^])*`,
-  'gi'
-);
+const SENSITIVE_KEY_RE = new RegExp(`^${KEY}$`, 'i');
+// Every `name=value` pair after a separator is read, the name is decoded once,
+// and only then judged, so `%74=` is `t=`. A value runs to the next separator,
+// quote or space; `)` and `'` are legal in a token, so they stay inside it
+// (a trailing `)` of surrounding prose is redacted too, the safe direction).
+// The percent-encoded form (an address inside another address) also stops at
+// an encoded separator.
+const PAIR_RE =
+  /((?:[?&#;]|%3F|%26|%23|%3B))((?:[^=&#;\s"%]|%(?!3D|26|23|3B))*)(=|%3D)((?:(?!%26|%23|%3B)[^&#;\s"])*)/gi;
+
+function decodeKey(key) {
+  try {
+    return decodeURIComponent(key);
+  } catch {
+    return key;
+  }
+}
 // "token": "value" in a JSON body a browser error may quote.
 const SENSITIVE_JSON_RE = new RegExp(String.raw`("${KEY}"\s*:\s*")[^"]*(")`, 'gi');
 const BEARER_RE = /(\bBearer\s+)[\w.~+/=-]+/gi;
@@ -244,7 +253,9 @@ const BEARER_RE = /(\bBearer\s+)[\w.~+/=-]+/gi;
 export function redactSensitiveQueryParams(text) {
   if (!text) return '';
   return String(text)
-    .replace(SENSITIVE_PARAM_RE, '$1$2[REDACTED]')
+    .replace(PAIR_RE, (m, d, key, eq) =>
+      SENSITIVE_KEY_RE.test(decodeKey(key)) ? `${d}${key}${eq}[REDACTED]` : m
+    )
     .replace(SENSITIVE_JSON_RE, '$1[REDACTED]$2')
     .replace(BEARER_RE, '$1[REDACTED]');
 }

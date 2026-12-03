@@ -326,6 +326,21 @@ describe('walkthrough errors never carry a token', () => {
     expect(o).toContain('b=2');
   });
 
+  test("a percent-encoded key name and a value holding ) or ' are hidden whole", () => {
+    expect(W.redactSensitiveQueryParams('https://x.test/r?%74=LEAKED&a=1')).not.toContain('LEAKED');
+    expect(W.redactSensitiveQueryParams('https://x.test/r?a=1&to%6Ben=LEAKED')).not.toContain(
+      'LEAKED'
+    );
+    expect(
+      W.redactSensitiveQueryParams('https://x.test/r?token=prefix)SECRET_SUFFIX&a=1')
+    ).not.toContain('SECRET_SUFFIX');
+    expect(W.redactSensitiveQueryParams("https://x.test/r?token=pre'LEAKED")).not.toContain(
+      'LEAKED'
+    );
+    expect(W.redactSensitiveQueryParams('https://x.test/r?%74=LEAKED&a=1')).toContain('a=1');
+    expect(W.redactSensitiveQueryParams('https://x.test/r?%zz=1&a=2')).toContain('a=2');
+  });
+
   test('text with no address, an ordinary parameter and empty input pass through unchanged', () => {
     expect(W.redactSensitiveQueryParams('check-in answered 500')).toBe('check-in answered 500');
     expect(W.redactSensitiveQueryParams('https://x.test/events?when=today&lang=ar')).toBe(
