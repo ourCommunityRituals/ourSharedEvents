@@ -20,6 +20,7 @@ on:
     - cron: '17 13 * * *'
   workflow_dispatch:
 
+# Workflow default is read-only; only the announce job below gets issues: write.
 permissions:
   contents: read
 
@@ -78,3 +79,32 @@ jobs:
         run: |
           node scripts/ci/release-drift.mjs --env "$ENV_NAME" --worker-dir workers/oursharedevents \
             --health-url "$HEALTH_URL" --max-migrations 0 --max-days 14 --mode "${DRIFT_MODE:-report}"
+
+  # A red drift run opens (or updates) one tracking issue, and the next green run closes it,
+  # so a failure on the schedule is never silent (tests/unit/ci/announce-every-red.test.js).
+  announce:
+    name: 'Announce: open or close the 12F drift issue'
+    needs: [drift]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+      - name: Announce
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          ANNOUNCE_KEY: twelve-factor-drift
+          ANNOUNCE_TITLE: '12F drift is red: staging or production fell behind main, or the drift check failed'
+          ANNOUNCE_HINT: 'Open the run and read the red job. The issue closes itself on the next green run.'
+          ANNOUNCE_ASSIGNEE: ${{ vars.PR_REVIEWER }}
+        run: node scripts/ci/announce-run.mjs
