@@ -8,7 +8,7 @@ http:
   url: "{{baseUrl}}/api/v2/family-report"
   headers:
     - name: Authorization
-      value: "Bearer eyJraW5kIjoiZmFtaWx5IiwiYnJhbmQiOiJsYWtlc2lkZS1jbyIsImRjIjoiYWxsIiwiZXhwIjo5OTk5OTk5OTk5fQ.0000000000000000000000000000000000000000000000000000000000000000"
+      value: "Bearer made-up-token-for-the-refusal-test"
   auth: inherit
 
 runtime:
