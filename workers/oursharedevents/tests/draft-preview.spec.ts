@@ -329,7 +329,7 @@ describe('OSE-1355 — Go live from the preview uses the existing state-machine 
   test('the Go live script calls PUT {status:"ready"} then POST /verify-qr, never is_published', async () => {
     await seed('evt_dp_script', 'draft');
     const html = await (await preview('evt_dp_script')).text();
-    const script = (html.match(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi) ?? []).find((s) =>
+    const script = (html.match(/<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/gi) ?? []).find((s) =>
       s.includes('adminPreviewGoLive')
     );
     expect(script).toBeTruthy();
