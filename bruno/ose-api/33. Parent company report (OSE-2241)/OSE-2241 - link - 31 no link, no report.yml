@@ -8,11 +8,24 @@ http:
   url: "{{baseUrl}}/api/v2/family-report"
   headers:
     - name: Authorization
-      value: "Bearer made-up-token-for-the-refusal-test"
+      value: "Bearer {{madeUpToken}}"
   auth: inherit
 
 runtime:
   scripts:
+    - type: before-request
+      code: |-
+        // A well-formed link token with its signature altered (built at run time, so no
+        // token-shaped text is committed). Falls back to a two-part made-up token when the
+        // mint request has not run, so the request is still refused on the signature check.
+        const t = String(bru.getVar('familyReportToken') || '');
+        const dot = t.lastIndexOf('.');
+        const wellFormed = dot > 0 && dot < t.length - 1;
+        const last = t.slice(-1);
+        bru.setVar(
+          'madeUpToken',
+          wellFormed ? t.slice(0, -1) + (last === 'A' ? 'B' : 'A') : 'bWFkZS11cA.bWFkZS11cA'
+        );
     - type: after-response
       code: |-
         test('OSE-2241 rainy: a made-up token is 401 and shows nothing', function () {
