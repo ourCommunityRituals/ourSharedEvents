@@ -274,7 +274,7 @@ describe('OSE-1081 — the inline scripts survive the edit', () => {
     const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
     expect(nonce, 'CSP header must carry a nonce').toBeTruthy();
     const body = await res.text();
-    const scriptTags = [...body.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+    const scriptTags = [...body.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
     expect(scriptTags.length).toBeGreaterThan(0);
     for (const tag of scriptTags) expect(tag, tag).toContain(`nonce="${nonce}"`);
   });
