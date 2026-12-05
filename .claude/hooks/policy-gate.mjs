@@ -1206,17 +1206,20 @@ const NET_API =
 const PS_NET =
   /(Net\.WebClient|System\.Net\.|HttpClient|Send-MailMessage|Start-BitsTransfer|\.Upload(File|String|Data)\b)/i;
 
-// A unit whose first word is a variable. In a POSIX shell that word is the program. PowerShell
-// runs a variable only after the call operator, which the tokenizer drops, so there a lone
-// variable or an assignment is an expression and anything else is read as a call.
-function variableProgram(u) {
+// A program name held in a variable. In a POSIX shell a unit whose first word is a variable runs
+// that variable. PowerShell runs a variable only after a call operator (& or .), which the
+// tokenizer drops, so PowerShell text is read from the command itself: a call operator followed
+// by a variable is a call, with or without arguments, and every other variable is an expression.
+const PS_VARIABLE_CALL = /(^|[;|({}"'\n])\s*[&.]\s*["']?\$[A-Za-z_{(]/;
+function variableProgram(u, ctx) {
+  const viaPowershell = PWSH.has(u.via);
+  const powershell = viaPowershell || (!SH.has(u.via) && tool === 'PowerShell');
+  if (powershell || /\b(pwsh|powershell)(\.exe)?\b/i.test(ctx.command)) {
+    if (PS_VARIABLE_CALL.test(ctx.command)) return true;
+  }
+  if (powershell) return false;
   const first = (u.words[0]?.raw ?? '').replace(/^["']|["']$/g, '');
-  if (!/^\$(\{[^}]+\}|[A-Za-z_][\w:]*|[0-9@*])$/.test(first)) return false;
-  const powershell = PWSH.has(u.via) || (!SH.has(u.via) && tool === 'PowerShell');
-  if (!powershell) return true;
-  if (/^\$(true|false|null)$/i.test(first)) return false;
-  if (u.words.length === 1) return false;
-  return !/^([-+*/%]|\?\?)?=$/.test(u.words[1].raw);
+  return /^\$(\{[^}]+\}|[A-Za-z_][\w:]*|[0-9@*])$/.test(first);
 }
 
 const SHELL_RULES = [
@@ -1703,7 +1706,7 @@ const SHELL_RULES = [
   [
     'variable-program',
     'A command whose program name is a variable cannot be read before it runs, so it cannot be checked.',
-    (u) => variableProgram(u),
+    (u, ctx) => variableProgram(u, ctx),
   ],
 ];
 
@@ -2044,7 +2047,7 @@ function checkShell(rawCommand, cwd) {
   const units = unitsOf(command);
   const assigned = new Set();
   for (const m of command.matchAll(/(?:^|[\s;&|(])\$?([A-Za-z_]\w*)\s*=/g)) assigned.add(m[1]);
-  const ctx = { cwd, vcwd: cwd ? canonicalPath(cwd) : '', assigned, dotnet: null };
+  const ctx = { cwd, vcwd: cwd ? canonicalPath(cwd) : '', assigned, dotnet: null, command };
   for (const u of units) {
     const p = pathVerdict(u, ctx) ?? selfConfigClaudeVerdict(u) ?? persistenceVerdict(u);
     if (p) return p;
