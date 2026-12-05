@@ -196,4 +196,30 @@ describe('delivery and stalls', () => {
       vi.useRealTimers();
     }
   });
+
+  it('a stalled alert recipient is aborted at the timeout and the failed delivery is logged', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = (u: string, init?: { signal?: AbortSignal }) => {
+        if (!u.includes('hook.example')) return Promise.resolve({ status: 503 });
+        return new Promise<{ status: number }>((_res, rej) => {
+          init?.signal?.addEventListener('abort', () => rej(new Error('aborted')));
+        });
+      };
+      const logs: string[] = [];
+      const run = runHeartbeat(
+        { ALERT_WEBHOOK_URL: 'https://hook.example/x' },
+        fetchFn as never,
+        (l) => logs.push(l)
+      );
+      await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 1);
+      await run;
+      const d = logs.find((l) => l.includes('HEARTBEAT_DELIVERY'));
+      expect(d).toBeDefined();
+      expect(JSON.parse(d as string).status).toBe(0);
+      expect(d).not.toContain('hook.example');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
