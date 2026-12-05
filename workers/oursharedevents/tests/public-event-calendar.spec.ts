@@ -83,9 +83,9 @@ async function seedEvent(opts: {
       opts.isPublished ?? 1,
       'Eagles Bowl',
       opts.description ?? 'Bring friends.',
-      opts.startDate ?? startIso,
-      opts.endDate ?? endIso,
-      opts.timezone ?? 'America/Chicago',
+      opts.startDate === undefined ? startIso : opts.startDate,
+      opts.endDate === undefined ? endIso : opts.endDate,
+      opts.timezone === undefined ? 'America/Chicago' : opts.timezone,
       opts.startsAt ?? null
     )
     .run();
@@ -248,6 +248,17 @@ describe('OSE-2022 the per-event calendar file is rate-limited like other public
 });
 
 describe('OSE-1313 calendar prefers the canonical UTC start instant', () => {
+  test('explicit null dates and timezone are stored as null', async () => {
+    const id = 'evt_calendar_nullable_fixture';
+    await seedEvent({ id, startDate: null, endDate: null, timezone: null });
+    const row = await (env as unknown as TestEnv).DB.prepare(
+      'SELECT start_date, end_date, timezone FROM events WHERE id = ?'
+    )
+      .bind(id)
+      .first();
+    expect(row).toMatchObject({ start_date: null, end_date: null, timezone: null });
+  });
+
   test('a timed event (starts_at) anchors DTSTART at its wall time in the event zone, not UTC midnight', async () => {
     const eventId = 'evt_ose1313_calendar_starts_at';
     // Date-only start_date + 18:30 in Chicago (CDT, UTC-5) → 23:30Z.
@@ -270,12 +281,18 @@ describe('OSE-1313 calendar prefers the canonical UTC start instant', () => {
 
   test('a date-only event (no starts_at) keeps the prior start_date behaviour', async () => {
     const eventId = 'evt_ose1313_calendar_date_only';
-    await seedEvent({ id: eventId, startsAt: null });
+    await seedEvent({
+      id: eventId,
+      startDate: '2026-10-24',
+      endDate: '2026-10-24',
+      startsAt: null,
+    });
     await seedShortlink(eventId, 'Tz13B1');
 
     const res = await SELF.fetch(`https://t.test/events/${eventId}/calendar.ics`);
     const body = await res.text();
-    expect(body).toContain(`DTSTART;TZID=America/Chicago:${chicagoLocal(DEFAULT_START)}`);
+    expect(body).toContain('DTSTART;TZID=America/Chicago:20261023T190000');
+    expect(body).toContain('DTEND;TZID=America/Chicago:20261023T200000');
   });
 });
 

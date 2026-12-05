@@ -128,6 +128,21 @@ describe('attendee map | per-corridor gate (§6.2b)', () => {
     expect(out.state).toBe('thin');
   });
 
+  it('filters readiness before limiting corridors', () => {
+    const cells = Array.from({ length: MAX_MAP_AREAS + 1 }, (_, i) => cellAt(i));
+    const items = cells
+      .slice(0, MAX_MAP_AREAS)
+      .flatMap((cell, i) =>
+        Array.from({ length: 4 }, (_, j) =>
+          ev(i * 4 + j, { h3_res7: cell, startDateISO: inDays(5) })
+        )
+      );
+    items.push(ev(999, { h3_res7: cells[MAX_MAP_AREAS], startDateISO: inDays(5) }));
+    const out = renderAttendeeMap(items, { now: NOW, latched: new Set([cells[MAX_MAP_AREAS]!]) });
+    expect(out.areas.map((a) => a.cell)).toEqual([cells[MAX_MAP_AREAS]]);
+    expect(out.count).toBe(1);
+  });
+
   it('counts only what it would draw: events without a cell never count toward a corridor', () => {
     const items = [...many(CORRIDOR_READY_MIN_EVENTS - 1), ev(99, { h3_res7: null })];
     const out = renderAttendeeMap(items, { now: NOW });
