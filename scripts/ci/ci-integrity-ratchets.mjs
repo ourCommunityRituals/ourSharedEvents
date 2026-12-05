@@ -111,7 +111,17 @@ export function countSkips(root) {
   return { unconditional, conditional };
 }
 
-/** tests/e2e specs that no workflow names (full path, directory prefix, or glob). */
+/** Test folders whose specs must be named by a workflow (path, directory prefix or glob). */
+export const SPEC_ROOTS = [
+  'tests/e2e',
+  'tests/api',
+  'tests/red-team',
+  'tests/playwright',
+  'tests/smoke',
+  'tests/ui',
+];
+
+/** Specs under SPEC_ROOTS that no workflow names (full path, directory prefix, or glob). */
 export function findOrphanSpecs(root) {
   const wfText = workflowFiles(root)
     .map((f) => readFileSync(f, 'utf8'))
@@ -119,7 +129,10 @@ export function findOrphanSpecs(root) {
     .split(/\r?\n/)
     .filter((l) => !/^\s*#/.test(l))
     .join('\n');
-  const tokens = [...wfText.matchAll(/tests\/e2e\/[^\s'"`\\;)(,]+/g)].map((m) => m[0]);
+  const rootsRe = SPEC_ROOTS.map((r) => r.replace('/', '\\/')).join('|');
+  const tokens = [
+    ...wfText.matchAll(new RegExp('(?:' + rootsRe + ')\\/[^\\s\'"`\\\\;)(,]+', 'g')),
+  ].map((m) => m[0]);
   const matchers = tokens.map((t) => {
     if (t.endsWith('/')) return (p) => p.startsWith(t);
     if (t.includes('*')) {
@@ -136,7 +149,7 @@ export function findOrphanSpecs(root) {
     }
     return (p) => p === t;
   });
-  return walk(join(root, 'tests/e2e'))
+  return SPEC_ROOTS.flatMap((r) => walk(join(root, r)))
     .filter((f) => /\.(spec|test)\.(js|ts)$/.test(f))
     .map((f) => rel(root, f))
     .filter((p) => !matchers.some((m) => m(p)))
