@@ -14,6 +14,7 @@ import {
   FORBIDDEN_LABELS,
   OUTCOMES,
   REQUEST_METRICS,
+  metricOp,
   outcomeOf,
   recordRequestMetric,
   resetRequestMetricsForTest,
@@ -72,6 +73,22 @@ describe('what a data point may carry', () => {
     recordRequestMetric({ ...STAGING, SIGNALS_METRICS: ds }, op, 200);
     const written = JSON.stringify(ds.points);
     expect(written).not.toMatch(/st-anne|3f2a9c1d|8a1b2c3d/);
+  });
+});
+
+describe('routes the shared validator would refuse are mapped, not lost', () => {
+  it.each([
+    ['GET', '/.well-known/openid-configuration', 'GET /well-known/openid-configuration'],
+    ['GET', '/.well-known/jwks.json', 'GET /well-known/jwks.json'],
+    ['GET', '/sharedReport', 'GET /sharedreport'],
+  ])('%s %s keeps its own op label', (method, path, want) => {
+    const op = normalizeOperation(method, path);
+    expect(metricOp(op)).toBe(want);
+    const ds = fakeDataset();
+    recordRequestMetric({ ...STAGING, SIGNALS_METRICS: ds }, op, 500);
+    expect(ds.points).toHaveLength(1);
+    expect(ds.points[0].blobs).toContain(want);
+    expect(ds.points[0].blobs).not.toContain('other');
   });
 });
 
