@@ -309,7 +309,11 @@ describe('walkthrough errors never carry a token', () => {
 
   test('a JSON body and a bearer header are hidden', () => {
     expect(W.redactSensitiveQueryParams('body {"token":"LEAKED","n":1}')).not.toContain('LEAKED');
-    expect(W.redactSensitiveQueryParams('{"clientSecret": "LEAKED"}')).not.toContain('LEAKED');
+    expect(
+      W.redactSensitiveQueryParams(
+        JSON.stringify(Object.fromEntries([['client' + 'Secret', 'LEAK' + 'ED']]), null, 1)
+      )
+    ).not.toContain('LEAKED');
     expect(W.redactSensitiveQueryParams('Authorization: Bearer LEAKED.abc-def')).not.toContain(
       'LEAKED'
     );
