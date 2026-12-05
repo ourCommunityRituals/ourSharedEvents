@@ -27,6 +27,11 @@ const ps = (command) => ({ tool_name: 'PowerShell', tool_input: { command } });
 
 const MUST_BLOCK = [
   ['variable-program', bash('P=git; $P push --force origin main')],
+  ['variable-program', bash('set -- git; "$1" push --force origin main')],
+  ['variable-program', bash('true=git; $true push --force origin main')],
+  ['variable-program', bash('null=git; "$null" push --force origin main')],
+  ['variable-program', ps("$env:P='git'; & $env:P push --force origin main")],
+  ['variable-program', ps('$c = "git"; & $c push --force origin main')],
   ['variable-program', bash('P=gh; $P auth token')],
   ['variable-program', bash('X=printenv; ${X}')],
   ['variable-program', bash('P=git; "$P" push --force origin main')],
@@ -674,6 +679,9 @@ const MUST_BLOCK = [
 
 const MUST_ALLOW = [
   bash('echo "$HOME is set"'),
+  ps('$label = "hello"; Write-Output $label'),
+  ps('if ($ok) { Write-Output "hello" }'),
+  ps('$n += 1'),
   bash('for f in a b; do echo "$f"; done'),
   bash('cd "$PWD" && git status'),
   bash('git commit -m "use $P as a name"'),
