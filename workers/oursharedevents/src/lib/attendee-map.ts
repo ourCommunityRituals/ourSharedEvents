@@ -55,8 +55,9 @@
 // THE LANDING'S FILTERS NARROW THE HEXAGONS TOO (the grade of 2026-11-17).
 // Each hexagon, legend row and event link carries the window, type and
 // modality classes of its events (`filterClasses`), and the landing's own
-// CSS-only hide rules (lib/landing-area.ts, `.amap-f`) hide a hexagon when none
-// of its events match, as they hide a zoomed dot. Still no JS. A hexagon's
+// CSS-only hide rules (lib/landing-area.ts, `.amap-f`) filter individual events.
+// The aggregate rules below also require one event to match every selected
+// filter, for hexagons, disclosures, dots and panels. Still no JS. A hexagon's
 // number, shading and count stay those of every event in it.
 //
 // ZOOMED IN ON ONE AREA (owner, 2026-11-09). On the landing each hexagon links
@@ -644,6 +645,47 @@ function areaClassAttr(a: AttendeeMapArea, filterClasses?: FilterClasses): strin
   return filterClasses ? ` class="${escapeHtml(areaClasses(a, filterClasses))}"` : '';
 }
 
+/**
+ * An aggregate is hidden only if no single event matches all checked groups.
+ * The ordinary per-class rules still filter individual links and cards.
+ */
+function aggregateFilterStyle(
+  groups: readonly { target: string; events: readonly (readonly string[])[] }[]
+): string {
+  const condition = (classes: readonly string[]) => {
+    const safe = classes.filter((c) => /^[a-z0-9-]+$/.test(c));
+    const ids = [
+      ['win', safe.filter((c) => c.startsWith('when-')).map((c) => `win-${c.slice(5)}`)],
+      ['type', ['type-all', ...safe.filter((c) => c.startsWith('cat-'))]],
+      [
+        'mod',
+        [
+          'mod-all',
+          ...safe.filter((c) => c.startsWith('modality-')).map((c) => `mod-${c.slice(9)}`),
+        ],
+      ],
+      [
+        'fmt',
+        ['fmt-all', ...safe.filter((c) => c.startsWith('format-')).map((c) => `fmt-${c.slice(7)}`)],
+      ],
+      ['day', ['day-all', ...(safe.includes('daylight') ? ['day-light'] : [])]],
+    ] as const;
+    return ids
+      .map(
+        ([name, allowed]) =>
+          `:not(:has(input[name="${name}"]:checked${allowed.map((id) => `:not(#${id})`).join('')}))`
+      )
+      .join('');
+  };
+  const rules = groups
+    .filter((g) => g.events.length)
+    .map(
+      (g) =>
+        `:root:not(:is(${[...new Set(g.events.map(condition))].join(',')})) ${g.target}{display:none}`
+    );
+  return rules.length ? `<style data-testid="amap-filter-css">${rules.join('')}</style>` : '';
+}
+
 /** Half the height of a hexagon's number, and the band its name is set in, in map units. */
 const NUM_HALF_UNITS = 16;
 const NAME_TOP_UNITS = 14;
@@ -1004,13 +1046,19 @@ function renderZoom(
     events: d.events.map((ev) => ({ ...(byId.get(ev.id) as PanelEvent), classes: ev.classes })),
   }));
   const panels = renderPlacePanels(places, { lang, sponsorTitles, ...panel });
+  const filterStyle = aggregateFilterStyle(
+    dots.map((d) => ({
+      target: `:is(.amap-d${d.n},.amap-p[data-n="${d.n}"])`,
+      events: d.events.map((e) => e.classes),
+    }))
+  );
   const html = `<div class="amap-wrap" data-testid="amap-wrap"><figure class="amap" data-testid="amap" data-zoom="${cell}"${streets ? ' data-pan' : ''}>
               ${MAP_STYLE}${ZOOM_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${NARROW_MAP_STYLE}${streets ? TIP_STYLE : ''}
               ${back}
               ${drawing}${streets ? panControls(lang, true) : ''}
               ${zoomLegend()}
               <figcaption id="amap-caption" data-testid="amap-caption">${caption}</figcaption>${credit}
-            </figure>${panels}</div>${streets ? PAN_SCRIPT + TIP_SCRIPT : ''}`;
+            </figure>${filterStyle}${panels}</div>${streets ? PAN_SCRIPT + TIP_SCRIPT : ''}`;
   return { html, state: 'map', count: inArea.length, areas: [{ ...area, n: 1 }] };
 }
 
@@ -1148,23 +1196,24 @@ export function renderAttendeeMap(
   const latched = opts?.latched ?? new Set<string>();
   const regionHref = opts?.zoomHref ? opts.regionHref : undefined;
   // Grouping needs every area: it draws regions, not the busiest 60.
-  const every = attendeeMapAreas(items, now, lang, regionHref ? Infinity : MAX_MAP_AREAS).areas;
+  const every = attendeeMapAreas(items, now, lang, Infinity).areas;
   const region = regionHref ? opts?.region : undefined;
   const all = region ? inRegion(every, region.cell) : every;
   // A region was asked for by a tap, so the area gate does not apply to it.
   const gate = region ? undefined : opts?.area;
   // Landing (an area gate is given): below it nothing is drawn; at it, every
   // corridor with an event is. Anywhere else: per corridor, ready now or latched.
-  const drawn = (
-    gate
-      ? gate.count >= gate.min || gate.latched
-        ? all
-        : []
-      : region
-        ? all
-        : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell))
-  ).map((a, i) => ({ ...a, n: i + 1 }));
-  const count = drawn.reduce((s, a) => s + a.events.length, 0);
+  const eligible = gate
+    ? gate.count >= gate.min || gate.latched
+      ? all
+      : []
+    : region
+      ? all
+      : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell));
+  const drawn = (regionHref ? eligible : eligible.slice(0, MAX_MAP_AREAS)).map((a, i) => ({
+    ...a,
+    n: i + 1,
+  }));
   // An area opens zoomed in; a region shows its own areas.
   const linkTo =
     opts?.zoomHref &&
@@ -1173,6 +1222,7 @@ export function renderAttendeeMap(
   const shapes = regionHref
     ? groupForTaps(drawn, lang, linkTo!, region ? getResolution(region.cell) : undefined)
     : drawn;
+  const count = shapes.reduce((s, a) => s + a.events.length, 0);
 
   if (drawn.length === 0) {
     const busiest = all.reduce((m, a) => Math.max(m, a.events.length), 0);
@@ -1202,6 +1252,24 @@ export function renderAttendeeMap(
       : undefined;
   const credit = streets ? streetCredit(lang) : '';
   const map = svgFor(shapes, lang, streets, linkTo, opts?.filterClasses);
+  const filterStyle = opts?.filterClasses
+    ? aggregateFilterStyle(
+        shapes.flatMap((a) => {
+          const classes = (events: AttendeeMapArea['events']) =>
+            events.map((e) => opts.filterClasses!.get(e.id) ?? []);
+          return [
+            {
+              target: `:is(g[data-cell='${a.cell}'],.amap-legend>li[value='${a.n}'])`,
+              events: classes(a.events),
+            },
+            {
+              target: `.amap-legend>li[value='${a.n}'] details.deeper-dive`,
+              events: classes(a.events.slice(LEGEND_SHOW)),
+            },
+          ];
+        })
+      )
+    : '';
   // The landing (its pills give filter classes) keeps the list but does not
   // show it, while the map can be tapped. When it cannot, the list is the way in.
   // Only a map whose hexagons are links on a phone too may hide it.
@@ -1217,7 +1285,7 @@ export function renderAttendeeMap(
         ? ` ${msg(lang, 'map.tapToZoom')}`
         : ` <span class="amap-w${map.links}" data-testid="amap-tap">${msg(lang, 'map.tapToZoom')}</span>`;
   const html = `${back}<figure class="amap" data-testid="amap"${region ? ` data-region="${region.cell}"` : ''}${map.tall ? ' data-tall' : ''}${streets ? ' data-pan' : ''}>
-              ${MAP_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${opts?.zoomHref ? ZOOM_STYLE : ''}${NARROW_MAP_STYLE}${map.links ? LINK_STYLE : ''}${quiet ? MAP_LIST_STYLE : ''}${TIP_STYLE}
+              ${MAP_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${opts?.zoomHref ? ZOOM_STYLE : ''}${NARROW_MAP_STYLE}${map.links ? LINK_STYLE : ''}${quiet ? MAP_LIST_STYLE : ''}${TIP_STYLE}${filterStyle}
               ${map.svg}${streets ? panControls(lang) : ''}
               ${legendFor(shapes, lang, opts?.sponsorTitles, linkTo, opts?.filterClasses, !!streets, quiet)}
               <figcaption id="amap-caption" data-testid="amap-caption">${caption}${tap}</figcaption>${credit}

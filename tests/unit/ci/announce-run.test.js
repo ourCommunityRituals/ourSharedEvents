@@ -24,7 +24,7 @@ const ENV = {
 };
 
 /** A fake GitHub API holding issues; records every call. */
-function api({ issues = [], failOn = {} } = {}) {
+function api({ issues = [], failOn = {}, failPage } = {}) {
   const calls = [];
   let next = 100;
   const fetch = async (url, init) => {
@@ -45,10 +45,15 @@ function api({ issues = [], failOn = {} } = {}) {
       }
     }
     if (route === 'GET /issues') {
+      if (Number(u.searchParams.get('page')) === failPage) return reply(503, {});
       const label = u.searchParams.get('labels');
+      const perPage = Number(u.searchParams.get('per_page'));
+      const page = Number(u.searchParams.get('page') || 1);
       return reply(
         200,
-        issues.filter((i) => i.state === 'open' && i.labels.includes(label))
+        issues
+          .filter((i) => i.state === 'open' && i.labels.includes(label))
+          .slice((page - 1) * perPage, page * perPage)
       );
     }
     if (route === 'POST /labels') return reply(201, { name: body.name });
@@ -163,6 +168,44 @@ describe('announce', () => {
     });
     const r = await go(RED, gh);
     expect(r.action).toBe('opened');
+  });
+
+  test.each(['red', 'green'])('finds the marked issue on a later page for %s', async (state) => {
+    const issues = Array.from({ length: 100 }, (_, n) => ({
+      number: n + 1,
+      state: 'open',
+      body: 'unrelated',
+      labels: [a.labelFor('stock-data-stg')],
+    }));
+    issues.push({
+      number: 101,
+      state: 'open',
+      body: a.markerFor('stock-data-stg'),
+      labels: [a.labelFor('stock-data-stg')],
+    });
+    const gh = api({ issues });
+    expect(await go(state === 'red' ? RED : GREEN, gh)).toEqual({
+      action: state === 'red' ? 'commented' : 'closed',
+      number: 101,
+    });
+    expect(gh.calls.filter((c) => c.route === 'GET /issues')).toHaveLength(2);
+    expect(gh.calls.some((c) => c.route === 'POST /issues')).toBe(false);
+  });
+
+  test.each(['red', 'green'])('a later issue page failure throws for %s', async (state) => {
+    const issues = Array.from({ length: 100 }, (_, n) => ({
+      number: n + 1,
+      state: 'open',
+      body: 'unrelated',
+      labels: [a.labelFor('stock-data-stg')],
+    }));
+    const gh = api({ issues, failPage: 2 });
+    await expect(go(state === 'red' ? RED : GREEN, gh)).rejects.toThrow(
+      /listing open issues failed: HTTP 503/
+    );
+    expect(
+      gh.calls.filter((c) => c.route.startsWith('POST') || c.route.startsWith('PATCH'))
+    ).toHaveLength(0);
   });
 
   test('an assignee the repo refuses still opens the issue, without one', async () => {

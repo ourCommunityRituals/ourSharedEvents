@@ -50,6 +50,63 @@ const EXEMPT = {
   'wcag-audit.yml': 'follow-up: not yet announcing',
 };
 
+// Prove the suffix is true on schedule regardless of dispatch inputs. Unknown syntax
+// is rejected rather than being mistaken for an unconditional schedule path.
+function allowsSchedule(suffix) {
+  const tokens = suffix.match(/\s*(?:&&|\|\||==|\(|\)|[A-Za-z_][A-Za-z0-9_.]*|'[^']*')/g);
+  if (!tokens || tokens.join('').replace(/\s/g, '') !== suffix.replace(/\s/g, '')) return false;
+  const t = tokens.map((token) => token.trim());
+  let i = 0;
+  const combine = (a, b, op) => {
+    let result = 0;
+    for (const x of [false, true]) {
+      for (const y of [false, true]) {
+        if (a & (x ? 2 : 1) && b & (y ? 2 : 1)) {
+          result |= (op === '&&' ? x && y : x || y) ? 2 : 1;
+        }
+      }
+    }
+    return result;
+  };
+  function atom() {
+    if (t[i] === '(') {
+      i++;
+      const value = or();
+      if (t[i++] !== ')') throw new Error('unclosed condition');
+      return value;
+    }
+    const name = t[i++];
+    if (t[i++] !== '==') throw new Error('expected comparison');
+    const value = t[i++];
+    if (!/^'[^']*'$/.test(value || '')) throw new Error('expected literal');
+    if (name === 'github.event_name') return value.toLowerCase() === "'schedule'" ? 2 : 1;
+    if (/^(?:inputs|github\.event\.inputs)\.[A-Za-z_][A-Za-z0-9_]*$/.test(name || '')) return 3;
+    throw new Error('unknown condition');
+  }
+  function and() {
+    let value = atom();
+    while (t[i] === '&&') {
+      i++;
+      value = combine(value, atom(), '&&');
+    }
+    return value;
+  }
+  function or() {
+    let value = and();
+    while (t[i] === '||') {
+      i++;
+      value = combine(value, and(), '||');
+    }
+    return value;
+  }
+  try {
+    const value = or();
+    return i === t.length && value === 2;
+  } catch {
+    return false;
+  }
+}
+
 /** The announce condition must be: always() && main-only [&& more], never narrowed by a result. */
 function conditionProblem(raw) {
   const c = String(raw || '')
@@ -63,15 +120,15 @@ function conditionProblem(raw) {
   if (/success\(\)|failure\(\)|cancelled\(\)|!=|needs\s*[.[]/.test(c)) {
     return 'announce condition may not depend on a result or exclude main';
   }
-  // A condition that names the event must still let main-branch schedule runs through.
-  if (/event_name/.test(c) && !/event_name\s*==\s*'schedule'/.test(c)) {
-    return 'announce condition must allow scheduled runs';
-  }
   let flat = c;
   while (/\([^()]*\)/.test(flat.replace(/always\(\)/g, ''))) {
     flat = flat.replace(/always\(\)/g, 'A').replace(/\([^()]*\)/g, 'G');
   }
   if (/\|\|/.test(flat)) return 'announce condition has a top-level || that can bypass main';
+  const suffix = c.slice("always() && github.ref == 'refs/heads/main'".length).trim();
+  if (suffix && (!suffix.startsWith('&& ') || !allowsSchedule(suffix.slice(3)))) {
+    return 'announce condition must allow scheduled runs';
+  }
   return '';
 }
 
@@ -122,10 +179,14 @@ function problems(text, seenKeys = new Set()) {
     else if (seenKeys.has(key)) out.push(`ANNOUNCE_KEY "${key}" is used by another workflow`);
     else seenKeys.add(key);
     if (!(step.env && step.env.ANNOUNCE_TITLE)) out.push('ANNOUNCE_TITLE missing');
-    if (!/toJSON\(\s*needs\s*\)/.test(String(step.env && step.env.NEEDS))) {
+    if (!/^\s*\$\{\{\s*toJSON\(\s*needs\s*\)\s*\}\}\s*$/.test(String(step.env && step.env.NEEDS))) {
       out.push('NEEDS must be ${{ toJSON(needs) }}');
     }
-    if (!/github\.token|secrets\.GITHUB_TOKEN/.test(String(step.env && step.env.GITHUB_TOKEN))) {
+    if (
+      !/^\s*\$\{\{\s*(?:github\.token|secrets\.GITHUB_TOKEN)\s*\}\}\s*$/.test(
+        String(step.env && step.env.GITHUB_TOKEN)
+      )
+    ) {
       out.push('GITHUB_TOKEN must be set from github.token');
     }
   }
@@ -223,6 +284,40 @@ describe('announce wiring detector (planted faults)', () => {
       ).join()
     ).toMatch(/step/);
   });
+  test('a schedule and dispatch contradiction cannot allow scheduled runs', () => {
+    const bad =
+      "github.ref == 'refs/heads/main' && (github.event_name == 'schedule' && github.event_name == 'workflow_dispatch')";
+    expect(problems(GOOD.replace("github.ref == 'refs/heads/main'", bad)).join()).toMatch(
+      /scheduled/
+    );
+  });
+  test('literal toJSON(needs) is not an expression binding', () => {
+    expect(problems(GOOD.replace('${{ toJSON(needs) }}', 'toJSON(needs)')).join()).toMatch(/NEEDS/);
+  });
+  test('literal github.token is not an expression binding', () => {
+    expect(problems(GOOD.replace('${{ github.token }}', 'github.token')).join()).toMatch(
+      /GITHUB_TOKEN/
+    );
+  });
+  test('a schedule comparison hidden behind a false condition does not prove schedule is allowed', () => {
+    const bad =
+      "github.ref == 'refs/heads/main' && (github.event_name == 'schedule' && inputs.tier == 'all' || github.event_name == 'workflow_dispatch')";
+    expect(problems(GOOD.replace("github.ref == 'refs/heads/main'", bad)).join()).toMatch(
+      /scheduled/
+    );
+  });
+  test.each(['ignored ${{ toJSON(needs) }}', '${{ toJSON(needs) }} ignored'])(
+    'extra text in NEEDS cannot satisfy the binding: %s',
+    (value) => {
+      expect(problems(GOOD.replace('${{ toJSON(needs) }}', value)).join()).toMatch(/NEEDS/);
+    }
+  );
+  test.each(['ignored ${{ github.token }}', '${{ github.token }} ignored'])(
+    'extra text in GITHUB_TOKEN cannot satisfy the binding: %s',
+    (value) => {
+      expect(problems(GOOD.replace('${{ github.token }}', value)).join()).toMatch(/GITHUB_TOKEN/);
+    }
+  );
   test('issues: write on another job or write-all is caught', () => {
     const other = GOOD.replace(
       'steps: [{ run: echo hi }]',

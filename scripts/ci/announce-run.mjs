@@ -48,6 +48,7 @@ export function detailLine(text) {
 export const NEEDS_MATT_LABEL = 'needs-matt';
 const EXCERPT_LINES = 3;
 const EXCERPT_LINE_MAX = 200;
+const PAGE_SIZE = 100;
 
 /**
  * The first error lines of the failing job's log, cleaned by detailLine, so the issue
@@ -162,16 +163,20 @@ export async function announce(env, deps = {}) {
   const gh = github(env, deps.fetch || globalThis.fetch);
   const label = labelFor(key);
   const marker = markerFor(key);
-  const list = await gh(
-    'GET',
-    `/issues?state=open&labels=${encodeURIComponent(label)}&per_page=20`
-  );
-  if (!ok(list) || !Array.isArray(list.json)) {
-    throw new Error(`listing open issues failed: HTTP ${list.status}`);
+  let open;
+  for (let page = 1; ; page++) {
+    const list = await gh(
+      'GET',
+      `/issues?state=open&labels=${encodeURIComponent(label)}&per_page=${PAGE_SIZE}&page=${page}`
+    );
+    if (!ok(list) || !Array.isArray(list.json)) {
+      throw new Error(`listing open issues failed: HTTP ${list.status}`);
+    }
+    open = list.json.find(
+      (i) => i && !i.pull_request && typeof i.body === 'string' && i.body.includes(marker)
+    );
+    if (open || list.json.length < PAGE_SIZE) break;
   }
-  const open = list.json.find(
-    (i) => i && !i.pull_request && typeof i.body === 'string' && i.body.includes(marker)
-  );
   const { url, jobs } = runLine(env, v);
   const when = (deps.now ? deps.now() : new Date()).toISOString().replace(/\.\d+Z$/, 'Z');
 
