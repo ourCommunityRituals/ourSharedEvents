@@ -43,3 +43,51 @@ describe('fetch entry: schema drift', () => {
     expect(points[0].blobs?.[5]).toBe('server_error');
   });
 });
+
+describe('fetch entry: healthy schema', () => {
+  function healthyEnv(points: Point[], extra: Record<string, unknown> = {}) {
+    return {
+      WORKER_ENV: 'staging',
+      WORKER_BUILD_VERSION: 'stg-test',
+      SIGNALS_METRICS: { writeDataPoint: (p: Point) => void points.push(p) },
+      DB: fakeDb(REQUIRED_DB_MIGRATION),
+      FORMS_DB: fakeDb(REQUIRED_FORMS_MIGRATION),
+      ...extra,
+    };
+  }
+  const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+
+  it('counts a normal answer as ok, exactly once', async () => {
+    const points: Point[] = [];
+    const res = await worker.fetch(
+      new Request('https://stg.oursharedevents.com/health'),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      healthyEnv(points) as any,
+      ctx
+    );
+    expect(res.status).toBe(200);
+    expect(points).toHaveLength(1);
+    expect(points[0].blobs?.[5]).toBe('ok');
+  });
+
+  it('counts a returned 5xx (handler DB failure) as server_error, exactly once', async () => {
+    const points: Point[] = [];
+    // A DB that answers the schema check but throws on any other query.
+    const throwingDb = {
+      prepare: (sql: string) => {
+        if (/user_version|migration|schema/i.test(sql))
+          return { first: async () => ({ v: REQUIRED_DB_MIGRATION }) };
+        throw new Error('boom');
+      },
+    };
+    const res = await worker.fetch(
+      new Request('https://stg.oursharedevents.com/api/v2/events'),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      healthyEnv(points, { DB: throwingDb }) as any,
+      ctx
+    );
+    expect(points).toHaveLength(1);
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(points[0].blobs?.[5]).toBe('server_error');
+  });
+});
