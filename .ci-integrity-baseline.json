@@ -1267,7 +1267,7 @@
   "readUsesOnNewSecret": {
     "direction": "up",
     "reason": "Reads must name OCR_HUB_READ (OSE-1695): may only rise; a deleted read site needs a retired entry.",
-    "total": 40,
+    "total": 42,
     "byFile": {
       ".github/workflows/advanced-security-scan.yml": {
         "count": 2,
@@ -1350,8 +1350,9 @@
         "reason": "Stryker runs the Worker test suite, which imports the pinned hub @ocr/ui (ADR-008)."
       },
       ".github/workflows/oursharedevents-ci.yml": {
-        "count": 11,
+        "count": 12,
         "steps": [
+          "build-release :: Stage pinned hub packages (@ocr/ui required, @ocr/flags) @ .ocr-hub-ref",
           "contract-staging-sub :: Stage pinned hub packages (@ocr/ui required, @ocr/flags) @ .ocr-hub-ref",
           "deploy-production :: Stage pinned hub packages (@ocr/ui required, @ocr/flags) @ .ocr-hub-ref",
           "deploy-staging :: Stage pinned hub packages (@ocr/ui required, @ocr/flags) @ .ocr-hub-ref",
@@ -1421,6 +1422,13 @@
           "load :: Stage pinned hub packages (@ocr/ui required, @ocr/flags) @ .ocr-hub-ref"
         ],
         "reason": "Both jobs install the Worker deps, which need the pinned hub @ocr/ui (ADR-008): bucket-private for the lockfile wrangler that reads the bucket's two privacy settings, load for the Worker's own reader that checks the cut archive before it is uploaded (OSE-2064)."
+      },
+      ".github/workflows/twelve-factor-drift.yml": {
+        "count": 1,
+        "steps": [
+          "drift :: Stage pinned hub packages (@ocr/ui required, @ocr/flags) @ .ocr-hub-ref"
+        ],
+        "reason": "12F-X drift reads D1 migration levels with the Worker's lockfile-pinned wrangler; npm ci of the Worker needs the pinned hub packages (ADR-008). Read token only, no deploy credential."
       },
       ".github/workflows/wcag-audit.yml": {
         "count": 1,

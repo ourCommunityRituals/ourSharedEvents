@@ -200,6 +200,123 @@ permissions:
 
 jobs:
   # ============================================================================
+  # R0 Build release (build once) — twelve-factor V and II (docs/governance/TWELVE-FACTOR.md)
+  # ============================================================================
+  # Bundles the Worker ONCE for this commit. Fails unless the staging and production
+  # bundles are byte-identical (the build may not depend on the environment), unless
+  # every local dependency resolves (12F-II), and unless wrangler's promote command
+  # would upload exactly the built files for both environments. Uploads the bundle
+  # plus release-manifest.json (commit + sha256 of every file) as `worker-release`.
+  # T1 Deploy → Staging and T1 Deploy → Production deploy THAT artifact
+  # (verified, --no-bundle), so production ships the bytes T2–T4 tested.
+  # No Cloudflare credential: a dry run needs none.
+  build-release:
+    name: 'R0 Build release (build once)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The digest is a job output, stored apart from the artifact. The deploy jobs verify the
+    # downloaded artifact against it.
+    outputs:
+      digest: ${{ steps.release.outputs.digest }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          clean: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            workers/oursharedevents/package-lock.json
+
+      - name: Stage pinned hub packages (@ocr/ui required, @ocr/flags) @ .ocr-hub-ref
+        # Required, never continue-on-error: the Worker bundles @ocr/ui and @ocr/signals.
+        shell: bash
+        timeout-minutes: 3
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+          OCR_HUB_READ: ${{ secrets.OCR_HUB_READ }}
+        run: bash scripts/ci-stage-ocr-workspace.sh
+
+      - name: Install worker dependencies
+        run: npm ci --prefer-offline || npm ci
+        working-directory: ${{ env.WORKER_DIR }}
+
+      - name: '12F checks born red (self-tests)'
+        run: |
+          node scripts/ci/release-bundle.mjs --self-test
+          node scripts/ci/deps-resolved.mjs --self-test
+          node scripts/ci/config-literals.mjs --self-test
+          node scripts/ci/release-drift.mjs --self-test
+
+      - name: '12F-II: every local dependency resolves'
+        run: node scripts/ci/deps-resolved.mjs
+
+      - name: '12F-III: no new hard-coded OCR domain in Worker code'
+        run: node scripts/ci/config-literals.mjs
+
+      - name: '12F-V: build once, identical for staging and production'
+        id: release
+        run: node scripts/ci/release-bundle.mjs build --worker-dir "$WORKER_DIR" --out dist/worker-release
+
+      - name: '12F-V: the promote command uploads exactly the built files'
+        run: |
+          for ENV in staging production; do
+            node scripts/ci/release-bundle.mjs promote-check --worker-dir "$WORKER_DIR" --dir dist/worker-release --env "$ENV"
+          done
+
+      - name: '12F-V smoke: the release artifact boots and answers /health'
+        timeout-minutes: 3
+        run: bash scripts/ci/release-smoke.sh dist/worker-release
+
+      - name: Upload the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worker-release
+          path: dist/worker-release/
+          if-no-files-found: error
+          retention-days: 30
+
+  # R0 verify: the deploy jobs' first two steps, run on every pull request too. The deploy jobs
+  # only run on main, so without this the download, the commit check and the digest pin would
+  # first run for real on a staging deploy. Reads only; no credential.
+  build-release-verify:
+    name: 'R0 Release verify (download path)'
+    needs: [build-release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            workers/oursharedevents/package-lock.json
+      - name: 'Download the release (built once in R0)'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: worker-release
+          path: dist/worker-release
+      - name: '12F-V: verify the release as the deploy jobs do'
+        env:
+          RELEASE_DIGEST: ${{ needs.build-release.outputs.digest }}
+        run: node scripts/ci/release-bundle.mjs verify --dir dist/worker-release --expect-sha "$GITHUB_SHA" --expect-digest "$RELEASE_DIGEST"
+
+  # ============================================================================
   # Supersede: is a newer push to main already waiting for the staging lock?
   # ============================================================================
   # Runs on every trigger once S0 and T0 pass, so it asks right before T1 deploys
@@ -213,7 +330,7 @@ jobs:
   supersede:
     name: 'Newer main push waiting?'
     timeout-minutes: 3
-    needs: [security, gate, gate-tests]
+    needs: [security, gate, gate-tests, build-release]
     # Accepted risk: T1 needs this job on every trigger, so if the job itself fails
     # (checkout, runner, timeout) T1 skips, as it already does when S0 or T0 fail on
     # the same steps; the reconciler then goes red. The script's own errors never fail
@@ -1226,7 +1343,7 @@ jobs:
     # .ocr-hub-ref — ADR-008) and @ocr/flags via ci-stage-ocr-workspace.sh,
     # already proven on ubuntu by S0 + the T0 gate. No SBOM step here (that lives in S0).
     runs-on: ubuntu-24.04
-    needs: [supersede, security, gate, gate-tests]
+    needs: [supersede, security, gate, gate-tests, build-release]
     # Opt-in full-pipeline-on-PR: a PR whose HEAD branch is named `full-pipeline/*`
     # runs T1 Deploy→Staging (and therefore the whole T2 Contract → T3 E2E Smoke
     # → T4 Functional fail-fast chain, which cascade on deploy-staging success).
@@ -1441,11 +1558,23 @@ jobs:
           VERSION="stg-${SHORT_SHA}-$(date -u +%Y%m%d)"
           sed -i "s/WORKER_BUILD_VERSION = \"stg-.*\"/WORKER_BUILD_VERSION = \"$VERSION\"/" wrangler.toml
 
+      # 12F-V: deploy the bundle R0 built and this run's staging chain tested, not a rebuild.
+      - name: 'Download the release (built once in R0)'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: worker-release
+          path: dist/worker-release
+
+      - name: '12F-V: verify the release before it ships'
+        env:
+          RELEASE_DIGEST: ${{ needs.build-release.outputs.digest }}
+        run: node scripts/ci/release-bundle.mjs verify --dir dist/worker-release --expect-sha "$GITHUB_SHA" --expect-digest "$RELEASE_DIGEST"
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_OSE }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --env staging
+        run: npx wrangler deploy "$GITHUB_WORKSPACE/dist/worker-release/index.js" --no-bundle --config wrangler.toml --env staging
         working-directory: ${{ env.WORKER_DIR }}
 
       # The deployed script carries every binding wrangler.toml declares. A green
@@ -3277,6 +3406,7 @@ jobs:
         smoke-staging,
         contract-staging,
         functional-staging,
+        build-release,
       ]
     if: |
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
@@ -3486,11 +3616,23 @@ jobs:
           VERSION="prod-${SHORT_SHA}-$(date -u +%Y%m%d)"
           sed -i "s/WORKER_BUILD_VERSION = \"prod-.*\"/WORKER_BUILD_VERSION = \"$VERSION\"/" wrangler.toml
 
+      # 12F-V: deploy the bundle R0 built and this run's staging chain tested, not a rebuild.
+      - name: 'Download the release (built once in R0)'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: worker-release
+          path: dist/worker-release
+
+      - name: '12F-V: verify the release before it ships'
+        env:
+          RELEASE_DIGEST: ${{ needs.build-release.outputs.digest }}
+        run: node scripts/ci/release-bundle.mjs verify --dir dist/worker-release --expect-sha "$GITHUB_SHA" --expect-digest "$RELEASE_DIGEST"
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_OSE }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --env production
+        run: npx wrangler deploy "$GITHUB_WORKSPACE/dist/worker-release/index.js" --no-bundle --config wrangler.toml --env production
         working-directory: ${{ env.WORKER_DIR }}
 
       - name: Wait + Health check
@@ -3663,12 +3805,14 @@ jobs:
     # violation (the failed gate is the real signal). Advisory for now; owner then
     # requires this check in branch protection to make it the enforcement anchor.
     # gate-tests is here so a red T0 test shard explains the skipped local-vetting
-    # and staging tiers; it is an upstream signal, not an expected gate.
+    # and staging tiers; it is an upstream signal, not an expected gate. build-release
+    # (R0) is one too: the deploys need it, so a red R0 explains their skips.
     needs:
       - supersede
       - security
       - gate
       - gate-tests
+      - build-release
       - local-vetting
       - deploy-staging
       - contract-staging

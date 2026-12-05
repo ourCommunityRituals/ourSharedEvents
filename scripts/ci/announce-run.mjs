@@ -45,6 +45,39 @@ export function detailLine(text) {
   return line.length > DETAIL_MAX ? `${line.slice(0, DETAIL_MAX)}…` : line;
 }
 
+export const NEEDS_MATT_LABEL = 'needs-matt';
+const EXCERPT_LINES = 3;
+const EXCERPT_LINE_MAX = 200;
+
+/**
+ * The first error lines of the failing job's log, cleaned by detailLine, so the issue
+ * says why the run is red without anyone opening the log. Best effort: any problem
+ * returns '' and the announcement goes out without it. Never throws.
+ */
+export async function logExcerpt(gh, env) {
+  try {
+    const runId = need(env, 'GITHUB_RUN_ID');
+    const jobs = await gh('GET', `/actions/runs/${runId}/jobs?filter=latest&per_page=100`);
+    if (!ok(jobs) || !jobs.json || !Array.isArray(jobs.json.jobs)) return '';
+    const bad = jobs.json.jobs.find(
+      (j) => j && j.conclusion === 'failure' && Number.isInteger(j.id)
+    );
+    if (!bad) return '';
+    const log = await gh('GET', `/actions/jobs/${bad.id}/logs`);
+    if (!ok(log) || typeof log.text !== 'string') return '';
+    const errors = log.text
+      .split('\n')
+      .map((l) => /##\[error\](.*)$/.exec(l))
+      .filter(Boolean)
+      .map((m) => detailLine(m[1]).slice(0, EXCERPT_LINE_MAX))
+      .filter(Boolean)
+      .slice(0, EXCERPT_LINES);
+    return errors.join(' | ');
+  } catch {
+    return '';
+  }
+}
+
 export const labelFor = (key) => `ci-red:${key}`;
 export const markerFor = (key) => `<!-- announce-run:${key} -->`;
 
@@ -101,7 +134,7 @@ export function github(env, fetchFn) {
     } catch {
       json = null;
     }
-    return { status: res.status, json };
+    return { status: res.status, json, text };
   };
 }
 
@@ -160,7 +193,7 @@ export async function announce(env, deps = {}) {
     return { action: 'closed', number: open.number };
   }
 
-  const detail = detailLine(env.ANNOUNCE_DETAIL);
+  const detail = detailLine(env.ANNOUNCE_DETAIL) || (await logExcerpt(gh, env));
   const redLine = `Red at ${when}: ${url}. Failed: ${v.red.join(', ')} (${jobs}).${
     detail ? `\n\n**Why:** ${detail}` : ''
   }`;
@@ -183,6 +216,10 @@ export async function announce(env, deps = {}) {
   const body = [
     marker,
     `${redLine}${hint}`,
+    '',
+    `**Owner:** ${env.ANNOUNCE_ASSIGNEE && LOGIN_RE.test(env.ANNOUNCE_ASSIGNEE) ? env.ANNOUNCE_ASSIGNEE : 'unassigned (the checks owner picks this up)'}`,
+    '**Fix PR:** none yet. The owner links the draft fix here the same day.',
+    `**Needs a decision from Matt?** The owner adds the label \`${NEEDS_MATT_LABEL}\` and one yes/no sentence. The label clears with this issue on the next green run.`,
     '',
     'This workflow is not part of T1–T4, so main stays green while it is red. This issue stays open, with a comment per red run, and closes itself on the next green run.',
   ].join('\n');
