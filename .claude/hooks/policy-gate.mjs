@@ -1206,6 +1206,19 @@ const NET_API =
 const PS_NET =
   /(Net\.WebClient|System\.Net\.|HttpClient|Send-MailMessage|Start-BitsTransfer|\.Upload(File|String|Data)\b)/i;
 
+// A unit whose first word is a variable. In a POSIX shell that word is the program. PowerShell
+// runs a variable only after the call operator, which the tokenizer drops, so there a lone
+// variable or an assignment is an expression and anything else is read as a call.
+function variableProgram(u) {
+  const first = (u.words[0]?.raw ?? '').replace(/^["']|["']$/g, '');
+  if (!/^\$(\{[^}]+\}|[A-Za-z_][\w:]*|[0-9@*])$/.test(first)) return false;
+  const powershell = PWSH.has(u.via) || (!SH.has(u.via) && tool === 'PowerShell');
+  if (!powershell) return true;
+  if (/^\$(true|false|null)$/i.test(first)) return false;
+  if (u.words.length === 1) return false;
+  return !/^([-+*/%]|\?\?)?=$/.test(u.words[1].raw);
+}
+
 const SHELL_RULES = [
   [
     'wrangler-deploy',
@@ -1690,9 +1703,7 @@ const SHELL_RULES = [
   [
     'variable-program',
     'A command whose program name is a variable cannot be read before it runs, so it cannot be checked.',
-    (u) =>
-      /^["']?\$(\{[A-Za-z_]\w*\}|[A-Za-z_]\w*)["']?$/.test(u.words[0]?.raw ?? '') &&
-      !/^["']?\$(true|false|null)["']?$/i.test(u.words[0].raw),
+    (u) => variableProgram(u),
   ],
 ];
 
