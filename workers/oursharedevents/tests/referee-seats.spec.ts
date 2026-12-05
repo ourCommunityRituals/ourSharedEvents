@@ -343,6 +343,105 @@ describe('the referee scores with the code alone', () => {
     expect(await all(`SELECT * FROM fixture_results`)).toHaveLength(0);
   });
 
+  test('repeated wrong codes from one client are stopped with a 429, and the right code does not get around it', async () => {
+    const id = await league();
+    const r = await seat(id);
+    const code = r.json.code as string;
+    const m = (await matches(code)).json.matches[0].id as string;
+    const guesser = { 'CF-Connecting-IP': '203.0.113.77' };
+    const other = { 'CF-Connecting-IP': '203.0.113.78' };
+    const guess = (headers: Record<string, string>, c: string) =>
+      call('POST', '/api/v2/referee/matches', headers, { code: c });
+
+    // Wrong guesses: every one is the same 404 until the limit, then 429. Never a 200.
+    let firstStop = -1;
+    for (let i = 1; i <= 45; i++) {
+      const res = await guess(guesser, newRefereeCode());
+      if (res.status === 429) {
+        firstStop = i;
+        break;
+      }
+      expect(res.status).toBe(404);
+    }
+    expect(firstStop, 'the limit never tripped in 45 guesses').toBeGreaterThan(1);
+    expect(firstStop).toBeLessThanOrEqual(35);
+
+    // The right code from the stopped client is stopped too, on both calls.
+    expect((await guess(guesser, code)).status).toBe(429);
+    const put = await call('PUT', `/api/v2/referee/fixtures/${m}/result`, guesser, {
+      code,
+      score_a: 1,
+      score_b: 0,
+    });
+    expect(put.status).toBe(429);
+    expect(await all(`SELECT * FROM fixture_results`)).toHaveLength(0);
+
+    // Control: another client is not stopped, and the same code works for it.
+    expect((await guess(other, code)).status).toBe(200);
+  });
+
+  test('hostile scores and bodies get a clean 4xx and write nothing', async () => {
+    const id = await league();
+    const r = await seat(id);
+    const code = r.json.code as string;
+    const m = (await matches(code)).json.matches[0].id as string;
+    // Each call comes from its own address, so the per-client limit is not what is tested here.
+    let n = 0;
+    const put = (body: unknown) =>
+      call(
+        'PUT',
+        `/api/v2/referee/fixtures/${m}/result`,
+        { 'CF-Connecting-IP': `198.51.100.${++n % 250}` },
+        body as Json
+      );
+    const bad: unknown[] = [
+      -1,
+      1000,
+      1.5,
+      '3',
+      '٣',
+      'NaN',
+      null,
+      [],
+      {},
+      true,
+      1e21,
+      9007199254740993,
+    ];
+    for (const v of bad) {
+      for (const side of ['score_a', 'score_b'] as const) {
+        const body: Json = { code, score_a: 2, score_b: 1 };
+        body[side] = v;
+        const res = await put(body);
+        expect(res.status, `${side}=${JSON.stringify(v)}`).toBeGreaterThanOrEqual(400);
+        expect(res.status, `${side}=${JSON.stringify(v)}`).toBeLessThan(500);
+      }
+    }
+    // Wrong shapes of the whole body, and a body over the size limit.
+    for (const body of [null, [], 'text', 7, { code: { a: 1 }, score_a: 1, score_b: 0 }]) {
+      const res = await put(body);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.status).toBeLessThan(500);
+    }
+    const ctx = createExecutionContext();
+    const raw = await route(
+      new Request(`https://ose.test/api/v2/referee/fixtures/${m}/result`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.251' },
+        // Valid JSON with a valid score, padded with spaces: only the size guard can refuse it.
+        body: JSON.stringify({ code, score_a: 2, score_b: 1 }) + ' '.repeat(200_000),
+      }),
+      routerEnv,
+      ctx
+    );
+    await waitOnExecutionContext(ctx);
+    expect(raw.status).toBeGreaterThanOrEqual(400);
+    expect(raw.status).toBeLessThan(500);
+    expect(await all(`SELECT * FROM fixture_results`)).toHaveLength(0);
+    // Control: a clean score from the same seat is taken.
+    expect((await refScore(code, m, 2, 1)).status).toBe(200);
+  });
+
   test('the same rules as the host: no tie when the league has none, nothing in a draft or finished league', async () => {
     const id = await league();
     const r = await seat(id);
