@@ -123,6 +123,22 @@ function recorder(env: RequestMetricsEnv): OseMetrics | null {
 }
 
 /**
+ * The shared validator takes lowercase segments with no leading dot. Our masked
+ * routes can carry both (`/.well-known/jwks.json`, `/sharedReport`), so the
+ * path part is lowercased and a leading dot is dropped; the method stays as is.
+ * A shape the validator still refuses folds to `other` (counted, never dropped).
+ */
+export function metricOp(op: string): string {
+  const i = op.indexOf(' ');
+  if (i < 0) return op;
+  const path = op
+    .slice(i + 1)
+    .toLowerCase()
+    .replace(/\/\.+/g, '/');
+  return `${op.slice(0, i)} ${path}`;
+}
+
+/**
  * Count one request. `op` must already be the masked route pattern from
  * normalizeOperation. Never throws.
  */
@@ -135,7 +151,7 @@ export function recordRequestMetric(
   try {
     const m = recorder(env);
     if (!m) return;
-    m.count('ose_requests', { op, client: brand, outcome: outcomeOf(status) });
+    m.count('ose_requests', { op: metricOp(op), client: brand, outcome: outcomeOf(status) });
   } catch {
     /* telemetry never breaks a request */
   }
