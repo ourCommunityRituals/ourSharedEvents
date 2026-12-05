@@ -1,0 +1,36 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Bridgman, Three Oaks, Shorewood-Tower Hills-Harbert, New Buffalo as one box",
+    "note": "One box around the town outline(s) the product already ships (src/lib/ncr/corridor-geographies.generated.ts), plus about 100 m. Measure only: it sizes the street-map cut for one town; nothing is loaded. A real map recipe would hold cells, not a box (analysis: team/anticipate/town-shaped-maps)."
+  },
+  "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+      [
+        [
+          [
+            -86.766,
+            41.773
+          ],
+          [
+            -86.542,
+            41.773
+          ],
+          [
+            -86.542,
+            41.955
+          ],
+          [
+            -86.766,
+            41.955
+          ],
+          [
+            -86.766,
+            41.773
+          ]
+        ]
+      ]
+    ]
+  }
+}

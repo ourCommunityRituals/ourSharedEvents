@@ -152,6 +152,17 @@ describe('North America is three region archives that between them cover it', ()
     expect(m.regionCovers(read(m.REGIONS.ca), lon, lat)).toBe(false);
   });
 
+  // The town boxes only size a cut (nothing is loaded); each must hold its own town.
+  it.each([
+    ['evergreen-park', -87.702, 41.72],
+    ['oak-lawn', -87.76, 41.71],
+    ['blue-island', -87.68, 41.655],
+    ['sawyer', -86.69, 41.9],
+  ])('the %s box holds its town', (region, lon, lat) => {
+    expect(m.regionCovers(read(m.REGIONS[region]), lon, lat)).toBe(true);
+    expect(m.regionCovers(read(m.REGIONS[region]), -122.33, 47.61)).toBe(false);
+  });
+
   it('Greenland is not in any region file (left out on purpose)', () => {
     for (const file of Object.values(m.REGIONS)) {
       expect(m.regionCovers(read(file), -51.72, 64.18), `Nuuk in ${file}`).toBe(false);

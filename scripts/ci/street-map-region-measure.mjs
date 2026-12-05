@@ -33,6 +33,11 @@ export const REGIONS = Object.freeze({
   us: 'docs/runbooks/street-map-us-region.geojson',
   ca: 'docs/runbooks/street-map-ca-region.geojson',
   mx: 'docs/runbooks/street-map-mx-region.geojson',
+  // Town-sized boxes, measured only (a dry run sizes one town's cut; nothing is loaded).
+  'evergreen-park': 'docs/runbooks/street-map-evergreen-park-region.geojson',
+  'oak-lawn': 'docs/runbooks/street-map-oak-lawn-region.geojson',
+  'blue-island': 'docs/runbooks/street-map-blue-island-region.geojson',
+  sawyer: 'docs/runbooks/street-map-sawyer-region.geojson',
 });
 
 /** The Protomaps build the load workflow names, or undefined. */
