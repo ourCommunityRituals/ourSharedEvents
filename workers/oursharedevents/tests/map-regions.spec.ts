@@ -23,6 +23,7 @@ import {
   groupAreas,
   groupForTaps,
   inRegion,
+  attendeeMapAreas,
   renderAttendeeMap,
   type AttendeeMapItem,
 } from '../src/lib/attendee-map';
@@ -276,12 +277,46 @@ describe('groupForTaps picks what can be tapped', () => {
     expect(shown.every((a) => getResolution(a.cell) === 5)).toBe(true);
   });
 
-  test('more areas than the map can hold, even grouped: the busiest areas, as before', () => {
+  // @born-red grouping, visible overflow and readiness | method: original slice-to-60 fallback and a cap-before-readiness fault | date: 2026-12-03
+  test('more areas than the map can hold, even grouped: none are lost', () => {
     const many = Array.from({ length: 70 }, (_, i) =>
       latLngToCell(-60 + (i % 10) * 13, -170 + Math.floor(i / 10) * 50, 7)
     );
     const shown = groupForTaps(asAreas(many), 'en', regionHref);
-    expect(shown.map((a) => a.cell)).toEqual(many.slice(0, MAX_MAP_AREAS));
+    expect(shown.flatMap((a) => a.events)).toHaveLength(many.length);
+    expect(shown.every((a) => getResolution(a.cell) === REGION_MIN_RES)).toBe(true);
+  });
+
+  test('overflow remains reachable in the visible legend without exceeding the SVG cap', () => {
+    const items = Array.from({ length: 70 }, (_, i) =>
+      eventAt(i, -60 + (i % 10) * 13, -170 + Math.floor(i / 10) * 50)
+    );
+    const map = landing(items);
+    expect(count(map.html, 'amap-area')).toBeLessThanOrEqual(MAX_MAP_AREAS);
+    expect(count(map.html, 'amap-legend-area')).toBe(70);
+    expect(map.html).not.toContain('amap-quiet');
+    expect(map.count).toBe(60);
+    expect(map.html).toContain('The map shows only some areas. The list includes the rest.');
+    for (const item of items) expect(map.html).toContain(`/events/${item.id}`);
+  });
+
+  test('an ungrouped map also retains overflow in its visible legend', () => {
+    const items = Array.from({ length: 70 }, (_, i) =>
+      eventAt(i, -60 + (i % 10) * 13, -170 + Math.floor(i / 10) * 50)
+    );
+    const map = renderAttendeeMap(items, { now: NOW, area: { count: 70, min: 1 } });
+    expect(count(map.html, 'amap-area')).toBe(MAX_MAP_AREAS);
+    expect(count(map.html, 'amap-legend-area')).toBe(70);
+    expect(map.html).toContain('The map shows only some areas. The list includes the rest.');
+  });
+
+  test('readiness is applied before the cap so a latched area is not discarded', () => {
+    const items = Array.from({ length: 70 }, (_, i) =>
+      eventAt(i, -60 + (i % 10) * 13, -170 + Math.floor(i / 10) * 50)
+    );
+    const last = attendeeMapAreas(items, new Date(NOW), 'en', Infinity).areas.at(-1)!;
+    const map = renderAttendeeMap(items, { now: NOW, latched: new Set([last.cell]) });
+    expect(map.areas.map((a) => a.cell)).toEqual([last.cell]);
   });
 
   test('a map nothing on which can be tapped shows its list', () => {

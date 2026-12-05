@@ -19,6 +19,7 @@ import { cellToLatLng, latLngToCell } from 'h3-js';
 import { renderLandingArea, NEAR_MILES, type LandingAreaItem } from '../src/lib/landing-area';
 import { AREA_TABS_SCRIPT } from '../src/lib/area-tabs-script';
 import { AREA_TABS_STYLE } from '../src/lib/area-tabs-style';
+import { mapFilterEvents, mapFilterRules } from '../src/lib/map-filter';
 import { cellsKey } from '../src/lib/street-map';
 
 const NOW = Date.parse('2026-11-18T12:00:00Z');
@@ -104,6 +105,115 @@ const fake = (over: Partial<Fake> = {}): Fake => ({
   at: cellToLatLng(CHICAGO),
   pending: null,
   ...over,
+});
+
+// @born-red intersection and panel overflow | method: ran against the original union-based renderer and 12-card cap | date: 2026-12-03
+describe('map filters match one event across every selected facet', () => {
+  const rows = Array.from({ length: 14 }, (_, i): LandingAreaItem => ({
+    id: `filter${i}`,
+    name: `Filter event ${i}`,
+    startDateISO: inDays(i < 8 ? 2 : 20),
+    phase: 'pre_event',
+    h3_res7: CHICAGO,
+    h3_res9: latLngToCell(41.8781, -87.6298, 9),
+    location: 'Venue',
+    event_type_id: i >= 4 && i < 8 ? 'biz' : 'art',
+    event_format: i < 4 ? 'one_time' : 'league',
+  }));
+  const categories = new Map([
+    ['art', { code: 'ART', name: 'Art', order: 0 }],
+    ['biz', { code: 'BIZ', name: 'Business', order: 1 }],
+  ]);
+  const areaRows = rows.map((row, i) =>
+    i >= 4 && i < 8 ? row : { ...row, h3_res9: null, location: '' }
+  );
+  const choose = (doc: Document, id: string) => {
+    const radio = doc.getElementById(id) as HTMLInputElement;
+    radio.checked = true;
+    radio.dispatchEvent(new doc.defaultView!.Event('change', { bubbles: true }));
+    // jsdom caches computed styles across checked-state changes; refresh its
+    // stylesheet so each assertion observes the current radio state.
+    for (const style of doc.querySelectorAll('style')) style.textContent = style.textContent;
+  };
+  const isFiltered = (el: Element) =>
+    el.ownerDocument.defaultView!.getComputedStyle(el).display === 'none';
+
+  it('combines all five facets, even when each one occurs in a different event', () => {
+    const groups = [
+      ['when-week', 'when-next-90'],
+      ['cat-art', 'cat-biz'],
+      ['format-league', 'format-one-time'],
+      ['modality-online', 'modality-inperson'],
+      ['daylight'],
+    ];
+    const events = [
+      ['when-week', 'cat-art', 'format-league', 'modality-inperson', 'daylight'],
+      ['when-week', 'cat-biz', 'format-league', 'modality-online', 'daylight'],
+      ['when-week', 'cat-art', 'format-one-time', 'modality-online', 'daylight'],
+      ['when-next-90', 'cat-art', 'format-league', 'modality-online', 'daylight'],
+    ];
+    const radios = groups
+      .flatMap((group, i) =>
+        group.map(
+          (value) => `<input type="radio" name="g${i}" id="${value}" data-map-filter="${value}">`
+        )
+      )
+      .join('');
+    const { doc, dom } = open(
+      `${radios}<style>${mapFilterRules(groups)}</style><div class="area"><div id="aggregate"${mapFilterEvents(events)}></div></div>`,
+      null
+    );
+    for (const id of ['when-week', 'cat-art', 'format-league', 'modality-online', 'daylight'])
+      choose(doc, id);
+    const aggregate = doc.getElementById('aggregate')!;
+    expect(isFiltered(aggregate)).toBe(true);
+    choose(doc, 'modality-inperson');
+    expect(isFiltered(aggregate)).toBe(false);
+    dom.window.close();
+  });
+
+  it('updates areas, legend rows and the remainder together, and restores them on reset', () => {
+    const html = renderLandingArea(areaRows, { now: NOW, zoomHref: (c) => `/?area=${c}` }).html;
+    const { doc, dom } = open(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ''), null);
+    choose(doc, 'win-week');
+    choose(doc, 'fmt-league');
+    const targets = ['amap-area', 'amap-legend-area', 'amap-legend-rest'].map((id) =>
+      doc.querySelector(`[data-testid="${id}"]`)!
+    );
+    expect(targets.every(isFiltered)).toBe(false);
+    choose(doc, 'mod-online');
+    expect(targets.every(isFiltered)).toBe(true);
+    choose(doc, 'fmt-all');
+    expect(targets.slice(0, 2).some(isFiltered)).toBe(false);
+    dom.window.close();
+  });
+
+  it('updates zoom dots and panels using all events, including beyond the panel card cap', () => {
+    const html = renderLandingArea(rows, {
+      now: NOW,
+      typeCategories: categories,
+      zoom: { cell: CHICAGO, backHref: '/' },
+      streets: layer([CHICAGO]),
+    }).html;
+    const { doc, dom } = open(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ''), null);
+    choose(doc, 'win-week');
+    choose(doc, 'fmt-league');
+    const dot = doc.querySelector('[data-testid="amap-dot"]')!;
+    const panel = doc.querySelector('[data-testid="amap-panel"]')!;
+    expect(isFiltered(dot)).toBe(false);
+    choose(doc, 'cat-art');
+    expect(isFiltered(dot)).toBe(true);
+    expect(isFiltered(panel)).toBe(true);
+    choose(doc, 'fmt-all');
+    expect(isFiltered(dot)).toBe(false);
+    expect(isFiltered(panel)).toBe(false);
+    choose(doc, 'win-next-90');
+    choose(doc, 'fmt-league');
+    expect(isFiltered(dot)).toBe(false);
+    expect(isFiltered(panel)).toBe(false);
+    expect(panel.querySelector('a[href="/events/filter13"]')).not.toBeNull();
+    dom.window.close();
+  });
 });
 const key = (win: Window, el: Element, k: string) =>
   el.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true }));

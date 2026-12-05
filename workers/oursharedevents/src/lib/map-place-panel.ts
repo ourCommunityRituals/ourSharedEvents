@@ -20,6 +20,7 @@
  * Colours come from tokens only (map-panel-style.ts, event-list.ts).
  */
 import { escapeHtml } from './html-escape.js';
+import { mapFilterEvents } from './map-filter.js';
 import { eventFormPath, eventPagePath } from './canonical.js';
 import { renderEventCard, type EventListItem } from './event-list.js';
 import { fmt, fmtCount, msg, type MessageKey } from './i18n/catalog.js';
@@ -29,7 +30,7 @@ import { eventShareUrl, renderShareButton, shareScript } from './share-button.js
 import type { PlaceLinks } from './map-place-links.js';
 import { directionsUrls } from './geo-link.js';
 
-/** Cards one panel shows before pointing at the full list. */
+/** Cards one panel shows before placing the rest in a disclosure. */
 export const PANEL_CARD_MAX = 12;
 
 /** What a panel needs to know about one event (the public projection). */
@@ -186,25 +187,31 @@ export function renderPlacePanel(p: PanelPlace, total: number, opts: PanelOption
   const lang = opts.lang ?? DEFAULT_LANG;
   const shown = p.events.slice(0, PANEL_CARD_MAX);
   const more = p.events.length - shown.length;
-  const cards = shown
-    .map((e) =>
-      renderEventCard(
-        { ...e, venue: venueOf(e) },
-        {
-          variant: 'panel',
-          extraClasses: ['amap-f', ...(e.classes ?? [])],
-          sponsorTitle: opts.sponsorTitles?.get(str(e.id)),
-          actions: panelActions(e, opts),
-          lang,
-        }
+  const cardsFor = (events: PanelEvent[]) =>
+    events
+      .map((e) =>
+        renderEventCard(
+          { ...e, venue: venueOf(e) },
+          {
+            variant: 'panel',
+            extraClasses: ['amap-f', ...(e.classes ?? [])],
+            sponsorTitle: opts.sponsorTitles?.get(str(e.id)),
+            actions: panelActions(e, opts),
+            lang,
+          }
+        )
       )
-    )
-    .join('');
-  const rest = more > 0 ? `<p class="amap-pm">${fmt(lang, 'map.morePlace', { n: more })}</p>` : '';
+      .join('');
+  const cards = cardsFor(shown);
+  const remaining = p.events.slice(PANEL_CARD_MAX);
+  const rest =
+    more > 0
+      ? `<details class="amap-pm amap-f ${escapeHtml(placeClasses({ ...p, events: remaining }))}"${mapFilterEvents(remaining.map((e) => e.classes ?? []))}><summary>${fmt(lang, 'map.morePlace', { n: more })}</summary>${cardsFor(remaining)}</details>`
+      : '';
   const cls = `amap-p amap-f ${placeClasses(p)}`.trim();
   return (
     `<span class="amap-t" id="amap-dot-${p.n}"></span>` +
-    `<section class="${escapeHtml(cls)}" aria-labelledby="amap-ph-${p.n}" data-testid="amap-panel" data-n="${p.n}">` +
+    `<section class="${escapeHtml(cls)}" aria-labelledby="amap-ph-${p.n}" data-testid="amap-panel" data-n="${p.n}"${mapFilterEvents(p.events.map((e) => e.classes ?? []))}>` +
     `<h2 class="amap-ph" id="amap-ph-${p.n}">${panelTitle(p, lang)}</h2>` +
     `<p class="amap-pm" data-testid="amap-panel-meta">${panelMeta(p, lang)}</p>` +
     panelNav(p, total, lang) +

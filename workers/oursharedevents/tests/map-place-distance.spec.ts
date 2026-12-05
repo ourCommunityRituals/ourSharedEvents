@@ -263,8 +263,8 @@ describe('zoomed in, the distance is to each place, not the area (OSE-2198)', ()
     for (const id of ['e1', 'e2a', 'e2b', 'e3']) expect(cardDist(doc, id)).not.toContain('about');
   });
 
-  it('an event its place\'s panel does not name (past the first 12) is tied to no place and says "about"', () => {
-    // Thirteen events on place 2's block: its panel shows twelve and says one more.
+  it('an event beyond the first 12 is named in the disclosure and measured to its place', () => {
+    // Thirteen events on place 2's block: the last is in its disclosure.
     const many = [
       ...rows(),
       ...Array.from({ length: 11 }, (_, i) => row(`e2x${i}`, P2, 'A hall', 8 + i)),
@@ -274,17 +274,17 @@ describe('zoomed in, the distance is to each place, not the area (OSE-2198)', ()
       streets: layer,
       zoom: { cell: AREA, backHref: '/' },
     }).html;
-    const last = 'e2x10'; // the latest of the thirteen, so the one the panel leaves out
+    const last = 'e2x10';
     const map = html.slice(
       html.indexOf('data-testid="amap-wrap"'),
       html.indexOf('data-testid="area-list"')
     );
     expect(map).toContain('data-event-id="e2x9"');
-    expect(map).not.toContain(last);
+    expect(map).toContain(`data-event-id="${last}"`);
     const { doc, locate } = open(html, STAND);
     locate();
     expect(cardDist(doc, 'e2x9')).toBe(` · ${fmt(miles(STAND, centre(block(P2))))} mi from you`);
-    expect(cardDist(doc, last)).toBe(` · about ${fmt(miles(STAND, centre(AREA)))} mi from you`);
+    expect(cardDist(doc, last)).toBe(` · ${fmt(miles(STAND, centre(block(P2))))} mi from you`);
   });
 
   it('the words are in the page language', () => {

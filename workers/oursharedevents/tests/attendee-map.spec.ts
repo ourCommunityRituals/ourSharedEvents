@@ -845,12 +845,12 @@ describe('attendee map | the grade of 2026-11-17, at the edges', () => {
     );
     expect(html).toContain(`<g class="amap-f" data-testid="amap-area" data-cell="${BEV7}"`);
     expect(html).toContain(
-      '<li value="1" class="amap-f when-week modality-online when-month" data-testid="amap-legend-area"><strong>2 events:</strong> ' +
+      '<li value="1" class="amap-f when-week modality-online when-month" data-testid="amap-legend-area" data-amap-combos="when-week|modality-online"><strong>2 events:</strong> ' +
         '<span class="amap-f when-week modality-online"><a href="/events/e1" data-testid="amap-event">Event 1</a></span> ' +
         '<span class="amap-f when-month">&middot; <a href="/events/e2" data-testid="amap-event">Event 2</a></span></li>'
     );
     expect(html).toContain(
-      '<li value="2" class="amap-f" data-testid="amap-legend-area"><strong>1 event:</strong> <span class="amap-f"><a href="/events/e3" data-testid="amap-event">Event 3</a></span></li>'
+      '<li value="2" class="amap-f" data-testid="amap-legend-area" data-amap-combos=""><strong>1 event:</strong> <span class="amap-f"><a href="/events/e3" data-testid="amap-event">Event 3</a></span></li>'
     );
     expect(html).toContain('The filters above narrow the map and the list.');
     // Without them (every other surface): plain, as before.

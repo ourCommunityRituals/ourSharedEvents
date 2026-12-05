@@ -83,9 +83,9 @@ async function seedEvent(opts: {
       opts.isPublished ?? 1,
       'Eagles Bowl',
       opts.description ?? 'Bring friends.',
-      opts.startDate ?? startIso,
-      opts.endDate ?? endIso,
-      opts.timezone ?? 'America/Chicago',
+      opts.startDate === undefined ? startIso : opts.startDate,
+      opts.endDate === undefined ? endIso : opts.endDate,
+      opts.timezone === undefined ? 'America/Chicago' : opts.timezone,
       opts.startsAt ?? null
     )
     .run();
@@ -103,6 +103,42 @@ async function seedShortlink(eventId: string, code = 'AbC123', clicks = 0): Prom
 
 beforeAll(async () => {
   await applyMigrations();
+});
+
+describe('calendar event seed defaults', () => {
+  test('omitted dates and timezone use defaults, while explicit nulls are retained', async () => {
+    const defaultsId = 'evt_calendar_seed_defaults';
+    const nullsId = 'evt_calendar_seed_nulls';
+    await seedEvent({ id: defaultsId });
+    await seedEvent({
+      id: nullsId,
+      startDate: null,
+      endDate: null,
+      timezone: null,
+      startsAt: null,
+    });
+    const db = (env as unknown as TestEnv).DB;
+    const getDates = (id: string) =>
+      db
+        .prepare('SELECT start_date, end_date, timezone, starts_at FROM events WHERE id = ?')
+        .bind(id)
+        .first();
+    expect(await getDates(defaultsId)).toEqual({
+      start_date: startIso,
+      end_date: endIso,
+      timezone: 'America/Chicago',
+      starts_at: null,
+    });
+    expect(await getDates(nullsId)).toEqual({
+      start_date: null,
+      end_date: null,
+      timezone: null,
+      starts_at: null,
+    });
+    const res = await SELF.fetch(`https://t.test/events/${nullsId}/calendar.ics`);
+    expect(res.status).toBe(409);
+    expect(await res.text()).toContain('EVENT_TIME_MISSING');
+  });
 });
 
 describe('OSE-1358 public event calendar action', () => {
@@ -140,6 +176,21 @@ describe('OSE-1358 public event calendar action', () => {
     expect(html).toContain(`href="/events/${eventId}/calendar.ics"`);
     // never-who: the calendar link carries no scan-ingest path or tracking params.
     expect(html).not.toContain('utm_');
+  });
+
+  test('a date-only event offers its calendar day as an all-day Google link', async () => {
+    const eventId = 'evt_calendar_date_only_google';
+    const date = startIso.slice(0, 10);
+    const nextDay = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await seedEvent({ id: eventId, startDate: date, endDate: date, startsAt: null });
+
+    const res = await SELF.fetch(`https://t.test/events/${eventId}`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain(
+      `dates=${date.replace(/-/g, '')}/${nextDay.replace(/-/g, '')}`
+    );
   });
 });
 
@@ -270,12 +321,37 @@ describe('OSE-1313 calendar prefers the canonical UTC start instant', () => {
 
   test('a date-only event (no starts_at) keeps the prior start_date behaviour', async () => {
     const eventId = 'evt_ose1313_calendar_date_only';
-    await seedEvent({ id: eventId, startsAt: null });
+    await seedEvent({
+      id: eventId,
+      startDate: '2026-10-24',
+      endDate: '2026-10-24',
+      startsAt: null,
+    });
     await seedShortlink(eventId, 'Tz13B1');
 
     const res = await SELF.fetch(`https://t.test/events/${eventId}/calendar.ics`);
+    expect(res.status).toBe(200);
     const body = await res.text();
-    expect(body).toContain(`DTSTART;TZID=America/Chicago:${chicagoLocal(DEFAULT_START)}`);
+    expect(body).toContain('DTSTART;TZID=America/Chicago:20261023T190000');
+    expect(body).toContain('DTEND;TZID=America/Chicago:20261023T200000');
+  });
+
+  test('a date-only event without timezone uses UTC and a one-hour end', async () => {
+    const eventId = 'evt_ose1313_calendar_date_only_utc';
+    await seedEvent({
+      id: eventId,
+      startDate: '2026-10-24',
+      endDate: null,
+      timezone: null,
+      startsAt: null,
+    });
+    await seedShortlink(eventId, 'Tz13D1');
+
+    const res = await SELF.fetch(`https://t.test/events/${eventId}/calendar.ics`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain('DTSTART:20261024T000000Z');
+    expect(body).toContain('DTEND:20261024T010000Z');
   });
 });
 

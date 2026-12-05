@@ -709,7 +709,9 @@ describe('the attendee-map grade: phone filters, the search on /map, filters on 
     expect(html).toContain(
       '#mod-online:checked ~ .area .event-card:not(.modality-online),#mod-online:checked ~ .area .amap-f:not(.modality-online){display:none}'
     );
-    expect(html).toMatch(/<li value="\d+" class="amap-f [^"]*" data-testid="amap-legend-area">/);
+    expect(html).toMatch(
+      /<li value="\d+" class="amap-f [^"]*" data-testid="amap-legend-area" data-amap-combos="[^"]*">/
+    );
     expect(html).toMatch(/<span class="amap-f [^"]*">(&middot; )?<a href="\/events\/p\d"/);
     expect(html).toContain('The filters above narrow the map and the list.');
   });
@@ -751,7 +753,9 @@ describe('home before dark (owner, 2026-11-18, for attendees aged 55 to 75)', ()
     expect(html).toContain(
       '#day-light:checked ~ .area .event-card:not(.daylight),#day-light:checked ~ .area .amap-f:not(.daylight){display:none}'
     );
-    expect(html).toContain('<input type="radio" name="day" id="day-light" class="toggle-radio" />');
+    expect(html).toContain(
+      '<input type="radio" name="day" id="day-light" class="toggle-radio" data-map-filter="daylight" />'
+    );
     expect(html).toContain(
       "#day-all:checked ~ .toggles label[for='day-all']{background:var(--accent)"
     );

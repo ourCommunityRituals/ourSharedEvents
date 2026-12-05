@@ -46,9 +46,13 @@ function api({ issues = [], failOn = {} } = {}) {
     }
     if (route === 'GET /issues') {
       const label = u.searchParams.get('labels');
+      const page = Number(u.searchParams.get('page') || 1);
+      const perPage = Number(u.searchParams.get('per_page') || 30);
       return reply(
         200,
-        issues.filter((i) => i.state === 'open' && i.labels.includes(label))
+        issues
+          .filter((i) => i.state === 'open' && i.labels.includes(label))
+          .slice((page - 1) * perPage, page * perPage)
       );
     }
     if (route === 'POST /labels') return reply(201, { name: body.name });
@@ -165,6 +169,57 @@ describe('announce', () => {
     expect(r.action).toBe('opened');
   });
 
+  test.each(['red', 'green'])('a %s run finds the marked issue on a later page', async (state) => {
+    const label = a.labelFor('stock-data-stg');
+    const issues = Array.from({ length: 100 }, (_, i) => ({
+      number: i + 1,
+      state: 'open',
+      body: i === 0 ? a.markerFor('stock-data-stg') : 'unrelated',
+      ...(i === 0 ? { pull_request: {} } : {}),
+      labels: [label],
+    }));
+    issues.push({
+      number: 101,
+      state: 'open',
+      body: a.markerFor('stock-data-stg'),
+      labels: [label],
+    });
+    const gh = api({ issues });
+    const r = await go(state === 'red' ? RED : GREEN, gh);
+    expect(r).toEqual({ action: state === 'red' ? 'commented' : 'closed', number: 101 });
+    expect(gh.calls.filter((c) => c.route === 'GET /issues')).toHaveLength(2);
+    expect(gh.calls.some((c) => c.route === 'POST /issues')).toBe(false);
+  });
+
+  test.each(['red', 'green'])('a later issue page failure aborts a %s run', async (state) => {
+    const issues = Array.from({ length: 100 }, (_, i) => ({
+      number: i + 1,
+      state: 'open',
+      body: 'unrelated',
+      labels: [a.labelFor('stock-data-stg')],
+    }));
+    const gh = api({ issues });
+    const fetch = async (url, init) =>
+      new URL(url).searchParams.get('page') === '2'
+        ? { status: 503, text: async () => '' }
+        : gh.fetch(url, init);
+    await expect(
+      a.announce(state === 'red' ? RED : GREEN, { fetch, write: () => {} })
+    ).rejects.toThrow(/HTTP 503/);
+    expect(gh.calls.every((c) => c.route === 'GET /issues')).toBe(true);
+  });
+
+  test('an exact full page without a match is followed by an empty page', async () => {
+    const issues = Array.from({ length: 100 }, (_, i) => ({
+      number: i + 1,
+      state: 'open',
+      body: 'unrelated',
+      labels: [a.labelFor('stock-data-stg')],
+    }));
+    const gh = api({ issues });
+    expect((await go(GREEN, gh)).action).toBe('none');
+    expect(gh.calls.filter((c) => c.route === 'GET /issues')).toHaveLength(2);
+  });
   test('an assignee the repo refuses still opens the issue, without one', async () => {
     const gh = api({ failOn: { 'POST /issues': 422, onlyWithAssignee: true } });
     const r = await go({ ...RED, ANNOUNCE_ASSIGNEE: 'not-a-collaborator' }, gh);

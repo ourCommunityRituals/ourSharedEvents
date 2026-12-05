@@ -54,10 +54,10 @@
 //
 // THE LANDING'S FILTERS NARROW THE HEXAGONS TOO (the grade of 2026-11-17).
 // Each hexagon, legend row and event link carries the window, type and
-// modality classes of its events (`filterClasses`), and the landing's own
-// CSS-only hide rules (lib/landing-area.ts, `.amap-f`) hide a hexagon when none
-// of its events match, as they hide a zoomed dot. Still no JS. A hexagon's
-// number, shading and count stay those of every event in it.
+// modality classes of its events (`filterClasses`). The landing's CSS filters
+// individual events and checks each aggregate against every selected filter on
+// the same event (lib/map-filter.ts). A hexagon's number, shading and count
+// stay those of every event in it.
 //
 // ZOOMED IN ON ONE AREA (owner, 2026-11-09). On the landing each hexagon links
 // to `?area=<cell>`, which draws that one res-7 area over the street map with a
@@ -70,8 +70,8 @@
 // missing kind is drawn as a block. Dots nearer than two touch targets are one
 // place, so every dot can be tapped. Every dot opens its place panel under the
 // map (lib/map-place-panel.ts). Dots carry the same type, window and modality
-// classes as the cards, so the landing's pills filter them too, still with no
-// JS. The dot's place is the event's res-9 cell (`h3_res9`: the stored cell,
+// classes as the cards, so the landing's pills filter them too. The dot's
+// place is the event's res-9 cell (`h3_res9`: the stored cell,
 // else the one the server derives from the stored point; lib/landing-area.ts
 // blockOf), passed in by the landing beside the projected event, never in the
 // public JSON; this module reads no event coordinate at all (OSE-2197, owner
@@ -106,6 +106,7 @@ import {
   isInForwardWindow,
 } from './corridor-readiness.js';
 import { escapeHtml } from './html-escape.js';
+import { mapFilterEvents } from './map-filter.js';
 import { fmt, fmtCount, msg } from './i18n/catalog.js';
 import { DEFAULT_LANG, type Lang } from './i18n/languages.js';
 import { withLangPrefix } from './i18n/path-prefix.js';
@@ -578,7 +579,7 @@ function svgFor(
         : '';
       // The same words for the map's own tooltip (lib/map-tip-script.ts), which
       // keeps clear of the pointer and shows on a press and hold on a phone.
-      return `<g${areaClassAttr(a, filterClasses)} data-testid="amap-area" data-cell="${a.cell}" data-count="${k}"${where} data-tip="${escapeHtml(label)}">${inner}</g>`;
+      return `<g${areaClassAttr(a, filterClasses)} data-testid="amap-area" data-cell="${a.cell}" data-count="${k}"${where} data-tip="${escapeHtml(label)}"${areaEventsAttr(a, filterClasses)}>${inner}</g>`;
     })
     .join('');
   const cut = tall ? ' preserveAspectRatio="xMidYMid slice"' : '';
@@ -642,6 +643,10 @@ function areaClasses(a: AttendeeMapArea, filterClasses: FilterClasses): string {
 /** ` class="amap-f …"` on the landing, nothing anywhere else. */
 function areaClassAttr(a: AttendeeMapArea, filterClasses?: FilterClasses): string {
   return filterClasses ? ` class="${escapeHtml(areaClasses(a, filterClasses))}"` : '';
+}
+
+function areaEventsAttr(a: AttendeeMapArea, filterClasses?: FilterClasses): string {
+  return filterClasses ? mapFilterEvents(a.events.map((e) => filterClasses.get(e.id) ?? [])) : '';
 }
 
 /** Half the height of a hexagon's number, and the band its name is set in, in map units. */
@@ -786,7 +791,7 @@ function legendFor(
       const links = filterClasses
         ? a.events.slice(0, LEGEND_SHOW).map(one).join(' ') +
           (a.events.length > LEGEND_SHOW
-            ? ` <details class="deeper-dive ${escapeHtml(areaClasses({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses))}" data-testid="amap-legend-rest"><summary>${msg(lang, 'area.more')}</summary>${a.events
+            ? ` <details class="deeper-dive ${escapeHtml(areaClasses({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses))}" data-testid="amap-legend-rest"${areaEventsAttr({ ...a, events: a.events.slice(LEGEND_SHOW) }, filterClasses)}><summary>${msg(lang, 'area.more')}</summary>${a.events
                 .slice(LEGEND_SHOW)
                 .map((e, i) => one(e, LEGEND_SHOW + i))
                 .join(' ')}</details>`
@@ -799,7 +804,7 @@ function legendFor(
       const zoom = zoomHref
         ? ` <a class="amap-zoom" href="${escapeHtml(zoomHref(a.cell))}" data-testid="amap-zoom">${msg(lang, 'map.zoomIn')}</a>`
         : '';
-      return `<li value="${a.n}"${areaClassAttr(a, filterClasses)} data-testid="amap-legend-area"${pan ? ` data-area="${a.cell}"` : ''}><strong>${place}${eventCount(k, lang)}:</strong> ${links}${zoom}</li>`;
+      return `<li value="${a.n}"${areaClassAttr(a, filterClasses)} data-testid="amap-legend-area"${pan ? ` data-area="${a.cell}"` : ''}${areaEventsAttr(a, filterClasses)}><strong>${place}${eventCount(k, lang)}:</strong> ${links}${zoom}</li>`;
     })
     .join('');
   const cls = quiet ? `amap-legend ${MAP_LIST_HIDDEN_CLASS}` : 'amap-legend';
@@ -926,7 +931,7 @@ function zoomSvg(cell: string, dots: MapDot[], lang: Lang, streets: string, name
       // The place's own point (its res-9 cell's centre, the point it is drawn at),
       // for the distance the map's script works out on the phone.
       return (
-        `<a href="${dotHref(d)}" class="${escapeHtml(cls)}" data-testid="amap-dot" data-exact="${d.exact ? 1 : 0}" data-count="${d.events.length}" data-ll="${cellPoint(d.cell)}" data-tip="${escapeHtml(title)}">` +
+        `<a href="${dotHref(d)}" class="${escapeHtml(cls)}" data-testid="amap-dot" data-exact="${d.exact ? 1 : 0}" data-count="${d.events.length}" data-ll="${cellPoint(d.cell)}" data-tip="${escapeHtml(title)}"${mapFilterEvents(d.events.map((e) => e.classes))}>` +
         `<title>${escapeHtml(title)}</title>` +
         `<circle class="amap-hit" cx="${fx(x)}" cy="${fx(y)}" r="${DOT_HIT_R}" fill-opacity="0"/>` +
         `<circle class="amap-dot" cx="${fx(x)}" cy="${fx(y)}" r="${DOT_R}"/>` +
@@ -1059,6 +1064,7 @@ export function inRegion(areas: readonly AttendeeMapArea[], region: string): Att
  * the finest grouping whose regions are (a region is the parent cell of its
  * areas, so the grid stays H3 and coarser than an area, never finer). When no
  * grouping gets there, the coarsest one, and the list under the map shows.
+ * The caller caps SVG shapes but retains every group in the visible list.
  */
 export function groupForTaps(
   areas: AttendeeMapArea[],
@@ -1078,7 +1084,7 @@ export function groupForTaps(
     if (tappable(groups)) return groups;
     coarsest = groups;
   }
-  return coarsest && coarsest.length <= MAX_MAP_AREAS ? coarsest : areas.slice(0, MAX_MAP_AREAS);
+  return coarsest ?? areas;
 }
 
 /** Inside a region: which one, and the way back to all of them. */
@@ -1132,7 +1138,7 @@ export function renderAttendeeMap(
     origin?: string | null;
     /**
      * The landing: each event's filter classes, so its pills hide the hexagons,
-     * legend rows and links whose events none match (CSS only).
+     * legend rows and links whose events none match.
      */
     filterClasses?: FilterClasses;
   }
@@ -1148,7 +1154,7 @@ export function renderAttendeeMap(
   const latched = opts?.latched ?? new Set<string>();
   const regionHref = opts?.zoomHref ? opts.regionHref : undefined;
   // Grouping needs every area: it draws regions, not the busiest 60.
-  const every = attendeeMapAreas(items, now, lang, regionHref ? Infinity : MAX_MAP_AREAS).areas;
+  const every = attendeeMapAreas(items, now, lang, Infinity).areas;
   const region = regionHref ? opts?.region : undefined;
   const all = region ? inRegion(every, region.cell) : every;
   // A region was asked for by a tap, so the area gate does not apply to it.
@@ -1164,15 +1170,16 @@ export function renderAttendeeMap(
         ? all
         : all.filter((a) => a.events.length >= CORRIDOR_READY_MIN_EVENTS || latched.has(a.cell))
   ).map((a, i) => ({ ...a, n: i + 1 }));
-  const count = drawn.reduce((s, a) => s + a.events.length, 0);
   // An area opens zoomed in; a region shows its own areas.
   const linkTo =
     opts?.zoomHref &&
     ((cell: string) =>
       regionHref && getResolution(cell) < CORRIDOR_RES ? regionHref(cell) : opts.zoomHref!(cell));
-  const shapes = regionHref
+  const listed = regionHref
     ? groupForTaps(drawn, lang, linkTo!, region ? getResolution(region.cell) : undefined)
     : drawn;
+  const shapes = listed.slice(0, MAX_MAP_AREAS);
+  const count = shapes.reduce((s, a) => s + a.events.length, 0);
 
   if (drawn.length === 0) {
     const busiest = all.reduce((m, a) => Math.max(m, a.events.length), 0);
@@ -1205,7 +1212,7 @@ export function renderAttendeeMap(
   // The landing (its pills give filter classes) keeps the list but does not
   // show it, while the map can be tapped. When it cannot, the list is the way in.
   // Only a map whose hexagons are links on a phone too may hide it.
-  const quiet = !!opts?.filterClasses && map.links === 0;
+  const quiet = !!opts?.filterClasses && map.links === 0 && listed.length === shapes.length;
   const back = region
     ? `<p><a class="amap-back" href="${escapeHtml(region.backHref)}" data-testid="amap-region-back">${msg(lang, 'map.allAreas')}</a></p>`
     : '';
@@ -1219,8 +1226,8 @@ export function renderAttendeeMap(
   const html = `${back}<figure class="amap" data-testid="amap"${region ? ` data-region="${region.cell}"` : ''}${map.tall ? ' data-tall' : ''}${streets ? ' data-pan' : ''}>
               ${MAP_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${opts?.zoomHref ? ZOOM_STYLE : ''}${NARROW_MAP_STYLE}${map.links ? LINK_STYLE : ''}${quiet ? MAP_LIST_STYLE : ''}${TIP_STYLE}
               ${map.svg}${streets ? panControls(lang) : ''}
-              ${legendFor(shapes, lang, opts?.sponsorTitles, linkTo, opts?.filterClasses, !!streets, quiet)}
-              <figcaption id="amap-caption" data-testid="amap-caption">${caption}${tap}</figcaption>${credit}
+              ${legendFor(listed, lang, opts?.sponsorTitles, linkTo, opts?.filterClasses, !!streets, quiet)}
+              <figcaption id="amap-caption" data-testid="amap-caption">${caption}${listed.length > shapes.length ? ` ${msg(lang, 'map.overflow')}` : ''}${tap}</figcaption>${credit}
             </figure>${streets ? PAN_SCRIPT : ''}${TIP_SCRIPT}`;
   return { html, state: 'map', count, areas: shapes };
 }

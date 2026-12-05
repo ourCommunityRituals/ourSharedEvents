@@ -110,13 +110,13 @@ function rows(base = Date.now()): Row[] {
  * Serve the page and /ui.css from ORIGIN, over https (a browser gives the
  * position only to a secure page); abort and count everything else.
  */
-async function open(page: Page, path = '/', now?: string): Promise<string[]> {
+async function open(page: Page, path = '/', now?: string, customRows?: Row[]): Promise<string[]> {
   const origin = ORIGIN.replace(/^http:/, 'https:');
   // `now` holds the clock the page is rendered on (and the events are dated from),
   // so a case can name its day. Left out, it is the real clock.
   const html = now
     ? await withClock(now, () =>
-        renderLanding(path, rows(Date.parse(now)), { streets: true, env: { DB } })
+        renderLanding(path, customRows ?? rows(Date.parse(now)), { streets: true, env: { DB } })
       )
     : await renderLanding(path, rows(), { streets: true, env: { DB } });
   const css = await uiCss();
@@ -340,6 +340,52 @@ const SCRIPTS_OFF_DAYS = [
 ] as const;
 
 test.describe('scripts off', () => {
+  test('three selected facets match the same event in the map and legend', async ({ browser }) => {
+    const now = '2026-11-18T12:00:00Z';
+    const base = Date.parse(now);
+    const events = Array.from({ length: 14 }, (_, i) => {
+      const date = new Date(base + (i < 8 ? 2 : 20) * 86_400_000).toISOString().slice(0, 10);
+      const inPerson = i >= 4 && i < 8;
+      const [lat, lon] = cellToLatLng(BLUE_ISLAND);
+      return ev(
+        i,
+        {
+          start_date: date,
+          end_date: date,
+          starts_at: `${date}T23:00:00Z`,
+          h3_res7: BLUE_ISLAND,
+          lat: inPerson ? lat : null,
+          lon: inPerson ? lon : null,
+          location: inPerson ? 'Venue' : '',
+          where_address: inPerson ? 'Venue, Blue Island, IL' : '',
+          event_format: i < 4 ? 'one_time' : 'league',
+        },
+        base
+      );
+    });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      javaScriptEnabled: false,
+    });
+    try {
+      const page = await context.newPage();
+      await open(page, '/', now, events);
+      const area = page.getByTestId('amap-area').first();
+      const legend = page.getByTestId('amap-legend-area').first();
+      const rest = page.getByTestId('amap-legend-rest').first();
+      await page.locator('label[for="win-week"]').click();
+      await page.locator('label[for="fmt-league"]').click();
+      await expect(area).not.toHaveCSS('display', 'none');
+      await page.locator('label[for="mod-online"]').click();
+      for (const target of [area, legend, rest]) await expect(target).toHaveCSS('display', 'none');
+      await page.locator('label[for="win-next-90"]').click();
+      for (const target of [area, legend, rest])
+        await expect(target).not.toHaveCSS('display', 'none');
+    } finally {
+      await context.close();
+    }
+  });
+
   for (const [day, now] of SCRIPTS_OFF_DAYS) {
     test(`the page is what it was: chips, the Filters fold, no tabs and no distance list, on a ${day}`, async ({
       browser,
