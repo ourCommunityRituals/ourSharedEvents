@@ -224,6 +224,8 @@ describe('a newer main push replaces an older waiting one', () => {
   test('the reconciler is told, so an honest skip is not called a hole', () => {
     const rec = ci.jobs['gate-execution-reconciler'];
     expect([].concat(rec.needs)).toContain('supersede');
+    // A red R0 skips the deploys; the reconciler must see it to call that a cascade.
+    expect([].concat(rec.needs)).toContain('build-release');
     const step = rec.steps.find((s) => String(s.run || '').includes('assert-gate-execution.mjs'));
     expect(String(step.env?.SUPERSEDED)).toContain('needs.supersede.outputs.superseded');
   });

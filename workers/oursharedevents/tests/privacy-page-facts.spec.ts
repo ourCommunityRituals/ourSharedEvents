@@ -91,7 +91,14 @@ describe('privacy page covers everyone whose data we hold', () => {
     expect(text).toContain('OurCommunityRituals LLC');
     expect(text).toContain('Cloudflare, Inc.');
     expect(text).toContain('Google LLC');
+    expect(text).toContain('Stripe, Inc.');
     expect(text).toContain('EU-US Data Privacy Framework');
+  });
+
+  test('commerce section: no ticket money held, no old payment-processor claim', async () => {
+    const text = await pageText();
+    expect(text).toContain('We do not take payment for tickets, hold ticket money or see who buys');
+    expect(text).not.toContain('PCI DSS-compliant payment processor');
   });
 
   test('states the minimum age to submit a form', async () => {
