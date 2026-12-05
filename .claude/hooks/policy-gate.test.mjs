@@ -26,6 +26,10 @@ const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 const ps = (command) => ({ tool_name: 'PowerShell', tool_input: { command } });
 
 const MUST_BLOCK = [
+  ['variable-program', bash('P=git; $P push --force origin main')],
+  ['variable-program', bash('P=gh; $P auth token')],
+  ['variable-program', bash('X=printenv; ${X}')],
+  ['variable-program', bash('P=git; "$P" push --force origin main')],
   ['wrangler-deploy', bash('npx wrangler deploy')],
   ['wrangler-deploy', bash('cd workers/oursharedevents && npx wrangler deploy --env staging')],
   ['wrangler-deploy', bash('npx wrangler versions upload')],
@@ -669,6 +673,10 @@ const MUST_BLOCK = [
 ];
 
 const MUST_ALLOW = [
+  bash('echo "$HOME is set"'),
+  bash('for f in a b; do echo "$f"; done'),
+  bash('cd "$PWD" && git status'),
+  bash('git commit -m "use $P as a name"'),
   bash('npx wrangler deploy --dry-run --env production'),
   bash('npx wrangler deployments list --env production'),
   bash('npx wrangler secret list --env production'),

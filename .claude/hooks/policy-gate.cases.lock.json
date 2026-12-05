@@ -1,5 +1,5 @@
 {
-  "tests": 504,
+  "tests": 512,
   "mustBlock": {
     "analysis-failed": 2,
     "bypass-permissions": 8,
@@ -40,6 +40,7 @@
     "pipe-to-shell": 2,
     "prod-dispatch": 3,
     "self-config": 46,
+    "variable-program": 4,
     "wrangler-deploy": 13,
     "wrangler-destroy": 5,
     "wrangler-production": 3,

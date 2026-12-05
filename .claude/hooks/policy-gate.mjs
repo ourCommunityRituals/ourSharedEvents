@@ -1687,6 +1687,13 @@ const SHELL_RULES = [
     'An encoded command cannot be read, so it cannot be checked.',
     (u) => u.program === '<encoded>',
   ],
+  [
+    'variable-program',
+    'A command whose program name is a variable cannot be read before it runs, so it cannot be checked.',
+    (u) =>
+      /^["']?\$(\{[A-Za-z_]\w*\}|[A-Za-z_]\w*)["']?$/.test(u.words[0]?.raw ?? '') &&
+      !/^["']?\$(true|false|null)["']?$/i.test(u.words[0].raw),
+  ],
 ];
 
 // Rules that look at paths, evaluated for every unit before SHELL_RULES.
