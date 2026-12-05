@@ -106,18 +106,23 @@ export async function runHeartbeat(
     // The alert goes to one place only: a redirect is not followed. A non-2xx answer or a
     // failed call is logged (status only, never the address) so a broken recipient shows.
     let delivered = 0;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
       const res = await (
         fetchFn as unknown as (u: string, i: unknown) => Promise<{ status: number }>
       )(env.ALERT_WEBHOOK_URL, {
         method: 'POST',
         redirect: 'manual',
+        signal: ctl.signal,
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ text: alertText(summary.down) }),
       });
       delivered = res.status;
     } catch {
       delivered = 0;
+    } finally {
+      clearTimeout(timer);
     }
     if (delivered < 200 || delivered > 299) {
       log(JSON.stringify({ type: 'HEARTBEAT_DELIVERY', ok: false, status: delivered }));
