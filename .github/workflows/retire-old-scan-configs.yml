@@ -41,6 +41,7 @@ jobs:
       - name: List and (optionally) delete retired analyses
         run: |
           set -euo pipefail
+          failed=0
           for cat in $RETIRED; do
             echo "== category $cat"
             ids=$(gh api --paginate "repos/$REPO/code-scanning/analyses?per_page=100" \
@@ -50,7 +51,8 @@ jobs:
               # Newest first: GitHub only lets a series be undone from the latest back.
               for id in $ids; do
                 gh api -X DELETE "repos/$REPO/code-scanning/analyses/$id?confirm_delete" >/dev/null \
-                  && echo "deleted $id" || echo "skipped $id"
+                  && echo "deleted $id" || { echo "::error::could not delete analysis $id"; failed=1; }
               done
             fi
           done
+          exit "$failed"
