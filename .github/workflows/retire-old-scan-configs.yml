@@ -1,0 +1,58 @@
+# Retire old scan configurations (manual, dry run by default)
+#
+# The code-scanning alert list still holds results from scan configurations that
+# no longer run (`/language:javascript`, `/language:python`). Nothing re-scans
+# them, so alerts for files long removed from main stay open forever. This job
+# lists the analyses of each retired configuration and, only when `apply` is
+# true, deletes them so GitHub closes the alerts that depended on them.
+#
+# Current configurations are never touched: the job refuses any category that is
+# not on the retired list below.
+name: Retire old scan configurations
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Delete the old analyses (false = list only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  retire:
+    timeout-minutes: 10
+    name: Retire old scan configurations
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      APPLY: ${{ inputs.apply }}
+      RETIRED: '/language:javascript /language:python'
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+
+      - name: List and (optionally) delete retired analyses
+        run: |
+          set -euo pipefail
+          failed=0
+          for cat in $RETIRED; do
+            echo "== category $cat"
+            ids=$(gh api --paginate "repos/$REPO/code-scanning/analyses?per_page=100" \
+              --jq ".[] | select(.category==\"$cat\") | .id")
+            echo "analyses found: $(echo "$ids" | grep -c . || true)"
+            if [ "$APPLY" = "true" ]; then
+              # Newest first: GitHub only lets a series be undone from the latest back.
+              for id in $ids; do
+                gh api -X DELETE "repos/$REPO/code-scanning/analyses/$id?confirm_delete" >/dev/null \
+                  && echo "deleted $id" || { echo "::error::could not delete analysis $id"; failed=1; }
+              done
+            fi
+          done
+          exit "$failed"
