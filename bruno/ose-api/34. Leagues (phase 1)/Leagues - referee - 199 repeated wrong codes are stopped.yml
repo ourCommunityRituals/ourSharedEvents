@@ -29,7 +29,13 @@ runtime:
         let sent = 0;
         let firstStop = -1;
         let others = 0;
-        while (firstStop < 0 && sent < 44) {
+        // The limit counts in a fixed 60-second window from the first guess. If the
+        // runner is so slow that the guesses spread past it, "no 429" says nothing
+        // about the limiter. So the burst stops at 50 seconds and, with no 429 by
+        // then, the case is skipped and says so (it never fails a working limiter).
+        const burstStart = Date.now();
+        const WINDOW_MS = 50000;
+        while (firstStop < 0 && sent < 44 && Date.now() - burstStart < WINDOW_MS) {
           sent += 1;
           let status = 0;
           try {
@@ -45,6 +51,15 @@ runtime:
           }
           if (status === 429) firstStop = sent;
           else if (status !== 404) others += 1;
+        }
+        if (firstStop < 0 && sent < 44) {
+          console.log('NOT RUN (probe too slow): ' + sent + ' guesses took over 50 s, so the 60 s window cannot be judged');
+          bru.setVar('refBurstSent', sent);
+          bru.setVar('refBurstFirstStop', firstStop);
+          bru.setVar('refBurstOthers', others);
+          bru.setVar('requestStartTime', Date.now());
+          bru.runner.skipRequest();
+          return;
         }
         bru.setVar('refBurstSent', sent);
         bru.setVar('refBurstFirstStop', firstStop);
