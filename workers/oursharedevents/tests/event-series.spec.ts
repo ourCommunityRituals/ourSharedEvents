@@ -934,6 +934,23 @@ describe('GET /api/v2/admin/series: the series a new event can join', () => {
     expect(bannedKeysIn(res.json)).toEqual([]);
   });
 
+  test('with the cap full of same-named series, the newest one is still listed', async () => {
+    // Staging keeps one 'Weekly series walk' per test run; with ids random, a
+    // name tie used to drop the newest past the cap (the Bruno list case).
+    for (let i = 0; i < 100; i++) {
+      await tenv.DB.prepare(
+        `INSERT INTO event_series (id, venue_id, series_name, cadence, state, confirmed_at)
+         VALUES (?, ?, 'The daily room', 'weekly', 'confirmed', '2026-01-01T00:00:00.000Z')`
+      )
+        .bind(`evtsrs_!cap-${String(i).padStart(3, '0')}`, A1)
+        .run();
+    }
+    const made = await call('POST', seriesPath(A2), A, DECLARE);
+    expect(made.status).toBe(201);
+    const res = await call('GET', '/api/v2/admin/series', A);
+    expect(res.json.series.map((s: Json) => s.id)).toContain(made.json.series.id);
+  });
+
   test('another brand’s series never shows, and its name is not in the body', async () => {
     await call('POST', seriesPath(B1), B, { ...DECLARE, name: 'Brand B night' });
     const res = await call('GET', '/api/v2/admin/series', A);

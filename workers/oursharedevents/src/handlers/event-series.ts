@@ -553,7 +553,7 @@ export async function handleListBrandSeries(
            FROM event_series es
            JOIN events anchor ON anchor.id = es.venue_id
           WHERE es.state = 'confirmed' AND anchor.brand_id = ?${mine.sql}
-          ORDER BY es.series_name COLLATE NOCASE, es.id
+          ORDER BY es.series_name COLLATE NOCASE, es.confirmed_at DESC, es.id
           LIMIT ${BRAND_SERIES_LIST_MAX}`
       )
       .bind(reach.brandId, ...mine.binds)
