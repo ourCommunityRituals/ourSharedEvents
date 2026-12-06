@@ -163,6 +163,35 @@ describe('North America is three region archives that between them cover it', ()
     expect(m.regionCovers(read(m.REGIONS[region]), -122.33, 47.61)).toBe(false);
   });
 
+  // Every vertex of every outline the product ships for the town(s) must sit
+  // inside its box, so a box clipped on any edge (for example Sawyer's southern
+  // edge, which would drop New Buffalo and Three Oaks) goes red.
+  describe('each town box holds the whole of its outline(s)', () => {
+    const src = read('workers/oursharedevents/src/lib/ncr/corridor-geographies.generated.ts');
+    const geographies = JSON.parse(src.slice(src.indexOf('= [') + 2, src.indexOf('];') + 1));
+    const TOWNS = {
+      'evergreen-park': ['Evergreen Park'],
+      'oak-lawn': ['Oak Lawn'],
+      'blue-island': ['Blue Island'],
+      sawyer: ['Bridgman', 'Three Oaks', 'Shorewood-Tower Hills-Harbert', 'New Buffalo'],
+    };
+    const vertices = (names) =>
+      geographies
+        .flatMap((g) => g.towns)
+        .filter((t) => names.includes(t.name))
+        .flatMap((t) => t.rings.flat());
+    it.each(Object.entries(TOWNS))('%s', (region, names) => {
+      const pts = vertices(names);
+      const found = new Set(
+        geographies.flatMap((g) => g.towns).filter((t) => names.includes(t.name)).map((t) => t.name)
+      );
+      expect([...found].sort()).toEqual([...names].sort());
+      const box = read(m.REGIONS[region]);
+      const outside = pts.filter(([lon, lat]) => !m.regionCovers(box, lon, lat));
+      expect(outside).toEqual([]);
+    });
+  });
+
   it('Greenland is not in any region file (left out on purpose)', () => {
     for (const file of Object.values(m.REGIONS)) {
       expect(m.regionCovers(read(file), -51.72, 64.18), `Nuuk in ${file}`).toBe(false);
