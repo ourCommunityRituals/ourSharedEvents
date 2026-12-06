@@ -33,6 +33,7 @@ import {
   eventTitle,
   galleryHtml,
   mintBody,
+  safeErrorNote,
   publishedScans,
   sponsorName,
   stepOk,
@@ -183,7 +184,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
           );
           return r.ok !== false;
         } catch (err) {
-          const note = String((err && err.message) || err).slice(0, 300);
+          const note = safeErrorNote(err);
           stepOk(entry, name, false, note, null);
           process.stdout.write(`FAIL ${tier.label}: ${name} (${note})\n`);
           return false;
@@ -763,7 +764,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   main().then(
     (code) => process.exit(code),
     (err) => {
-      process.stderr.write(`walkthrough: ${(err && err.message) || err}\n`);
+      process.stderr.write(`walkthrough: ${safeErrorNote(err)}\n`);
       process.exit(1);
     }
   );

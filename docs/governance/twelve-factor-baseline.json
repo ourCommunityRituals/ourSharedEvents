@@ -1,0 +1,14 @@
+{
+  "hostLiterals": {
+    "workers/oursharedevents/src/auth/admin.ts": 1,
+    "workers/oursharedevents/src/handlers/brand-calendar.ts": 1,
+    "workers/oursharedevents/src/handlers/calendar.ts": 1,
+    "workers/oursharedevents/src/handlers/privacy.ts": 6,
+    "workers/oursharedevents/src/lib/admin-allowlist.ts": 3,
+    "workers/oursharedevents/src/lib/canonical.ts": 3,
+    "workers/oursharedevents/src/lib/cors.ts": 4,
+    "workers/oursharedevents/src/lib/security-alert.ts": 2,
+    "workers/oursharedevents/src/lib/sponsor-logo.ts": 1,
+    "workers/oursharedevents/src/templates/poster.html": 1
+  }
+}

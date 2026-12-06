@@ -79,7 +79,7 @@ def _emit_summary(line):
 
 def main():
     if not os.path.exists(BASELINE):
-        print(f"::error::secret baseline not found at {BASELINE}", file=sys.stderr)
+        print("::error::the detect-secrets baseline file was not found", file=sys.stderr)
         return 1
 
     cmd = [sys.executable, "-m", "detect_secrets", "scan"]
@@ -108,7 +108,7 @@ def main():
     if new:
         print(
             "::error::detect-secrets found secret(s) not present in "
-            f"{BASELINE}:"
+            "the baseline file:"
         )
         for path, hashed in sorted(new):
             print(f"  NEW  {path}  ({hashed})")

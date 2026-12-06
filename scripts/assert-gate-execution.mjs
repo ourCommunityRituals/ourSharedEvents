@@ -39,12 +39,18 @@ const EXECUTED = new Set(['success', 'failure']);
 
 /**
  * Upstream signals: jobs whose FAILURE explains a downstream skip, but which are
- * not themselves expected gates here. `gate-tests` (T0 Gate (tests)) is the
- * aggregate of the T0 test shards; `local-vetting` and `deploy-staging` need it,
- * so a red test shard skips them as an honest cascade. Its own red is the signal,
- * and it is a required check in its own right.
+ * not themselves expected gates here. Each names the gates it can explain, so a
+ * red signal never excuses a skip of a job that does not depend on it.
+ *   - `gate-tests` (T0 Gate (tests)) is the aggregate of the T0 test shards;
+ *     `local-vetting` and `deploy-staging` need it, so a red test shard skips them
+ *     (and the staging chain under deploy-staging) as an honest cascade. Its own red
+ *     is the signal, and it is a required check in its own right. `null` = any gate.
+ *   - `build-release` (R0 Release build) is the one artifact both deploys promote.
+ *     Only the staging chain needs it, so a red R0 explains skips there and nowhere
+ *     else (a skipped local-vetting is still a violation).
  */
-const UPSTREAM_SIGNALS = ['gate-tests'];
+const STAGING_CHAIN = ['deploy-staging', 'contract-staging', 'smoke-staging', 'functional-staging'];
+const UPSTREAM_SIGNALS = { 'gate-tests': null, 'build-release': STAGING_CHAIN };
 
 /** The set of job keys expected to EXECUTE for this trigger. */
 export function expectedGates({ eventName, ref, headRef, inputs, superseded } = {}) {
@@ -86,10 +92,17 @@ export function findViolations(expected, results) {
     if (EXECUTED.has(res[g])) executed.push(g);
     else missing.push(g); // skipped | cancelled | absent
   }
-  const anyExpectedFailed = [...expected, ...UPSTREAM_SIGNALS].some((g) => res[g] === 'failure');
-  // Unexplained missing = a gate skipped/absent with no upstream failure to explain it.
-  const violation = missing.length > 0 && !anyExpectedFailed;
-  return { violation, executed, missing, explainedByFailure: anyExpectedFailed };
+  const anyExpectedFailed = [...expected].some((g) => res[g] === 'failure');
+  // A missing gate is explained by any failed expected gate, or by a failed upstream
+  // signal that covers that gate. Unexplained missing = the false-green hole.
+  const explained = (g) =>
+    anyExpectedFailed ||
+    Object.entries(UPSTREAM_SIGNALS).some(
+      ([signal, covers]) => res[signal] === 'failure' && (covers === null || covers.includes(g)),
+    );
+  const unexplained = missing.filter((g) => !explained(g));
+  const violation = unexplained.length > 0;
+  return { violation, executed, missing, unexplained, explainedByFailure: missing.length > 0 && !violation };
 }
 
 function fail(msg) {
@@ -120,8 +133,11 @@ function runSelfTest() {
     ['PR (ci/*), T0 FAILED so local vetting skipped → OK (explained cascade)', pr, { security: 'success', gate: 'failure', 'local-vetting': 'skipped' }, false],
     ['PR (ci/*), T0 Gate (tests) FAILED so local vetting skipped → OK (explained cascade)', pr, { security: 'success', gate: 'success', 'gate-tests': 'failure', 'local-vetting': 'skipped' }, false],
     ['PR (ci/*), T0 Gate (tests) passed, local vetting silently skipped → VIOLATION', pr, { security: 'success', gate: 'success', 'gate-tests': 'success', 'local-vetting': 'skipped' }, true],
+    ['main-push, R0 Release build FAILED so the staging chain skipped → OK (explained cascade)', main, { security: 'success', gate: 'success', 'build-release': 'failure', 'deploy-staging': 'skipped', 'contract-staging': 'skipped', 'smoke-staging': 'skipped', 'functional-staging': 'skipped' }, false],
+    ['main-push, R0 passed but the staging chain silently skipped → VIOLATION', main, { security: 'success', gate: 'success', 'build-release': 'success', 'deploy-staging': 'skipped', 'contract-staging': 'skipped', 'smoke-staging': 'skipped', 'functional-staging': 'skipped' }, true],
     ['PR (ci/*), T0 Gate (tests) skipped/absent alone → OK (not an expected gate)', pr, { security: 'success', gate: 'success', 'gate-tests': 'skipped', 'local-vetting': 'success' }, false],
     ['main-push, local vetting absent → OK (PR-only gate)', main, allRan, false],
+    ['PR (ci/*), R0 Release build FAILED, unrelated local vetting skipped → VIOLATION (R0 explains only the staging chain)', pr, { security: 'success', gate: 'success', 'build-release': 'failure', 'local-vetting': 'skipped' }, true],
     ['PR (ci/*), S0 skipped → VIOLATION (S0 always expected)', pr, { security: 'skipped', gate: 'success' }, true],
     ['full-pipeline/* PR, everything ran → OK', fp, allRan, false],
     ['full-pipeline/* PR, T4 silently skipped → VIOLATION', fp, { ...allRan, 'functional-staging': 'skipped' }, true],
