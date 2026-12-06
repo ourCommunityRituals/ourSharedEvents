@@ -5,7 +5,7 @@
 #   @ocr/ui     REQUIRED    -> $GITHUB_WORKSPACE/../packages/ui
 #                              (workers/oursharedevents/package.json:
 #                               "@ocr/ui": "file:../../../packages/ui")
-#   @ocr/flags  best-effort -> $GITHUB_WORKSPACE/../packages/flags
+#   @ocr/flags  REQUIRED    -> $GITHUB_WORKSPACE/../packages/flags
 #                              (root package.json: "file:../packages/flags")
 #
 # ── PIN (ADR-008 Phase 0, 2026-09-29) ───────────────────────────────────────
@@ -21,8 +21,8 @@
 # cannot stage the pinned @ocr/ui cannot build or test the Worker. So @ocr/ui
 # staging FAILS the step with an ::error:: annotation and exit 1, and call
 # sites for jobs that install/build/test/deploy the Worker must NOT mark this
-# step continue-on-error. (@ocr/flags keeps its historical best-effort
-# posture: a missing packages/flags in the pinned hub commit only warns.)
+# step continue-on-error. (@ocr/flags was best-effort until 12F-II; a missing
+# packages/flags in the pinned hub commit now fails the same way.)
 #
 # ── CACHE ───────────────────────────────────────────────────────────────────
 # The hub clone lives in _ocr-workspace-cache, one level above the checkout
@@ -138,10 +138,10 @@ rm -rf "$TARGET_PARENT/signals"
 cp -r "$WS_CACHE/packages/signals" "$TARGET_PARENT/signals"
 echo "[stage] @ocr/signals available at $TARGET_PARENT/signals (hub $REF)"
 
-if [ -d "$WS_CACHE/packages/flags" ]; then
-  rm -rf "$TARGET_PARENT/flags"
-  cp -r "$WS_CACHE/packages/flags" "$TARGET_PARENT/flags"
-  echo "[stage] @ocr/flags available at $TARGET_PARENT/flags (hub $REF)"
-else
-  echo "::warning title=@ocr/flags staging skipped (OSE-341)::hub commit $REF has no packages/flags. npm ci is documented to tolerate @ocr/flags' absence, so this run continues without it."
-fi
+# @ocr/flags. Required since twelve-factor rule 12F-II (docs/governance/TWELVE-FACTOR.md):
+# the root package.json declares it, and a declared dependency that is quietly absent is a
+# build that differs from the one reviewed. It used to warn and go on (OSE-341).
+[ -f "$WS_CACHE/packages/flags/package.json" ] || fail "pinned hub has no @ocr/flags" "hub commit $REF has no packages/flags/package.json, and the root package.json declares @ocr/flags (12F-II). Bump .ocr-hub-ref to a hub commit that carries it."
+rm -rf "$TARGET_PARENT/flags"
+cp -r "$WS_CACHE/packages/flags" "$TARGET_PARENT/flags"
+echo "[stage] @ocr/flags available at $TARGET_PARENT/flags (hub $REF)"

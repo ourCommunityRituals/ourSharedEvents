@@ -31,7 +31,7 @@ const path = require('path');
 /** Extract the bodies of INLINE <script> tags (skips external src= scripts). */
 function extractInlineScripts(html) {
   const scripts = [];
-  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script(?:[\s/][^>]*)?>/gi;
   let m;
   while ((m = re.exec(html)) !== null) {
     const attrs = m[1] || '';

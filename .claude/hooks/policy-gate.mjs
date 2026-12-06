@@ -187,8 +187,15 @@ function tokenize(input) {
   const cmds = [];
   let cur = { words: [], redirs: [], subs: [] };
   let pendingPipe = false;
+  // A lone "&" (or "." word) with nothing before it in its command is PowerShell's call operator:
+  // the command that follows it is marked, so a rule can tell `& $c` from `$c = 5`.
+  let callNext = false;
   const flush = () => {
     if (cur.words.length || cur.redirs.length || cur.subs.length) {
+      if (callNext) {
+        cur.call = true;
+        callNext = false;
+      }
       // remember what a command pipes into, so `printenv | grep NODE` can be told from `printenv`
       if (pendingPipe && cmds.length) {
         cmds[cmds.length - 1].pipeNext = cur;
@@ -336,6 +343,7 @@ function tokenize(input) {
     }
     if (c === '\n' || c === ';') {
       flush();
+      callNext = false;
       i += 1;
       continue;
     }
@@ -352,6 +360,7 @@ function tokenize(input) {
         continue;
       }
       flush();
+      callNext = src[i + 1] !== '&';
       i += src[i + 1] === '&' ? 2 : 1;
       continue;
     }
@@ -396,7 +405,10 @@ function tokenize(input) {
       i += 1;
       continue;
     }
-    if (!w.quoted && (w.text === '{' || w.text === '}')) continue;
+    if (!w.quoted && (w.text === '{' || w.text === '}')) {
+      callNext = false; // `& { … }` calls the block, not the first command inside it
+      continue;
+    }
     const bm = !w.quoted && w.text.match(/^([^{}]*)\{([^{}]*,[^{}]*)\}([^{}]*)$/);
     if (bm) {
       // brace expansion: {git,push,v1.2.3} is three words, --{force,} is two
@@ -710,6 +722,7 @@ function unitsOf(command, depth = 0) {
     let words = cmd.words;
     while (words.length && KEYWORDS.has(words[0].text) && !words[0].quoted) words = words.slice(1);
     const u = makeUnit(words, cmd.redirs, cmd.subs);
+    if (cmd.call) u.call = true;
     const next = cmd.pipeNext ? makeUnit(cmd.pipeNext.words, [], []) : null;
     if (next) u.next = next;
     out.push(u);
@@ -776,6 +789,9 @@ function expand(u, depth) {
       out.push(sub);
       out.push(...expand(sub, depth + 1));
     }
+    // the program a wrapper starts may be a variable: `command "$P"`, `timeout 30 $P`
+    const v = wrapperVariableTarget(u);
+    if (v >= 0 && (j < 0 || v < j)) out.push(markerUnit('<variable-target>', u));
     // a quoted argument that is a whole command line: watch "git push …", su -c "…", script -qc "…"
     for (const x of a) if (x.length > 3 && /\s/.test(x.trim())) inner(x, p);
   } else if (p === 'find') {
@@ -1205,6 +1221,56 @@ const NET_API =
   /(fetch\s*\(|https?\b|urllib|requests\b|socket|XMLHttpRequest|http\.request|WebSocket|net\.connect|LWP|Net::|HTTP::)/i;
 const PS_NET =
   /(Net\.WebClient|System\.Net\.|HttpClient|Send-MailMessage|Start-BitsTransfer|\.Upload(File|String|Data)\b)/i;
+
+// A program name held in a variable cannot be read before it runs. Each unit is judged in its
+// own shell, from its own words, so quoted text that only mentions a variable is data.
+//  - POSIX shells: a unit whose first word is a variable runs that variable.
+//  - PowerShell: a variable runs only after a call operator (& or .), which the tokenizer marks
+//    on the unit (`call`), so `$x = 5` and `if ($n -gt 0)` are expressions and `$o = & $c` and
+//    `& ($c)` are calls.
+//  - Wrappers (command, exec, env, timeout, sudo, xargs …): see wrapperVariableTarget.
+const WHOLE_VARIABLE = /^\$(\{[^}]+\}|[A-Za-z_][\w:]*|[0-9@*])$/;
+const variableWord = (w) =>
+  !!w && !w.raw.startsWith("'") && WHOLE_VARIABLE.test(w.raw.replace(/^"|"$/g, ''));
+// Index of a wrapper argument that is a variable in the place of the program, or -1. Everything
+// before it must be an option, an option's value, an assignment or a number (a duration, a count).
+const PS_BLOCK_WRAPPERS = new Set([
+  'foreach-object',
+  '%',
+  'where-object',
+  '?',
+  'invoke-command',
+  'icm',
+  'start-job',
+]);
+function wrapperVariableTarget(u) {
+  if (PS_BLOCK_WRAPPERS.has(u.program)) return -1; // these take a script block, read as commands
+  let durationSeen = false;
+  for (let k = 1; k < u.words.length; k += 1) {
+    const w = u.words[k];
+    const t = w.text;
+    // timeout's first plain argument is always the duration, never the program
+    if (u.program === 'timeout' && !durationSeen && !t.startsWith('-')) {
+      durationSeen = true;
+      continue;
+    }
+    if (variableWord(w)) return k - 1;
+    const afterOption = k > 1 && u.words[k - 1].text.startsWith('-');
+    if (t.startsWith('-') || /^[A-Za-z_]\w*=/.test(t) || /^\d+(\.\d+)?[smhd]?$/.test(t)) continue;
+    if (afterOption) continue;
+    return -1;
+  }
+  return -1;
+}
+function variableProgram(u) {
+  if (u.program === '<variable-target>') return true;
+  const first = u.words[0];
+  const powershell = PWSH.has(u.via) || (!SH.has(u.via) && tool === 'PowerShell');
+  if (!powershell) return variableWord(first);
+  if (!first || first.raw.startsWith("'")) return false;
+  const called = u.call || EVALS.has(u.via);
+  return called && /^"?\$[A-Za-z_{(]/.test(first.raw);
+}
 
 const SHELL_RULES = [
   [
@@ -1686,6 +1752,11 @@ const SHELL_RULES = [
     'encoded-command',
     'An encoded command cannot be read, so it cannot be checked.',
     (u) => u.program === '<encoded>',
+  ],
+  [
+    'variable-program',
+    'A command whose program name is a variable cannot be read before it runs, so it cannot be checked.',
+    (u) => variableProgram(u),
   ],
 ];
 
