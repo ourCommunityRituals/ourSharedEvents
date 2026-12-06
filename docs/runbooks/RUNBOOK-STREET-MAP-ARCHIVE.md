@@ -83,10 +83,12 @@ first. Production reads the same object once it is bound ("Production, later").
 
 `YYYYMMDD` is the date of the Protomaps build the file was cut from.
 `wrangler.toml` carries `us-20261205.pmtiles`: build `20261205`, named on
-2026-11-30 after build `20261120` aged out unloaded (the `measure` run of
-2026-11-30, run 46440897401, stopped at "The build is still offered at Protomaps").
-It is offered through about 2026-12-05 (UTC), by the same one-week observation; its
+2026-12-06 after build `20261129` aged out unloaded (the `measure` run of
+2026-12-06, run 47672338583, stopped at "The build is still offered at Protomaps").
+It is offered through about 2026-12-12 (UTC), by the same one-week observation; its
 size, version and checksums are read from the next `measure` run. Before that,
+build `20261129` was named on 2026-11-30 after build `20261120` aged out unloaded
+(the `measure` run of 2026-11-30, run 46440897401, stopped at the same guard). Before that,
 build `20261120` was named on
 2026-11-21 after build `20261115` was not loaded inside its window (the load
 run of 2026-11-21 stopped at the bucket's sign-in, 401 Unauthorized, and the
