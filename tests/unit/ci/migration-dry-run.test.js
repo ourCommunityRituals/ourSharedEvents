@@ -261,7 +261,9 @@ describe('migration dry run: production runs it before its migrations are applie
     const forms = job.indexOf(
       'npx wrangler d1 migrations apply FORMS_DB --env production --remote'
     );
-    const deploy = job.indexOf('npx wrangler deploy --env production');
+    const deploy = job.indexOf(
+      'npx wrangler deploy "$GITHUB_WORKSPACE/dist/worker-release/index.js" --no-bundle --config wrangler.toml --env production'
+    );
     expect(dry).toBeGreaterThan(-1);
     expect(main).toBeGreaterThan(-1);
     expect(dry).toBeLessThan(main);
