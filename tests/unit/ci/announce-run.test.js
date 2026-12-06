@@ -259,3 +259,72 @@ describe('announce: why the run is red (ANNOUNCE_DETAIL)', () => {
     expect(a.detailLine('x'.repeat(900))).toBe(`${'x'.repeat(600)}…`);
   });
 });
+
+describe('announce: the log excerpt and the Needs Matt fields', () => {
+  const logApi = (logText, base) => {
+    return async (url, init) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith('/actions/runs/42467253667/jobs')) {
+        return {
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              jobs: [
+                { id: 9, conclusion: 'success' },
+                { id: 7, conclusion: 'failure' },
+              ],
+            }),
+        };
+      }
+      if (u.pathname.endsWith('/actions/jobs/7/logs')) {
+        return { status: 200, text: async () => logText };
+      }
+      return base.fetch(url, init);
+    };
+  };
+  const run = async (logText, extra = {}) => {
+    const issues = [];
+    const calls = [];
+    const inner = api({ issues });
+    const f = logApi(logText, inner);
+    const fetch = async (url, init) => {
+      calls.push(new URL(url).pathname);
+      return f(url, init);
+    };
+    await a.announce(
+      { ...ENV, NEEDS: needs({ work: 'failure' }), ...extra },
+      { fetch, write: () => {}, now: () => new Date('2026-12-03T10:00:00Z') }
+    );
+    return { issues, calls, inner };
+  };
+
+  test('the issue carries the first error lines of the failing job, with no markup', async () => {
+    const { issues } = await run(
+      '2026-12-03T10:00:00Z ##[error]AssertionError: expected <b>x</b> to contain @someone\n2026-12-03T10:00:01Z ##[error]Process completed with exit code 1.\n'
+    );
+    expect(issues[0].body).toContain(
+      '**Why:** AssertionError: expected bx/b to contain someone | Process completed with exit code 1.'
+    );
+    expect(issues[0].body).not.toMatch(/<b>|@someone/);
+  });
+
+  test('the issue names the owner, the fix PR slot and the needs-matt label', async () => {
+    const { issues } = await run('##[error]boom\n', { ANNOUNCE_ASSIGNEE: 'bereasonable13' });
+    expect(issues[0].body).toContain('**Owner:** bereasonable13');
+    expect(issues[0].body).toContain('**Fix PR:** none yet');
+    expect(issues[0].body).toContain('`needs-matt`');
+  });
+
+  test('a log that cannot be read leaves the announcement intact', async () => {
+    const base = api();
+    const fetch = async (url, init) => {
+      if (new URL(url).pathname.includes('/actions/')) throw new Error('network');
+      return base.fetch(url, init);
+    };
+    const r = await a.announce(
+      { ...ENV, NEEDS: needs({ work: 'failure' }) },
+      { fetch, write: () => {}, now: () => new Date('2026-12-03T10:00:00Z') }
+    );
+    expect(r.action).toBe('opened');
+  });
+});

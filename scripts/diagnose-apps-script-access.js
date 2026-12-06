@@ -65,12 +65,9 @@ function checkEnvironmentVariables() {
       const creds = JSON.parse(SERVICE_ACCOUNT_JSON);
       printCheck('pass', 'SERVICE_ACCOUNT_JSON is valid JSON');
 
-      if (creds.client_email) {
-        printInfo(`Service Account Email: ${creds.client_email}`);
-      }
-      if (creds.project_id) {
-        printInfo(`Project ID: ${creds.project_id}`);
-      }
+      // Report presence only: the values are credentials and never go to the console.
+      printInfo(`Service Account Email present: ${Boolean(creds.client_email)}`);
+      printInfo(`Project ID present: ${Boolean(creds.project_id)}`);
     } catch (error) {
       printCheck('fail', 'SERVICE_ACCOUNT_JSON is not valid JSON');
       printInfo(`Parse error: ${error.message}`);
@@ -83,7 +80,7 @@ function checkEnvironmentVariables() {
     allPresent = false;
   } else {
     printCheck('pass', 'SCRIPT_ID is set');
-    printInfo(`Script ID: ${SCRIPT_ID}`);
+    printInfo('Script ID is set');
   }
 
   return allPresent;
@@ -103,8 +100,8 @@ async function checkAuthentication() {
       scopes: [
         'https://www.googleapis.com/auth/script.projects',
         'https://www.googleapis.com/auth/script.deployments',
-        'https://www.googleapis.com/auth/script.webapp.deploy'
-      ]
+        'https://www.googleapis.com/auth/script.webapp.deploy',
+      ],
     });
 
     const authClient = await auth.getClient();
@@ -135,7 +132,7 @@ async function checkApiEnabled(authClient) {
   try {
     // Try to list projects (this requires the API to be enabled)
     await scriptClient.projects.get({
-      scriptId: SCRIPT_ID
+      scriptId: SCRIPT_ID,
     });
 
     printCheck('pass', 'Apps Script API is enabled in Google Cloud Console');
@@ -153,7 +150,7 @@ async function checkApiEnabled(authClient) {
       return false;
     } else if (error.code === 404) {
       printCheck('fail', 'Apps Script project not found');
-      printInfo(`Script ID: ${SCRIPT_ID}`);
+      printInfo('Script ID is set');
 
       console.log('\n📋 How to fix:');
       printAction(1, 'Verify the SCRIPT_ID is correct');
@@ -178,7 +175,7 @@ async function checkScriptAccess(authClient) {
 
   try {
     const project = await scriptClient.projects.get({
-      scriptId: SCRIPT_ID
+      scriptId: SCRIPT_ID,
     });
 
     printCheck('pass', 'Can read project metadata');
@@ -189,12 +186,10 @@ async function checkScriptAccess(authClient) {
     if (error.code === 403) {
       printCheck('fail', 'Service account does not have access to the Apps Script project');
 
-      const credentials = JSON.parse(SERVICE_ACCOUNT_JSON);
-
       console.log('\n📋 How to fix:');
-      printAction(1, `Open Apps Script project: https://script.google.com/d/${SCRIPT_ID}/edit`);
+      printAction(1, 'Open the Apps Script project for your Script ID');
       printAction(2, 'Click "Share" (top right)');
-      printAction(3, `Add this email as Editor: ${credentials.client_email}`);
+      printAction(3, "Add the key file's client_email address as Editor");
       printAction(4, 'Uncheck "Notify people"');
       printAction(5, 'Click "Share"');
 
@@ -221,7 +216,7 @@ async function checkWriteAccess(authClient) {
   try {
     // First, get the current content
     const currentContent = await scriptClient.projects.getContent({
-      scriptId: SCRIPT_ID
+      scriptId: SCRIPT_ID,
     });
 
     printCheck('pass', 'Can read project content');
@@ -233,8 +228,8 @@ async function checkWriteAccess(authClient) {
       scriptId: SCRIPT_ID,
       requestBody: {
         files: currentContent.data.files,
-        scriptId: SCRIPT_ID
-      }
+        scriptId: SCRIPT_ID,
+      },
     });
 
     printCheck('pass', 'Apps Script API write access is enabled');
@@ -247,7 +242,9 @@ async function checkWriteAccess(authClient) {
       printCheck('fail', 'Apps Script API user setting is NOT enabled');
       printCheck('fail', 'This is the MOST COMMON issue!');
 
-      console.log(`\n${colors.red}⚠️  CRITICAL: Project owner must enable Apps Script API${colors.reset}`);
+      console.log(
+        `\n${colors.red}⚠️  CRITICAL: Project owner must enable Apps Script API${colors.reset}`
+      );
       console.log(`${colors.red}              in their USER settings!${colors.reset}\n`);
 
       console.log('📋 Required steps (MUST be done by project owner):');
@@ -264,10 +261,13 @@ async function checkWriteAccess(authClient) {
       printInfo('BOTH settings must be enabled!');
 
       console.log(`\n${colors.yellow}Verify the correct account:${colors.reset}`);
-      printAction(1, `Open: https://script.google.com/home/projects/${SCRIPT_ID}/edit`);
+      printAction(1, 'Open the Apps Script project for your Script ID');
       printAction(2, 'Click "Share" and check who the OWNER is (not just Editor)');
       printAction(3, 'The OWNER must enable the API in THEIR user settings');
-      printAction(4, 'If you have multiple Google accounts, make sure you\'re logged in as the owner');
+      printAction(
+        4,
+        "If you have multiple Google accounts, make sure you're logged in as the owner"
+      );
 
       return false;
     } else {
@@ -306,7 +306,9 @@ async function diagnose() {
     printHeader('DIAGNOSIS FAILED');
     console.log('❌ Cannot proceed without required environment variables.\n');
     console.log('Usage:');
-    console.log('  SERVICE_ACCOUNT_JSON=\'...\' SCRIPT_ID=\'...\' node scripts/diagnose-apps-script-access.js\n');
+    console.log(
+      "  SERVICE_ACCOUNT_JSON='...' SCRIPT_ID='...' node scripts/diagnose-apps-script-access.js\n"
+    );
     process.exit(1);
   }
 
@@ -355,7 +357,7 @@ async function diagnose() {
 
 // Run diagnostics
 if (require.main === module) {
-  diagnose().catch(error => {
+  diagnose().catch((error) => {
     console.error('\n❌ Diagnostic script failed:', error.message);
     process.exit(1);
   });

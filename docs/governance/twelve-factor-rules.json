@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "source": "https://12factor.net (owner ask 2026-12-01); assessment: OCR twelve-factor check, 2026-12-01",
+  "statuses": {
+    "enforced": "a CI check fails when the rule is broken",
+    "enforced-after-merge": "the check is written and tested, and starts failing builds once this change is on main",
+    "report-only": "the check runs and reports; it blocks only when the owner sets its mode",
+    "platform": "Cloudflare Workers provides it; there is nothing in this repo to break",
+    "not-enforced": "no check exists yet; the gap is named"
+  },
+  "rules": [
+    {
+      "id": "12F-I",
+      "factor": "Codebase",
+      "rule": "One repository per deployable. Every environment deploys from this repository, and production deploys only a commit on main.",
+      "status": "enforced",
+      "checks": ["scripts/ci/assert-on-main.sh", "scripts/ci/release-bundle.mjs"],
+      "gaps": [
+        "@ocr/flags exists twice: packages/flags in this repo (the Worker's dependency) and packages/flags in the hub (the root package.json's dependency). Two copies can drift.",
+        "A leftover worker ourwkrp-staging (last changed Jun 14) sits beside ourwkrp-stg (owner Cloudflare cleanup)."
+      ]
+    },
+    {
+      "id": "12F-II",
+      "factor": "Dependencies",
+      "rule": "Every dependency is declared and pinned. Registry packages come from package-lock.json through npm ci. Every local (file:) dependency resolves to the package it names, and every hub package is staged from the pinned, merged hub commit, or the build fails.",
+      "status": "enforced",
+      "checks": ["scripts/ci/deps-resolved.mjs", "scripts/ci-stage-ocr-workspace.sh"],
+      "gaps": [
+        "@ocr/ui, @ocr/signals and @ocr/flags still come from file: paths outside the repository, so a clean clone plus npm ci cannot build without the staging script. Publishing them to a private registry with versions would put them in the lockfile."
+      ]
+    },
+    {
+      "id": "12F-III",
+      "factor": "Config",
+      "rule": "No credential in the repository. Required secrets are present before anything changes (fail closed). Every staging and production difference is named and reasoned. No new hard-coded OCR domain in Worker code.",
+      "status": "enforced",
+      "checks": ["scripts/ci/env-parity.mjs", "scripts/ci/config-literals.mjs"],
+      "gaps": [
+        "Non-secret config is grouped as named environments ([env.staging], [env.production]) in wrangler.toml, so each new environment needs a full copy.",
+        "23 domain literals remain in Worker code (docs/governance/twelve-factor-baseline.json). The ratchet stops growth; moving them to vars is separate work.",
+        "deploy-manifest.json still calls itself the single source of truth and names the old zeventbooks workers.",
+        "Two secret systems: OSE uses wrangler secrets and GitHub secrets, ourWKRP uses Doppler."
+      ]
+    },
+    {
+      "id": "12F-IV",
+      "factor": "Backing services",
+      "rule": "D1, KV, R2, queues and outside services are attached through bindings and per-environment ids. No placeholder id reaches a deploy, and the deployed script carries every declared binding.",
+      "status": "enforced",
+      "checks": ["workers/oursharedevents/scripts/check-binding-placeholders.mjs", "scripts/ci/deployed-bindings.mjs"],
+      "gaps": ["Production has no MAP_TILES binding yet (named in env-parity as intentional while the street layer is staging-first)."]
+    },
+    {
+      "id": "12F-V",
+      "factor": "Build, release, run",
+      "rule": "The Worker is built once per commit. The build must be byte-identical for staging and production. The release is that bundle plus a manifest (commit and sha256 of every file). Staging and production deploy that artifact, verified against its manifest, with wrangler --no-bundle; nothing is rebuilt between environments.",
+      "status": "enforced-after-merge",
+      "checks": ["scripts/ci/release-bundle.mjs"],
+      "gaps": [
+        "Until this change merges, each environment rebuilds from source.",
+        "ourWKRP stamps a fixed WORKER_VERSION 0.1.0 in both environments (fixed in the ourWKRP pull request)."
+      ]
+    },
+    {
+      "id": "12F-VI",
+      "factor": "Processes",
+      "rule": "Request state lives in D1, KV, R2 or a rate limiter, never in isolate memory between requests.",
+      "status": "platform",
+      "checks": [],
+      "gaps": ["No static check for module-level mutable state. Isolates make cross-request memory unreliable, which is why the platform answer holds."]
+    },
+    {
+      "id": "12F-VII",
+      "factor": "Port binding",
+      "rule": "The Worker is served by routes; it runs no web server of its own.",
+      "status": "platform",
+      "checks": [],
+      "gaps": []
+    },
+    {
+      "id": "12F-VIII",
+      "factor": "Concurrency",
+      "rule": "Scale out by request. Scheduled work is a declared cron trigger in wrangler.toml, the same shape in every environment.",
+      "status": "enforced",
+      "checks": ["scripts/ci/env-parity.mjs"],
+      "gaps": []
+    },
+    {
+      "id": "12F-IX",
+      "factor": "Disposability",
+      "rule": "A deploy can be rolled back, and a release that cannot (a migration that drops or renames) is named before it ships.",
+      "status": "report-only",
+      "checks": ["scripts/ci/release-rollbackability.mjs"],
+      "gaps": [
+        "release-rollbackability.mjs names a release that cannot roll back but always exits 0, and the production step runs it with || true, so nothing turns red. It informs the operator; it does not block.",
+        "Startup time is measured by workers/oursharedevents/scripts/measure-startup.mjs, but no workflow runs it, so a slow start would not turn anything red.",
+        "The rollback drill runs on staging only, by hand (staging-rollback-drill.yml)."
+      ]
+    },
+    {
+      "id": "12F-X",
+      "factor": "Dev/prod parity",
+      "rule": "Production runs a commit that passed the staging chain in the same run, with the same migration level and binding shapes as staging. Production is never more than 0 migrations and 14 days behind the commit staging runs.",
+      "status": "report-only",
+      "checks": ["scripts/ci/release-drift.mjs", "scripts/ci/env-parity.mjs"],
+      "gaps": [
+        "Not met today: production was last changed Sep 22 (OSE) and Jun 14 (ourWKRP); production D1 was at 77 migrations on Oct 1 against 152 on main. The drift check reports this; it blocks only after the production catch-up (OSE-1511) and the owner setting TWELVE_FACTOR_DRIFT_MODE to block."
+      ]
+    },
+    {
+      "id": "12F-XI",
+      "factor": "Logs",
+      "rule": "Logs are JSON lines on stdout, redacted, and kept by Workers Logs in every environment.",
+      "status": "enforced",
+      "checks": ["tests/e2e/0-architecture/log-redaction.invariant.spec.ts"],
+      "gaps": [
+        "No alerting or dashboards (OSE-1603): logs are kept, nobody is told when /health fails or 5xx climbs.",
+        "ourWKRP has no [observability] block (fixed in the ourWKRP pull request)."
+      ]
+    },
+    {
+      "id": "12F-XII",
+      "factor": "Admin processes",
+      "rule": "One-off admin work (migrations, backfills, purges) runs from CI against the same release, with a read-only dry run first.",
+      "status": "enforced",
+      "checks": ["scripts/ci/migration-dry-run.mjs"],
+      "gaps": ["The OSE-1511 post-deploy steps (0088 backfill, anon_id_returns purge, BigQuery dataset creation) and scripts/set-secrets.sh still run by hand from a workstation."]
+    },
+    {
+      "id": "CCR",
+      "factor": "Governance gate",
+      "rule": "A change to these rules or their checks carries a CCR worksheet scoring 95% or more over at least 5 loops. Every new check is watched failing on an injected fault before it is trusted (born red). The checks become merge-blocking only as required status checks, which the owner sets.",
+      "status": "report-only",
+      "checks": ["scripts/ci/ccr-gate.mjs"],
+      "gaps": [
+        "The CCR gate runs in warn mode until the owner sets CCR_GATE_MODE to block.",
+        "The new 12F checks are not required status checks until the owner adds them to branch protection.",
+        "The CCR gate does not yet count these rules, their checks or their workflows as governed paths (isGoverned in scripts/ci/ccr-gate.mjs), so a change to them passes without a tied worksheet even in block mode. Widening that list is itself a governed CCR change and waits for the owner."
+      ]
+    }
+  ]
+}
