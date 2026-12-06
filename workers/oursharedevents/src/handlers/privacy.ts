@@ -97,9 +97,10 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
       <li><strong>Cloudflare, Inc.</strong> — runs the website and stores our data (Cloudflare Workers and D1), signs staff in (Cloudflare Access), and may check that a form is sent by a person (Turnstile). Cloudflare processes data as a sub-processor under their
       <a href="https://www.cloudflare.com/cloudflare-customer-dpa/" target="_blank" rel="noopener">Data Processing Addendum</a>.</li>
       <li><strong>Google LLC</strong> — our server fetches a map picture of the event's place and keeps a backup of event details. Neither includes anything about you. Our pages load nothing from Google, unless you choose a link such as "Add to Google Calendar".</li>
+      <li><strong>Stripe, Inc.</strong> — takes payment from businesses and sponsors who pay us. Stripe sees the payer's name, email and card or bank details on its own pages. It never receives anything about attendees or the anonymous counts. Stripe handles this under its data processing terms, and is also responsible for its own fraud and identity checks.</li>
     </ul>
     <p>
-      Cloudflare and Google are based in the United States, so your data may be handled there.
+      Cloudflare, Google and Stripe are based in the United States, so your data may be handled there.
       Those transfers are covered by the EU-US Data Privacy Framework and by standard contractual
       clauses approved by the European Commission.
     </p>
@@ -134,9 +135,9 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
 
     <h2 id="phase2" class="phase-anchor">9. Commerce addendum (Phase 2 events)</h2>
     <p>
-      For events involving paid tickets or commerce, any payment data is processed exclusively by our
-      PCI DSS-compliant payment processor and is never stored by OurSharedEvents. Additional financial
-      data handling disclosures will be provided at point of payment.
+      If an organizer sells tickets, they sell them on their own ticketing site, which the event page
+      links to. We do not take payment for tickets, hold ticket money or see who buys. Whatever that
+      site collects is under that organizer's terms.
     </p>
 
     <h2 id="phase4" class="phase-anchor">10. Health information</h2>
@@ -165,7 +166,7 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
       there without telling the site which page you came from.
     </p>
 
-    <p class="updated" data-testid="privacy-updated">Last updated: 2026-11-28</p>
+    <p class="updated" data-testid="privacy-updated">Last updated: 2026-12-04</p>
   </main>
 </body>
 </html>`;

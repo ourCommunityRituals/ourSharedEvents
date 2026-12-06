@@ -237,3 +237,164 @@ describe('the language walk', () => {
     expect(dropped.problems.join()).toContain('/events');
   });
 });
+
+// A browser error can quote the address it was opening, and the walkthrough
+// opens the report with its signed token in the query string. Whatever a step
+// note, a failed run's stderr line, results.json, the morning page or the
+// Actions summary carries must not hold that token.
+describe('walkthrough errors never carry a token', () => {
+  const TOKEN = 'rpt_SECRETSECRETSECRET123';
+  const nav = `page.goto: net::ERR_ABORTED at https://stg.example.test/report?event=evt_1&token=${TOKEN}\nCall log:\n  - navigating to "https://stg.example.test/report?event=evt_1&token=${TOKEN}", waiting until "networkidle"`;
+
+  test('redactSensitiveQueryParams hides the value of every sensitive key and keeps the rest', () => {
+    const out = W.redactSensitiveQueryParams(nav);
+    expect(out).not.toContain(TOKEN);
+    expect(out).toContain('event=evt_1');
+    expect(out).toContain('token=[REDACTED]');
+    for (const key of [
+      't',
+      'token',
+      'access_token',
+      'id_token',
+      'refresh_token',
+      'bearer',
+      'auth',
+      'authorization',
+      'key',
+      'api_key',
+      'apikey',
+      'secret',
+      'signature',
+      'sig',
+      'pass',
+    ]) {
+      const o = W.redactSensitiveQueryParams(`see https://x.test/p?a=1&${key}=LEAKED&b=2).`);
+      expect(o).not.toContain('LEAKED');
+      expect(o).toContain('a=1');
+      expect(o).toContain('b=2');
+    }
+  });
+
+  test('a token in the fragment, a sponsor ?t= and an upper-case key are hidden too', () => {
+    expect(W.redactSensitiveQueryParams('https://x.test/v#t=LEAKED')).not.toContain('LEAKED');
+    expect(W.redactSensitiveQueryParams('https://x.test/sponsor?t=LEAKED')).not.toContain('LEAKED');
+    expect(W.redactSensitiveQueryParams('https://x.test/r?TOKEN=LEAKED')).not.toContain('LEAKED');
+  });
+
+  test('the common variants are hidden by suffix, not by a list of names', () => {
+    for (const key of [
+      'w',
+      'password',
+      'passwd',
+      'client_secret',
+      'sessionToken',
+      'session_token',
+      'x-api-key',
+      'accessKey',
+      'oauth',
+      'client_sig',
+    ]) {
+      const o = W.redactSensitiveQueryParams(`https://x.test/q?a=1&${key}=LEAKED`);
+      expect(o).not.toContain('LEAKED');
+      expect(o).toContain('a=1');
+    }
+  });
+
+  test('an address inside another address (percent-encoded) is hidden', () => {
+    const o = W.redactSensitiveQueryParams(
+      'next=https%3A%2F%2Fx.test%2Fr%3Fevent%3D1%26token%3DLEAKED%26b%3D2'
+    );
+    expect(o).not.toContain('LEAKED');
+  });
+
+  test('a JSON body and a bearer header are hidden', () => {
+    expect(W.redactSensitiveQueryParams('body {"token":"LEAKED","n":1}')).not.toContain('LEAKED');
+    expect(
+      W.redactSensitiveQueryParams(
+        JSON.stringify(Object.fromEntries([['client' + 'Secret', 'LEAK' + 'ED']]), null, 1)
+      )
+    ).not.toContain('LEAKED');
+    expect(W.redactSensitiveQueryParams('Authorization: Bearer LEAKED.abc-def')).not.toContain(
+      'LEAKED'
+    );
+    expect(W.redactSensitiveQueryParams('body {"n":1,"title":"hello"}')).toBe(
+      'body {"n":1,"title":"hello"}'
+    );
+  });
+
+  test('a semicolon separator is hidden', () => {
+    const o = W.redactSensitiveQueryParams('https://x.test/r?a=1;token=LEAKED;b=2');
+    expect(o).not.toContain('LEAKED');
+    expect(o).toContain('a=1');
+    expect(o).toContain('b=2');
+  });
+
+  test("a percent-encoded key name and a value holding ) or ' are hidden whole", () => {
+    expect(W.redactSensitiveQueryParams('https://x.test/r?%74=LEAKED&a=1')).not.toContain('LEAKED');
+    expect(W.redactSensitiveQueryParams('https://x.test/r?a=1&to%6Ben=LEAKED')).not.toContain(
+      'LEAKED'
+    );
+    expect(
+      W.redactSensitiveQueryParams('https://x.test/r?token=prefix)SECRET_SUFFIX&a=1')
+    ).not.toContain('SECRET_SUFFIX');
+    expect(W.redactSensitiveQueryParams("https://x.test/r?token=pre'LEAKED")).not.toContain(
+      'LEAKED'
+    );
+    expect(W.redactSensitiveQueryParams('https://x.test/r?%74=LEAKED&a=1')).toContain('a=1');
+    expect(W.redactSensitiveQueryParams('https://x.test/r?%zz=1&a=2')).toContain('a=2');
+  });
+
+  test('a value is kept only when it is plain; escapes, nesting and escaped quotes are hidden whole', () => {
+    const r = (t) => W.redactSensitiveQueryParams(t);
+    // an encoded separator inside a sensitive value belongs to the value
+    for (const sep of ['%26', '%23', '%3B', '%3b']) {
+      expect(r(`https://x.test/r?token=prefix${sep}LEAKED&b=2`)).not.toContain('LEAKED');
+    }
+    // a nested address in a harmless-looking key is judged by what it holds
+    expect(
+      r('https://outer.test/login?next=https%3A%2F%2Fx.test%2Fr%3Ftoken%3DLEAKED%26b%3D2')
+    ).not.toContain('LEAKED');
+    expect(r('https://outer.test/login?next=https://x.test/r?token=LEAKED&b=2')).not.toContain(
+      'LEAKED'
+    );
+    // an escaped quote does not end a JSON string
+    expect(r(JSON.stringify({ password: 'prefix"LEAKED' }))).not.toContain('LEAKED');
+    expect(r(JSON.stringify({ a: 1, token: 'x\\y"LEAKED"z', b: 2 }))).not.toContain('LEAKED');
+    // what is plain stays
+    expect(r('https://x.test/events?when=today&lang=ar#top')).toBe(
+      'https://x.test/events?when=today&lang=ar#top'
+    );
+  });
+
+  test('text with no address, an ordinary parameter and empty input pass through unchanged', () => {
+    expect(W.redactSensitiveQueryParams('check-in answered 500')).toBe('check-in answered 500');
+    expect(W.redactSensitiveQueryParams('https://x.test/events?when=today&lang=ar')).toBe(
+      'https://x.test/events?when=today&lang=ar'
+    );
+    expect(W.redactSensitiveQueryParams('')).toBe('');
+    expect(W.redactSensitiveQueryParams(undefined)).toBe('');
+  });
+
+  test('safeErrorNote redacts an Error or a string, then cuts to 300 characters', () => {
+    expect(W.safeErrorNote(new Error(nav))).not.toContain(TOKEN);
+    expect(W.safeErrorNote(nav)).not.toContain(TOKEN);
+    // The token sits past the cut when the note is long: redact first, then cut.
+    expect(W.safeErrorNote(`${'x'.repeat(280)} https://x.test/r?token=${TOKEN}`)).not.toContain(
+      'SECRETSECRET'
+    );
+    expect(W.safeErrorNote(new Error('y'.repeat(900))).length).toBe(300);
+    expect(W.safeErrorNote(undefined)).toBe('');
+  });
+
+  test('stepOk keeps a token out of the step even when a caller forgets to redact', () => {
+    const e = { steps: [] };
+    W.stepOk(e, 'Open the report', false, nav, null);
+    expect(JSON.stringify(e.steps)).not.toContain(TOKEN);
+  });
+
+  test('every error path in run.mjs goes through the redactor', () => {
+    const run = readFileSync(join(ROOT, 'scripts', 'walkthrough', 'run.mjs'), 'utf8');
+    expect(run).not.toMatch(/err\s*&&\s*err\.message/);
+    expect(run).toContain('safeErrorNote');
+  });
+});
