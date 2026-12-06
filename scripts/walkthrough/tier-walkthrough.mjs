@@ -218,8 +218,85 @@ export function createResults({ startedAt, base }) {
   };
 }
 
+// A browser error can quote the address it was opening, and the report is
+// opened with its signed token in the query string (or a sponsor link's ?t=,
+// or a vote pass in the fragment). Masking environment secrets does not cover
+// a token minted during the run, so a value under a sensitive key is replaced
+// before any note is stored or printed. Text the walkthrough itself writes
+// never needs the value, so nothing is lost.
+// A key is sensitive by its ending, not by a list of names we remember:
+// anything ending in token, secret, key, pass/password/passwd, sig/signature
+// or auth(orization), plus the two short signed-link keys `t` (sponsor link,
+// vote and crowd pass) and `w` (vote-code stamp).
+const KEY = String.raw`(?:[\w.-]*(?:token|secret|key|pass(?:word|wd)?|sig(?:nature)?|auth(?:orization)?|bearer)|t|w)`;
+const SENSITIVE_KEY_RE = new RegExp(`^${KEY}$`, 'i');
+// A query string or fragment (`?...` or `#...` stuck to the text before it) is
+// read as a list of pairs. A pair is kept only when its name is not sensitive
+// (decoded once, so `%74=` is `t=`) AND its value is plain: letters, digits,
+// `.`, `_`, `~`, `-`. Any other value (an escape, a nested address, a quote)
+// is hidden whole, because we cannot tell where a secret inside it ends.
+const PLAIN_VALUE_RE = /^[\w.~-]*$/;
+const SAFE_KEY_TEXT_RE = /^[\w.~%-]*$/;
+
+function decodeKey(key) {
+  try {
+    return decodeURIComponent(key);
+  } catch {
+    return key;
+  }
+}
+
+function redactQueryTail(tail) {
+  return tail
+    .split(/([&;#?])/)
+    .map((part, i) => {
+      if (i % 2 === 1 || part === '') return part;
+      const eq = part.indexOf('=');
+      if (eq === -1) return PLAIN_VALUE_RE.test(part) ? part : '[REDACTED]';
+      const key = part.slice(0, eq);
+      const value = part.slice(eq + 1);
+      if (!SENSITIVE_KEY_RE.test(decodeKey(key)) && PLAIN_VALUE_RE.test(value)) return part;
+      return `${SAFE_KEY_TEXT_RE.test(key) ? key : 'x'}=[REDACTED]`;
+    })
+    .join('');
+}
+
+// A word with an encoded separator in it (an address inside another address,
+// with no real `?` in sight) is judged by what it holds once decoded: if that
+// has a sensitive pair, the whole word goes.
+const ENCODED_WORD_RE = /[^\s"]*%(?:3[FDBfdb]|2[36])[^\s"]*/g;
+const holdsSensitivePair = (decoded) =>
+  new RegExp(String.raw`(?:^|[?&#;])${KEY}=`, 'i').test(decoded);
+
+// A JSON string value: any run of non-quote characters or backslash escapes.
+const SENSITIVE_JSON_RE = new RegExp(String.raw`("${KEY}"\s*:\s*")(?:[^"\\]|\\.)*(")`, 'gi');
+const BEARER_RE = /(\bBearer\s+)[\w.~+/=-]+/gi;
+
+export function redactSensitiveQueryParams(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/(?<=\S)([?#])([^\s"]+)/g, (_m, d, tail) => {
+      const prose = /[).,:!]+$/.exec(tail)?.[0] ?? '';
+      return d + redactQueryTail(tail.slice(0, tail.length - prose.length)) + prose;
+    })
+    .replace(ENCODED_WORD_RE, (word) => (holdsSensitivePair(decodeKey(word)) ? '[REDACTED]' : word))
+    .replace(SENSITIVE_JSON_RE, '$1[REDACTED]$2')
+    .replace(BEARER_RE, '$1[REDACTED]');
+}
+
+// Redact first, then cut: a token past the cut must not survive as a prefix.
+export function safeErrorNote(err) {
+  const raw = String((err && err.message) || err || '');
+  return redactSensitiveQueryParams(raw).slice(0, 300);
+}
+
 export function stepOk(entry, name, ok, note = '', shot = null) {
-  entry.steps.push({ name, ok: Boolean(ok), note: String(note || ''), shot });
+  entry.steps.push({
+    name,
+    ok: Boolean(ok),
+    note: redactSensitiveQueryParams(String(note || '')),
+    shot,
+  });
   return Boolean(ok);
 }
 

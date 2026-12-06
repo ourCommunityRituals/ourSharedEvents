@@ -213,7 +213,8 @@ function gateProblems(ci) {
   };
   expectRun(APPLY_MAIN, 'npx wrangler d1 migrations apply DB --env production --remote');
   expectRun(APPLY_FORMS, 'npx wrangler d1 migrations apply FORMS_DB --env production --remote');
-  expectRun(DEPLOY, 'npx wrangler deploy --env production');
+  // 12F-V: production ships the release built once in R0, not a fresh build of the source.
+  expectRun(DEPLOY, 'npx wrangler deploy "$GITHUB_WORKSPACE/dist/worker-release/index.js" --no-bundle --config wrangler.toml --env production');
   return out;
 }
 

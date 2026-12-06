@@ -49,6 +49,10 @@ const ALLOWED_UNREQUIRED = {
     'T0 test sections. Their verdict is the required aggregate "T0 Gate (tests)" (needs gate-tests-sub, fails on any non-success).',
   'oursharedevents-ci.yml#supersede':
     'Newer main push waiting? only answers a question for a push to main. On a pull request it always answers false and asserts nothing; T1 still waits on it, and the reconciler checks the answer.',
+  'oursharedevents-ci.yml#build-release':
+    'R0 Build release (12F-V) is new. Making it a required context is a branch protection change that waits for the owner (docs/governance/TWELVE-FACTOR.md). Until then a red R0 still stops every deploy: T1 and production both need it.',
+  'oursharedevents-ci.yml#build-release-verify':
+    'R0 Release verify (12F-V) runs the deploy jobs\' download and verify steps on every pull request. Same reason as build-release: requiring it is a branch protection change that waits for the owner.',
   'oursharedevents-ci.yml#summary':
     'Pipeline Summary only renders the board and the table; it asserts nothing. The reconciler is the enforcement anchor.',
 };
