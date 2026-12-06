@@ -52,7 +52,10 @@ runtime:
           if (status === 429) firstStop = sent;
           else if (status !== 404) others += 1;
         }
-        if (firstStop < 0 && sent < 44) {
+        // Past 50 s the final request below may land after the window reset, so a 429
+        // or a 404 there proves nothing either way. Skip, but only when every guess
+        // so far was a plain 404: any other answer (a 503, say) must still fail.
+        if (Date.now() - burstStart >= WINDOW_MS && others === 0) {
           console.log('NOT RUN (probe too slow): ' + sent + ' guesses took over 50 s, so the 60 s window cannot be judged');
           bru.setVar('refBurstSent', sent);
           bru.setVar('refBurstFirstStop', firstStop);
