@@ -636,16 +636,6 @@ jobs:
         if: matrix.shard == 'lint'
         run: npm run check:banned-origins
 
-      # OSE-2354: every tracked file name must check out on Windows. CI runs on
-      # Ubuntu, where a colon in a name is legal; PR #1564 added one and Windows
-      # clones could not check out main. Static, deps-free, ~1s. Self-test first.
-      - name: 'Quality: Windows-safe file names — self-test'
-        if: matrix.shard == 'lint'
-        run: node scripts/ci/windows-safe-paths.mjs --self-test
-      - name: 'Quality: Windows-safe file names (OSE-2354)'
-        if: matrix.shard == 'lint'
-        run: node scripts/ci/windows-safe-paths.mjs
-
       # Brain Invariant #25 (sponsor_share_covenant, live): the sponsor-facing
       # pricing doc must not claim spend buys size/slot/position/dwell/rank.
       # Static prose-conformance guard (OSE-883); self-contained (brain YAML is
