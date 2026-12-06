@@ -177,13 +177,13 @@ describe('North America is three region archives that between them cover it', ()
 });
 
 describe('target: the names a dry run uses', () => {
-  const wf = "env:\n  PROTOMAPS_BUILD: '20261205'\n";
+  const wf = "env:\n  PROTOMAPS_BUILD: '20261129'\n";
   it('names the region file, a <region>-<build> key and the load workflow build', () => {
     expect(m.regionTarget('ca', wf)).toEqual({
       problems: [],
       file: m.REGIONS.ca,
-      key: 'ca-20261205.pmtiles',
-      build: '20261205',
+      key: 'ca-20261129.pmtiles',
+      build: '20261129',
     });
   });
   it('reads the build the load workflow really names', () => {
