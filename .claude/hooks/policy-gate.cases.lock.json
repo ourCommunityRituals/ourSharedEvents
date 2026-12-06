@@ -1,5 +1,5 @@
 {
-  "tests": 504,
+  "tests": 542,
   "mustBlock": {
     "analysis-failed": 2,
     "bypass-permissions": 8,
@@ -10,7 +10,7 @@
     "d1-remote-migrate": 1,
     "d1-remote-write": 4,
     "encoded-command": 2,
-    "env-dump": 8,
+    "env-dump": 9,
     "gh-admin-merge": 4,
     "gh-api-protected": 21,
     "gh-auth-token": 8,
@@ -40,6 +40,7 @@
     "pipe-to-shell": 2,
     "prod-dispatch": 3,
     "self-config": 46,
+    "variable-program": 21,
     "wrangler-deploy": 13,
     "wrangler-destroy": 5,
     "wrangler-production": 3,

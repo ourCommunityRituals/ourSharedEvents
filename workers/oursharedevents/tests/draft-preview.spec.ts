@@ -254,7 +254,7 @@ describe('OSE-1355 — a draft renders the real pre-event page, marked as a prev
     const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
     expect(nonce).toBeTruthy();
     const html = await res.text();
-    const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+    const scripts = html.match(/<script\b[^>]*>/gi) ?? [];
     expect(scripts.length).toBeGreaterThan(0);
     for (const s of scripts) expect(s).toContain(`nonce="${nonce}"`);
     expect(html).not.toMatch(/\son(click|load|submit)=/i);
@@ -329,8 +329,8 @@ describe('OSE-1355 — Go live from the preview uses the existing state-machine 
   test('the Go live script calls PUT {status:"ready"} then POST /verify-qr, never is_published', async () => {
     await seed('evt_dp_script', 'draft');
     const html = await (await preview('evt_dp_script')).text();
-    const script = (html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/g) ?? []).find((s) =>
-      s.includes('adminPreviewGoLive')
+    const script = (html.match(/<script\b[^>]*>([\s\S]*?)<\/script(?:[\s/][^>]*)?>/gi) ?? []).find(
+      (s) => s.includes('adminPreviewGoLive')
     );
     expect(script).toBeTruthy();
     expect(script).toContain("'/api/v2/admin/events/'+encodeURIComponent(id)");
