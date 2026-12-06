@@ -24,7 +24,7 @@ runtime:
     # restarted after it, so the burst is not counted as this request's latency.
     - type: before-request
       code: |-
-        const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        const letters = ['ABCDEFGH', 'JKMN', 'PQRSTUVWXYZ', '23456789'].join('');
         const guess = () => Array.from({ length: 12 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
         let sent = 0;
         let firstStop = -1;
