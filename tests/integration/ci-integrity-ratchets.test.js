@@ -60,6 +60,7 @@ describe('CI integrity ratchets (OSE-1606): the real tree', () => {
       ...Object.values(b.skipsUnconditional.byFile),
       ...Object.values(b.skipsConditional.byFile),
       ...b.orphanSpecs.files,
+      ...b.orphanSpecsWider.files,
       // Token split (OSE-1695): each key, every per-file entry and every retired site.
       ...TOKEN_KEYS.map((k) => b[k]),
       ...TOKEN_KEYS.flatMap((k) => Object.values(b[k].byFile)),
