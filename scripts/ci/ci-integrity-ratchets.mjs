@@ -111,15 +111,33 @@ export function countSkips(root) {
   return { unconditional, conditional };
 }
 
-/** tests/e2e specs that no workflow names (full path, directory prefix, or glob). */
-export function findOrphanSpecs(root) {
+/** Test folders whose specs must be named by a workflow (path, directory prefix or glob). */
+export const SPEC_ROOTS = ['tests/e2e'];
+
+/**
+ * The other test folders. They get their own counter, so folders that were never watched
+ * start at their own baseline (which may only shrink) instead of raising the e2e one.
+ */
+export const WIDER_SPEC_ROOTS = [
+  'tests/api',
+  'tests/red-team',
+  'tests/playwright',
+  'tests/smoke',
+  'tests/ui',
+];
+
+/** Specs under SPEC_ROOTS that no workflow names (full path, directory prefix, or glob). */
+export function findOrphanSpecs(root, roots = SPEC_ROOTS) {
   const wfText = workflowFiles(root)
     .map((f) => readFileSync(f, 'utf8'))
     .join('\n')
     .split(/\r?\n/)
     .filter((l) => !/^\s*#/.test(l))
     .join('\n');
-  const tokens = [...wfText.matchAll(/tests\/e2e\/[^\s'"`\\;)(,]+/g)].map((m) => m[0]);
+  const rootsRe = [...SPEC_ROOTS, ...WIDER_SPEC_ROOTS].map((r) => r.replace('/', '\\/')).join('|');
+  const tokens = [
+    ...wfText.matchAll(new RegExp('(?:' + rootsRe + ')\\/[^\\s\'"`\\\\;)(,]+', 'g')),
+  ].map((m) => m[0]);
   const matchers = tokens.map((t) => {
     if (t.endsWith('/')) return (p) => p.startsWith(t);
     if (t.includes('*')) {
@@ -136,7 +154,8 @@ export function findOrphanSpecs(root) {
     }
     return (p) => p === t;
   });
-  return walk(join(root, 'tests/e2e'))
+  return roots
+    .flatMap((r) => walk(join(root, r)))
     .filter((f) => /\.(spec|test)\.(js|ts)$/.test(f))
     .map((f) => rel(root, f))
     .filter((p) => !matchers.some((m) => m(p)))
@@ -152,12 +171,20 @@ export function measure(root) {
     skipsUnconditional: { total: sum(skips.unconditional), byFile: skips.unconditional },
     skipsConditional: { total: sum(skips.conditional), byFile: skips.conditional },
     orphanSpecs: { files: findOrphanSpecs(root) },
+    orphanSpecsWider: { files: findOrphanSpecs(root, WIDER_SPEC_ROOTS) },
     ...measureTokenSplit(root),
   };
 }
 
-export const KEYS = ['continueOnError', 'skipsUnconditional', 'skipsConditional', 'orphanSpecs'];
-const count = (e, k) => (k === 'orphanSpecs' ? e[k].files.length : e[k].total);
+export const KEYS = [
+  'continueOnError',
+  'skipsUnconditional',
+  'skipsConditional',
+  'orphanSpecs',
+  'orphanSpecsWider',
+];
+const isFileKey = (k) => k === 'orphanSpecs' || k === 'orphanSpecsWider';
+const count = (e, k) => (isFileKey(k) ? e[k].files.length : e[k].total);
 
 // ── Token split (OSE-1695): directional ratchets ────────────────────────────
 // Built from two lists so no quoted direction word is assigned to a key whose
@@ -349,7 +376,7 @@ export function compare(current, baseline, baseBaseline) {
   const problems = [];
   for (const k of KEYS) {
     const cur = count(current, k);
-    const base = k === 'orphanSpecs' ? baseline[k].files.length : baseline[k].total;
+    const base = isFileKey(k) ? baseline[k].files.length : baseline[k].total;
     if (cur > base)
       problems.push(
         `${k}: ${cur} > baseline ${base} (a new one was added; remove it or fix the cause)`
@@ -358,20 +385,19 @@ export function compare(current, baseline, baseBaseline) {
       problems.push(
         `${k}: ${cur} < baseline ${base} (lower ${BASELINE_FILE} to ${cur} in this change so the gain is locked)`
       );
-    if (baseBaseline) {
-      const bb = k === 'orphanSpecs' ? baseBaseline[k].files.length : baseBaseline[k].total;
+    if (baseBaseline?.[k]) {
+      const bb = isFileKey(k) ? baseBaseline[k].files.length : baseBaseline[k].total;
       if (base > bb)
         problems.push(`${k}: baseline raised to ${base} above the base branch's ${bb}`);
     }
     if (cur !== base) continue;
     // Equal totals can hide a swap (one fixed, one added): compare entries too.
-    if (k === 'orphanSpecs') {
+    if (isFileKey(k)) {
       const known = new Set(baseline[k].files.map((f) => f.path));
-      for (const f of current[k].files)
-        if (!known.has(f)) problems.push(`orphanSpecs: new orphan ${f}`);
+      for (const f of current[k].files) if (!known.has(f)) problems.push(`${k}: new orphan ${f}`);
       for (const f of known)
         if (!current[k].files.includes(f))
-          problems.push(`orphanSpecs: ${f} is no longer an orphan; remove it from the baseline`);
+          problems.push(`${k}: ${f} is no longer an orphan; remove it from the baseline`);
     } else {
       for (const [f, n] of Object.entries(current[k].byFile)) {
         const b = baseline[k].byFile[f]?.count ?? 0;
@@ -400,13 +426,13 @@ async function main() {
         'CI integrity ratchet baseline (OSE-1606). Each count may only move in its good direction (most may only fall; the token-split keys say theirs in `direction`, OSE-1695); every entry carries a reason.',
     };
     for (const k of KEYS) {
-      if (k === 'orphanSpecs') {
+      if (isFileKey(k)) {
         next[k] = {
           total: cur[k].files.length,
           files: cur[k].files.map((p) => ({
             path: p,
             reason:
-              baseline?.[k].files.find((f) => f.path === p)?.reason ||
+              baseline?.[k]?.files.find((f) => f.path === p)?.reason ||
               'TODO: wire into a workflow or delete (OSE-1244)',
           })),
         };

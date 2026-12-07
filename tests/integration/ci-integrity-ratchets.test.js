@@ -189,6 +189,15 @@ describe('CI integrity ratchets (OSE-1606): born-red on injected faults', () => 
     expect(r.stderr).toMatch(/orphanSpecs: 1 > baseline 0/);
   });
 
+  test('a new orphan spec under a widened root (api, red-team, playwright, smoke, ui) is red', () => {
+    for (const dir of ['api', 'red-team', 'playwright', 'smoke', 'ui']) {
+      put(root, `tests/${dir}/unnamed.spec.ts`, "test('a', () => {});\n");
+    }
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/orphanSpecsWider: 5 > baseline 0/);
+  });
+
   test('naming a spec in a workflow (path, dir prefix or glob) is not an orphan', () => {
     put(root, 'tests/e2e/3-flows/b.spec.ts', "test('a', () => {});\n");
     put(root, 'tests/e2e/2-pages/form-x.spec.ts', "test('a', () => {});\n");
