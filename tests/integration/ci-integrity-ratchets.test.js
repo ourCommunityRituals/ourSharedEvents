@@ -212,6 +212,20 @@ describe('CI integrity ratchets (OSE-1606): born-red on injected faults', () => 
     expect(run(root).status).toBe(0);
   });
 
+  test('naming a whole widened root in a workflow is not an orphan', () => {
+    put(root, 'tests/red-team/a.spec.ts', "test('a', () => {});\n");
+    put(root, 'tests/ui/smoke/b.spec.ts', "test('a', () => {});\n");
+    put(
+      root,
+      WF,
+      CLEAN_WF + '            tests/e2e/1-smoke/named.spec.ts tests/red-team/ tests/ui/smoke/\n'
+    );
+    expect(run(root).status).toBe(0);
+    // Born red: without the workflow naming them, the same specs are orphans.
+    put(root, WF, CLEAN_WF + '            tests/e2e/1-smoke/named.spec.ts\n');
+    expect(run(root).stderr).toMatch(/orphanSpecsWider: 2 > baseline 0/);
+  });
+
   test('a shrunk count is red until the baseline is lowered', () => {
     put(
       root,

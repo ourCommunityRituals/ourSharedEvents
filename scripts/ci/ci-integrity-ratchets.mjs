@@ -136,7 +136,7 @@ export function findOrphanSpecs(root, roots = SPEC_ROOTS) {
     .join('\n');
   const rootsRe = [...SPEC_ROOTS, ...WIDER_SPEC_ROOTS].map((r) => r.replace('/', '\\/')).join('|');
   const tokens = [
-    ...wfText.matchAll(new RegExp('(?:' + rootsRe + ')\\/[^\\s\'"`\\\\;)(,]+', 'g')),
+    ...wfText.matchAll(new RegExp('(?:' + rootsRe + ')\\/[^\\s\'"`\\\\;)(,]*', 'g')),
   ].map((m) => m[0]);
   const matchers = tokens.map((t) => {
     if (t.endsWith('/')) return (p) => p.startsWith(t);
