@@ -68,7 +68,7 @@ This section is the statement of method for ODbL section 4.6(b), in case that se
 applies (duty L10).
 
 1. **Source:** `https://build.protomaps.com/20261206.pmtiles`, the Protomaps daily build of
-   2026-12-05 (its size is recorded from the first `measure` run and listed with its checksums at
+   2026-12-06 (140,201,229,764 bytes; listed with its checksums at
    <https://build-metadata.protomaps.dev/builds.json>). The build name is `PROTOMAPS_BUILD`
    in `.github/workflows/street-map-archive-load.yml`, which is the source of truth; a
    refresh changes it there and here in one pull request.
