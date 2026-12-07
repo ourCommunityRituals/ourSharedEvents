@@ -207,6 +207,22 @@ export const PAGE_SURFACES: Readonly<Record<string, PageSurface>> = {
     '/demo/bocce/network',
     '/demo/bocce/no-such-site'
   ),
+  '/demo/hosts': page('The host-type demo index.', '/demo/hosts'),
+  '/demo/hosts/:param': page(
+    'A host-type demo page, and the unknown-host page.',
+    '/demo/hosts/backyard',
+    '/demo/hosts/park',
+    '/demo/hosts/bar',
+    '/demo/hosts/community-centre',
+    '/demo/hosts/worship',
+    '/demo/hosts/business',
+    '/demo/hosts/partnership',
+    '/demo/hosts/fair',
+    '/demo/hosts/boosters',
+    '/demo/hosts/all-gender',
+    '/demo/hosts/social',
+    '/demo/hosts/no-such-site'
+  ),
 
   // ── Site pages ───────────────────────────────────────────────────────────
   '/privacy': page('Privacy policy.', '/privacy'),

@@ -1,0 +1,91 @@
+info:
+  name: "Leagues | referee | repeated wrong codes are stopped"
+  type: http
+  seq: 199
+
+# Last in this folder on purpose: the limit counts by caller address for one
+# minute, so a later referee call from this runner would be stopped too. Only
+# wrong codes are sent (no seat needed), at most 45, stopping at the first 429.
+# The right-code-does-not-bypass case is proven in the worker pool (referee-seats.spec.ts).
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/referee/matches"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: "{\"code\": \"ZZZZ-ZZZZ-ZZZZ\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    # The burst runs BEFORE the request, and the collection's latency clock is
+    # restarted after it, so the burst is not counted as this request's latency.
+    - type: before-request
+      code: |-
+        const letters = ['ABCDEFGH', 'JKMN', 'PQRSTUVWXYZ', '23456789'].join('');
+        const guess = () => Array.from({ length: 12 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+        let sent = 0;
+        let firstStop = -1;
+        let others = 0;
+        // The limit counts in a fixed 60-second window from the first guess. If the
+        // runner is so slow that the guesses spread past it, "no 429" says nothing
+        // about the limiter. So the burst stops at 50 seconds and, with no 429 by
+        // then, the case is skipped and says so (it never fails a working limiter).
+        const burstStart = Date.now();
+        const WINDOW_MS = 50000;
+        while (firstStop < 0 && sent < 44 && Date.now() - burstStart < WINDOW_MS) {
+          sent += 1;
+          let status = 0;
+          try {
+            const r = await bru.sendRequest({
+              method: 'POST',
+              url: bru.interpolate('{{baseUrl}}/api/v2/referee/matches'),
+              headers: { 'Content-Type': 'application/json' },
+              data: JSON.stringify({ code: guess() }),
+            });
+            status = r.status;
+          } catch (e) {
+            status = e && (e.status || (e.response && e.response.status)) || 0;
+          }
+          if (status === 429) firstStop = sent;
+          else if (status !== 404) others += 1;
+        }
+        // Past 50 s the final request below may land after the window reset, so a 429
+        // or a 404 there proves nothing either way. Skip, but only when every guess
+        // so far was a plain 404: any other answer (a 503, say) must still fail.
+        if (Date.now() - burstStart >= WINDOW_MS && others === 0) {
+          console.log('NOT RUN (probe too slow): ' + sent + ' guesses took over 50 s, so the 60 s window cannot be judged');
+          bru.setVar('refBurstSent', sent);
+          bru.setVar('refBurstFirstStop', firstStop);
+          bru.setVar('refBurstOthers', others);
+          bru.setVar('requestStartTime', Date.now());
+          bru.runner.skipRequest();
+          return;
+        }
+        bru.setVar('refBurstSent', sent);
+        bru.setVar('refBurstFirstStop', firstStop);
+        bru.setVar('refBurstOthers', others);
+        bru.setVar('requestStartTime', Date.now());
+    - type: after-response
+      code: |-
+        const sent = bru.getVar('refBurstSent');
+        const firstStop = bru.getVar('refBurstFirstStop');
+        test('referee code: every wrong guess is one 404 until the limit', function () {
+          expect(bru.getVar('refBurstOthers')).to.eql(0);
+        });
+        test('referee code: repeated wrong guesses are stopped with a 429', function () {
+          expect(firstStop, 'no 429 in ' + sent + ' guesses').to.be.greaterThan(1);
+          expect(firstStop).to.be.at.most(40);
+        });
+        test('referee code: the next wrong guess is still stopped', function () {
+          expect(res.getStatus()).to.eql(firstStop > 0 ? 429 : 404);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

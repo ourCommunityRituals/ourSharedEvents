@@ -49,6 +49,8 @@ export const UNLIMITED_PAGES: Readonly<Record<string, Unlimited>> = {
   '/demo/:param': fixed('A demo site, built from fixtures in the bundle'),
   '/demo/bocce': fixed('The practice bocce parent page, built from fixtures in the bundle'),
   '/demo/bocce/:param': fixed('A practice bocce venture, built from fixtures in the bundle'),
+  '/demo/hosts': fixed('The host-type demo index, built from fixtures in the bundle'),
+  '/demo/hosts/:param': fixed('A host-type demo page, built from fixtures in the bundle'),
   '/ui-preview': fixed('The component showcase'),
 
   // ── Forwards and POST targets ────────────────────────────────────────────
