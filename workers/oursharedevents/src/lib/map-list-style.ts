@@ -19,3 +19,17 @@
 export const MAP_LIST_HIDDEN_CLASS = 'amap-quiet';
 
 export const MAP_LIST_STYLE = `<style>.${MAP_LIST_HIDDEN_CLASS}:not(:focus-within){position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}</style>`;
+
+/**
+ * Wide screens (owner, 2026-12-07: "the list should not be listed on the home
+ * page"). A map whose hexagons are links only from 480, 640 or 760 px (links
+ * 1, 2, 3 in attendee-map.ts) shows its list below that width, a phone's way
+ * in, and hides it from there up, where every hexagon can be tapped or clicked.
+ * Hidden the same accessible way as above. One rule is sent, for the map's step.
+ */
+export const MAP_LIST_WIDE_CLASS = 'amap-q';
+const WIDE_FROM_PX = [480, 640, 760] as const;
+
+export function mapListWideStyle(step: 1 | 2 | 3): string {
+  return `<style>@media(min-width:${WIDE_FROM_PX[step - 1]}px){.${MAP_LIST_WIDE_CLASS}${step}:not(:focus-within){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}</style>`;
+}

@@ -106,7 +106,7 @@ describe('the landing groups areas it cannot draw large enough to tap', () => {
     expect(count(map.html, 'amap-legend-area')).toBe(map.areas.length);
     // These regions are links only on a wider screen, so the list is a phone's way in.
     expect(map.html).toMatch(/class="amap-w[123]"/);
-    expect(map.html).toContain('class="amap-legend"');
+    expect(map.html).toMatch(/class="amap-legend amap-q[123]"/);
     expect(map.html).not.toContain('amap-quiet');
   });
 
@@ -305,6 +305,23 @@ describe('groupForTaps picks what can be tapped', () => {
     expect(map.html).not.toContain('amap-quiet');
   });
 
+  // Owner, 2026-12-07 (staging home page): "the list should not be listed on the
+  // home page". A phone that cannot tap the hexagons keeps it; a screen wide
+  // enough for them to be links does not show it.
+  test('a map whose hexagons are links from a width hides its list from that width up', () => {
+    const disk60 = gridDisk(latLngToCell(41.66, -87.68, 7), 4).slice(0, MAX_MAP_AREAS);
+    const items = disk60.map((c, i) => ({ ...eventAt(300 + i, 0, 0), h3_res7: c }));
+    const html = landing(items).html;
+    const step = /class="amap-legend amap-q([123])"/.exec(html)?.[1];
+    expect(step, 'the list carries its step').toBeDefined();
+    const from = [480, 640, 760][Number(step) - 1];
+    expect(html).toContain(
+      `@media(min-width:${from}px){.amap-q${step}:not(:focus-within){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}`
+    );
+    // Still in the page for the distance script and a screen reader.
+    expect(count(html, 'amap-legend-area')).toBeGreaterThan(0);
+  });
+
   test('a map that is not the landing never hides its list', () => {
     const map = renderAttendeeMap(NEAR, {
       now: NOW,
@@ -314,6 +331,7 @@ describe('groupForTaps picks what can be tapped', () => {
     });
     expect(count(map.html, 'amap-area-link')).toBe(4);
     expect(map.html).not.toContain('amap-quiet');
+    expect(map.html).not.toMatch(/amap-q[123]/);
   });
 
   test('outside a region there is no way back to all regions', () => {
