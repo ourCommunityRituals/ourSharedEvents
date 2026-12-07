@@ -312,8 +312,10 @@ describe('groupForTaps picks what can be tapped', () => {
     const disk60 = gridDisk(latLngToCell(41.66, -87.68, 7), 4).slice(0, MAX_MAP_AREAS);
     const items = disk60.map((c, i) => ({ ...eventAt(300 + i, 0, 0), h3_res7: c }));
     const html = landing(items).html;
-    const step = /class="amap-legend amap-q([123])"/.exec(html)?.[1];
-    expect(step, 'the list carries its step').toBeDefined();
+    // The step comes from the hexagon links, and the list must carry the same one.
+    const step = /class="amap-w([123])"/.exec(html)?.[1];
+    expect(step, 'the hexagons are links from a width').toBeDefined();
+    expect(html).toContain(`class="amap-legend amap-q${step}"`);
     const from = [480, 640, 760][Number(step) - 1];
     expect(html).toContain(
       `@media(min-width:${from}px){.amap-q${step}:not(:focus-within){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}`
