@@ -85,7 +85,7 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
 
     <h2>4. Cookies</h2>
     <ul>
-      <li><strong>${ANON_COOKIE_NAME}</strong> — a random anonymous id, set when you open an event form or a room's voting code. It lets us count you once and see that people come back, without knowing who you are. It is not linked to your name or email. It lasts one year. You can delete it at any time in your browser settings.</li>
+      <li><strong>${ANON_COOKIE_NAME}</strong> — a random anonymous id, set when you open an event form, a room's voting code or an online voting link. A poster code does not set it. It lets us count you once and see that people come back, without knowing who you are. It is not linked to your name or email. It lasts one year. You can delete it at any time in your browser settings.</li>
       <li><strong>Staff sign-in</strong> — venue staff and admins who sign in get a sign-in cookie from Cloudflare Access. Visitors never get it.</li>
       <li><strong>cf_clearance</strong> — a security check only. Our hosting provider, Cloudflare, may set it when it checks that a visitor is a person and not a bot. We don't set it, read it or use it for anything else. It isn't linked to your name, email or the anonymous id above, and it expires on its own after a short time. Blocking it may mean you're asked to pass the check again.</li>
     </ul>

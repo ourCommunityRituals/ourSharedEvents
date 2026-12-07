@@ -300,6 +300,18 @@ describe('ADR-018: public privacy text states the declined regimes, never promis
   }
 });
 
+describe('BE-10 L1: cookie paragraph names every place the anonymous cookie is set', () => {
+  // The cookie is set on event forms, the room's vote code and the online
+  // voting link (/q/crowd), never by a poster code (handlers/qr-scan.ts).
+  test('page names forms, the vote code and the online voting link, and says a poster code sets none', async () => {
+    const html = await handlePrivacyPage().text();
+    expect(html).toContain('event form');
+    expect(html).toContain("room's voting code");
+    expect(html).toContain('online voting link');
+    expect(html).toContain('A poster code does not set it.');
+  });
+});
+
 describe('BE-10 L2: /privacy route via SELF fetch', () => {
   test('GET /privacy returns 200', async () => {
     const res = await SELF.fetch('https://t.test/privacy');
