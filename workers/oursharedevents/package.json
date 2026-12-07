@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.23.0",
-    "@cloudflare/workers-types": "^5.20261124.1",
+    "@cloudflare/workers-types": "^5.20261129.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/jsdom": "^28.0.1",
@@ -45,7 +45,7 @@
     "jsdom": "^29.0.2",
     "typescript": "^5.0.0",
     "vitest": "^4.1.12",
-    "wrangler": "4.167.0"
+    "wrangler": "4.169.1"
   },
   "overrides": {
     "undici": "7.30.0",
