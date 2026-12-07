@@ -404,7 +404,11 @@ describe('a vote without a good pass is refused, and writes nothing', () => {
     const wire = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
     wire.k = 'f'.repeat(64);
     const forged = `${prefix}${btoa(JSON.stringify(wire)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.${mac}`;
-    for (const bad of [forged, p.slice(0, -2) + 'AA', 'vp1.x.y']) {
+    // Change the FIRST character of the MAC, which always changes the bytes. The old
+    // suffix swap (last two characters to 'AA') left a pass unchanged about 1 time in
+    // 1,000, when the MAC already ended in 'AA', and the vote then answered 200.
+    const flipped = `${prefix}${body}.${mac[0] === 'A' ? 'B' : 'A'}${mac.slice(1)}`;
+    for (const bad of [forged, flipped, 'vp1.x.y']) {
       const res = await vote(N1, { object_id: a, side: 'up', pass: bad });
       expect(res.status).toBe(403);
       expect(res.json.code).toBe('VOTE_PASS_INVALID');
