@@ -3471,7 +3471,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 39
+      "testCount": 40
     },
     {
       "file": "workers/oursharedevents/tests/seed-live-rows-verified.spec.ts",
