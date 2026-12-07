@@ -101,7 +101,7 @@ jobs:
 
       - name: Run the reviewer on the fixtures
         id: reviewer
-        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         with:
           # Workload identity federation, as in claude-review.yml. No stored key.
           anthropic_federation_rule_id: ${{ vars.ANTHROPIC_WIF_RULE_MAIN }}

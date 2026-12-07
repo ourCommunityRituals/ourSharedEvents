@@ -261,7 +261,7 @@ jobs:
 
       # SHA-pinned (supply-chain): a mutable @v1 tag can be force-pushed to run
       # attacker code with this job's Claude credentials + write scopes. Bump via Dependabot.
-      - uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1
+      - uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         id: claude-review
         if: steps.check-key.outputs.skip != 'true' && steps.charter.outputs.skip != 'true'
         continue-on-error: true # the next step decides; a failed review goes red, not green
@@ -362,7 +362,7 @@ jobs:
         if: steps.check-key.outputs.skip != 'true'
 
       # No `prompt`: tag mode answers the @claude comment itself.
-      - uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1
+      - uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         if: steps.check-key.outputs.skip != 'true'
         continue-on-error: true
         with:
