@@ -1,0 +1,36 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Blue Island as one box",
+    "note": "One box around the town outline(s) the product already ships (src/lib/ncr/corridor-geographies.generated.ts), plus about 100 m. Measure only: it sizes the street-map cut for one town; nothing is loaded. A real map recipe would hold cells, not a box (analysis: team/anticipate/town-shaped-maps)."
+  },
+  "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+      [
+        [
+          [
+            -87.711,
+            41.632
+          ],
+          [
+            -87.65,
+            41.632
+          ],
+          [
+            -87.65,
+            41.678
+          ],
+          [
+            -87.711,
+            41.678
+          ],
+          [
+            -87.711,
+            41.632
+          ]
+        ]
+      ]
+    ]
+  }
+}

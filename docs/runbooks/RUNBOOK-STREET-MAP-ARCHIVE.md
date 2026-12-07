@@ -82,11 +82,13 @@ first. Production reads the same object once it is bound ("Production, later").
 | Setting for the key | `MAP_TILES_ARCHIVE`   | `MAP_TILES_ARCHIVE`            |
 
 `YYYYMMDD` is the date of the Protomaps build the file was cut from.
-`wrangler.toml` carries `us-20261129.pmtiles`: build `20261129`, named on
-2026-11-30 after build `20261120` aged out unloaded (the `measure` run of
-2026-11-30, run 46440897401, stopped at "The build is still offered at Protomaps").
-It is offered through about 2026-12-05 (UTC), by the same one-week observation; its
+`wrangler.toml` carries `us-20261205.pmtiles`: build `20261205`, named on
+2026-12-06 after build `20261129` aged out unloaded (the `measure` run of
+2026-12-06, run 47672338583, stopped at "The build is still offered at Protomaps").
+It is offered through about 2026-12-12 (UTC), by the same one-week observation; its
 size, version and checksums are read from the next `measure` run. Before that,
+build `20261129` was named on 2026-11-30 after build `20261120` aged out unloaded
+(the `measure` run of 2026-11-30, run 46440897401, stopped at the same guard). Before that,
 build `20261120` was named on
 2026-11-21 after build `20261115` was not loaded inside its window (the load
 run of 2026-11-21 stopped at the bucket's sign-in, 401 Unauthorized, and the
@@ -334,7 +336,7 @@ the deploy credential is never on a machine with `pmtiles` or `rclone`.
    run is on. Then the cut's own command, with `--dry-run`:
 
    ```bash
-   pmtiles extract https://build.protomaps.com/20261129.pmtiles us-20261129.pmtiles --region=docs/runbooks/street-map-us-region.geojson --maxzoom=14 --dry-run
+   pmtiles extract https://build.protomaps.com/20261205.pmtiles us-20261205.pmtiles --region=docs/runbooks/street-map-us-region.geojson --maxzoom=14 --dry-run
    ```
 
    It works out the tiles and prints the archive size without fetching them. The
@@ -359,7 +361,7 @@ the deploy credential is never on a machine with `pmtiles` or `rclone`.
 5. **Cut the United States file:**
 
    ```bash
-   pmtiles extract https://build.protomaps.com/20261129.pmtiles us-20261129.pmtiles --region=docs/runbooks/street-map-us-region.geojson --maxzoom=14
+   pmtiles extract https://build.protomaps.com/20261205.pmtiles us-20261205.pmtiles --region=docs/runbooks/street-map-us-region.geojson --maxzoom=14
    ```
 
    The command reads the build at Protomaps by byte range and writes only the
@@ -374,7 +376,7 @@ the deploy credential is never on a machine with `pmtiles` or `rclone`.
 6. **Check the file before it goes anywhere:**
 
    ```bash
-   node workers/oursharedevents/scripts/check-street-map-archive.mjs us-20261129.pmtiles
+   node workers/oursharedevents/scripts/check-street-map-archive.mjs us-20261205.pmtiles
    ```
 
    It reads the file with the Worker's own reader and drawing code
@@ -403,7 +405,7 @@ the deploy credential is never on a machine with `pmtiles` or `rclone`.
      nothing for London and Mexico City, which the region leaves out;
    - the file's name is the key `wrangler.toml` reads, on the commit of the run.
 
-   It writes `us-20261129.pmtiles.check.json` beside the file: the byte size,
+   It writes `us-20261205.pmtiles.check.json` beside the file: the byte size,
    the SHA-256, the header, the directory layout and each draw. The workflow
    keeps that record as the run artifact `street-map-archive-check-record` (90
    days, and for a file that failed too) and prints the byte size and the
@@ -413,7 +415,7 @@ the deploy credential is never on a machine with `pmtiles` or `rclone`.
 7. **Upload** under the dated key:
 
    ```bash
-   rclone copyto us-20261129.pmtiles r2:ose-map-tiles/us-20261129.pmtiles --immutable --s3-chunk-size=256M --stats=1m --stats-one-line -v
+   rclone copyto us-20261205.pmtiles r2:ose-map-tiles/us-20261205.pmtiles --immutable --s3-chunk-size=256M --stats=1m --stats-one-line -v
    ```
 
    The key pair reaches rclone as environment variables of this step and the two
@@ -684,7 +686,7 @@ writes nothing and can run at any time.
      terminal.
 
 4. **Owner: load.** The same dispatch with `mode` = `load`. Green means the
-   bucket lists `us-20261129.pmtiles` at the checked size. Any red is explained
+   bucket lists `us-20261205.pmtiles` at the checked size. Any red is explained
    in "What stops a run". **This is the first public street.** The switch is
    already on for staging (step 8, done 2026-11-15 before any load). A Worker
    instance that asked and found no object remembers that for one minute and
@@ -702,7 +704,7 @@ writes nothing and can run at any time.
 6. **Owner: lock the object.** Only after the load is green. In the Cloudflare
    dashboard: R2 object storage, the bucket `ose-map-tiles`, the **Settings**
    tab, the **Bucket lock rules** card, **Add rule**. Name it after the build
-   (`us-20261129`), give it the whole key as its prefix (`us-20261129.pmtiles`),
+   (`us-20261205`), give it the whole key as its prefix (`us-20261205.pmtiles`),
    choose to keep objects locked indefinitely, and **Save changes**. From then
    on Cloudflare refuses to overwrite or delete that object, for the load token
    and for every other credential, until the rule is removed. New keys can
