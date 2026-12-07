@@ -109,7 +109,7 @@ SCAN_RETURNS_RETENTION_DAYS = "365"
 PUBLISH_GRACE_MINUTES = "10"
 SPONSOR_GEO_MATCH_ENABLED = "0"
 # Same archive key and switch as staging (held equal by the client-test-site test).
-MAP_TILES_ARCHIVE = "us-20261205.pmtiles"
+MAP_TILES_ARCHIVE = "us-20261206.pmtiles"
 STREET_MAP = "on"
 VOTING_ENABLED = "on"
 TURNSTILE_ENABLED = "0"
