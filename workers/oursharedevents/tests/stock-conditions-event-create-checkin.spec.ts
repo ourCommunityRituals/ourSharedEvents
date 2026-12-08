@@ -10,9 +10,11 @@
  * confirm): voting (done), event create and check-in (this file), then
  * sign-up, sponsors, scores and reports.
  *
- * Born-red (watched failing, 4 of 8): with the derived-slug retry switched off the
- * derived burst answers 409s; with the check-in counter left unchanged on a
- * repeat, the burst, replay and retry tests land under their count.
+ * Born-red, each test watched failing on an injected fault, then restored:
+ * derived-slug retry off (derived burst); a slug clash answered 201 (chosen
+ * burst, replay, lost answer); a count added to the check-in answer (no-count);
+ * a repeat tap from the same phone not counted (check-in burst stays green,
+ * replay and retry fail); the counter left unchanged (burst, replay, retry).
  */
 import { describe, test, expect, beforeAll, beforeEach } from 'vitest';
 import { SELF, env } from 'cloudflare:test';
@@ -113,13 +115,23 @@ describe('event create under stock conditions', () => {
 
 // ── Check-in ────────────────────────────────────────────────────────────────
 
-const tap = async (eventId: string) => {
+// One phone: the first tap on any event hands back the anonymous cookie, and a
+// real browser sends it with every later tap. SELF.fetch keeps no cookies, so
+// the replay and retry cases carry it by hand.
+const tap = async (eventId: string, cookie?: string) => {
   const res = await SELF.fetch(`${ORIGIN}/api/v2/events/${eventId}/forms/checkin`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
     body: '{}',
   });
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, body: await res.json(), setCookie: res.headers.get('set-cookie') };
+};
+
+const onePhone = async (): Promise<string> => {
+  const first = await tap(`evt-phone-${Date.now()}-${Math.floor(Math.random() * 1e6)}`);
+  const pair = first.setCookie?.split(';')[0];
+  expect(pair, 'the first tap hands back the anonymous cookie').toMatch(/^ose_anon=/);
+  return pair as string;
 };
 
 const total = async (eventId: string): Promise<number> =>
@@ -149,14 +161,17 @@ describe('check-in under stock conditions', () => {
   });
 
   test('replayed taps: each request is counted once, never twice', async () => {
-    const answers = await replayed(6, () => tap(eventId));
-    expect(allSame(answers)).toBe(true);
+    const phone = await onePhone();
+    const answers = await replayed(6, () => tap(eventId, phone));
+    expect(answers.every((a) => a.status === 200)).toBe(true);
+    expect(allSame(answers.map((a) => a.body))).toBe(true);
     expect(await total(eventId)).toBe(6);
   });
 
   test('answer lost then retried: the first tap counted, each retry counted once, same answer', async () => {
-    const retries = await dropAndRetry(() => tap(eventId), 2);
-    expect(allSame(retries)).toBe(true);
+    const phone = await onePhone();
+    const retries = await dropAndRetry(() => tap(eventId, phone), 2);
+    expect(allSame(retries.map((a) => a.body))).toBe(true);
     expect(await total(eventId)).toBe(3);
   });
 });
