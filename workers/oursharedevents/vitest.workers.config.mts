@@ -403,7 +403,14 @@ export default defineConfig({
     // shared-report-read.spec.ts and qa-flag-gating.spec.ts hit hookTimeout
     // and testTimeout at 30s under 4-worker load (run 30848988594). Doubling
     // to 60s gives headroom until the TRE epic lands proper parallelism tuning.
-    hookTimeout: 60000,
+    //
+    // 2026-12-08: 120s for hooks. Applying the 516 migration statements takes
+    // about 1.3 s on an idle machine, yet vote-set-admin.spec.ts timed out at 60 s
+    // on a runner that was about 35% slow (main run 48047344276, shard 3 took 629 s
+    // against 401-482 s for its peers). Hooks get twice the time; a hook that hangs
+    // still fails, just later. Tests keep 60 s. The database setup is unchanged:
+    // every spec still builds its own fresh database.
+    hookTimeout: 120000,
     testTimeout: 60000,
   },
 });
