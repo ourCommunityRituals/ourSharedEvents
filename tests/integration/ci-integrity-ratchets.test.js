@@ -257,9 +257,9 @@ describe('CI integrity ratchets (OSE-1606): born-red on injected faults', () => 
 
     test('a regex with anything but plain names (a lookahead, a dot, a class) names no spec at all', () => {
       for (const body of [
-        '(?=named-a|named-b)\\\\.spec\\\\.ts',
-        '(named-a|named.b)\\\\.spec\\\\.ts',
-        '[a-z]+\\\\.spec\\\\.ts',
+        '(?=named-a|named-b)\\.spec\\.ts',
+        '(named-a|named.b)\\.spec\\.ts',
+        '[a-z]+\\.spec\\.ts',
       ]) {
         put(
           root,
