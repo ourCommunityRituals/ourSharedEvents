@@ -17,7 +17,7 @@
     },
     "workers/oursharedevents/src/handlers/pages.ts": {
       "own-tokens": 0,
-      "own-stylesheet": 12648,
+      "own-stylesheet": 12531,
       "raw-hex": 1,
       "foreign-stylesheet": 0
     },
@@ -41,7 +41,7 @@
     },
     "workers/oursharedevents/src/templates/admin.html": {
       "own-tokens": 0,
-      "own-stylesheet": 56164,
+      "own-stylesheet": 55946,
       "raw-hex": 24,
       "foreign-stylesheet": 0
     },
