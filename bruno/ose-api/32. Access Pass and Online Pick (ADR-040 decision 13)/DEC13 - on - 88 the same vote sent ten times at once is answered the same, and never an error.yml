@@ -37,6 +37,8 @@ runtime:
             .catch((e) => ({ status: (e && (e.status || (e.response && e.response.status))) || 0, body: '' }));
           const rs = await Promise.all(Array.from({ length: 10 }, send));
           bru.setVar('repeatSends', JSON.stringify(rs));
+          // The burst is not this request's latency: restart the clock after it.
+          bru.setVar('requestStartTime', Date.now());
         }
     - type: after-response
       code: |-
