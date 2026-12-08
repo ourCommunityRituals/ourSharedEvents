@@ -1082,6 +1082,13 @@ function renderZoom(
  * one region is the whole map.
  */
 export const REGION_MIN_RES = 3;
+/**
+ * Only when res 3 still has more regions than the map can hold (a national
+ * spread, owner 2026-12-08: "figure it out" for the US, urban and rural), the
+ * regions roll up again, to res 2 and then res 1 (38 cells cover the lower 48),
+ * so every event is still counted and the shapes stay under the cap.
+ */
+export const REGION_ROLLUP_MIN_RES = 1;
 /** The finest: one step coarser than an area (res 7). */
 export const REGION_MAX_RES = CORRIDOR_RES - 1;
 
@@ -1118,26 +1125,40 @@ export function inRegion(areas: readonly AttendeeMapArea[], region: string): Att
  * the finest grouping whose regions are (a region is the parent cell of its
  * areas, so the grid stays H3 and coarser than an area, never finer). When no
  * grouping gets there, the coarsest one, and the list under the map shows.
+ * Res 3 is the usual floor; below it (REGION_ROLLUP_MIN_RES) only when res 3
+ * itself holds more regions than the map can.
  */
 export function groupForTaps(
   areas: AttendeeMapArea[],
   lang: Lang,
   href: (cell: string) => string,
   /** Inside a region: group only finer than it. */
-  regionRes: number = REGION_MIN_RES - 1
+  regionRes?: number
 ): AttendeeMapArea[] {
   const tappable = (list: AttendeeMapArea[]) =>
     list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links !== null;
   if (tappable(areas)) return areas;
   let coarsest: AttendeeMapArea[] | null = null;
-  for (let res = REGION_MAX_RES; res > regionRes; res--) {
+  for (let res = REGION_MAX_RES; res > (regionRes ?? REGION_MIN_RES - 1); res--) {
     const groups = groupAreas(areas, res);
     // One region is no choice to make: draw its areas, with the list.
     if (groups.length < 2) break;
     if (tappable(groups)) return groups;
     coarsest = groups;
   }
-  return coarsest && coarsest.length <= MAX_MAP_AREAS ? coarsest : areas.slice(0, MAX_MAP_AREAS);
+  if (coarsest && coarsest.length <= MAX_MAP_AREAS) return coarsest;
+  // Still more regions than the map holds: roll up again, below the usual floor,
+  // until they fit. No event is dropped to get there.
+  for (
+    let res = Math.min(REGION_MIN_RES - 1, REGION_MAX_RES);
+    res >= REGION_ROLLUP_MIN_RES && res > (regionRes ?? REGION_ROLLUP_MIN_RES - 1);
+    res--
+  ) {
+    const groups = groupAreas(areas, res);
+    if (groups.length < 2) break;
+    if (groups.length <= MAX_MAP_AREAS) return groups;
+  }
+  return areas.slice(0, MAX_MAP_AREAS);
 }
 
 /** Inside a region: which one, and the way back to all of them. */

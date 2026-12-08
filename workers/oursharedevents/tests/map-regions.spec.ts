@@ -188,7 +188,9 @@ describe('landingZoom reads `?region=`', () => {
   const at = (q: string) => landingZoom(new URL(`https://t.test/${q}`), '/');
   const r5 = cellAt(41.66, -87.68, 5);
 
-  test('a region is a valid H3 cell from res 3 to res 6', () => {
+  test('a region is a valid H3 cell from res 1 to res 6', () => {
+    expect(at(`?region=${cellAt(41.66, -87.68, 1)}`).region).not.toBeNull();
+    expect(at(`?region=${cellAt(41.66, -87.68, 2)}`).region).not.toBeNull();
     expect(at(`?region=${r5}`).region).toBe(r5);
     expect(at(`?region=${cellAt(41.66, -87.68, 3)}`).region).not.toBeNull();
     expect(at(`?region=${cellAt(41.66, -87.68, 6)}`).region).not.toBeNull();
@@ -197,7 +199,7 @@ describe('landingZoom reads `?region=`', () => {
   test.each([
     ['an area (res 7)', latLngToCell(41.66, -87.68, 7)],
     ['a block (res 9)', latLngToCell(41.66, -87.68, 9)],
-    ['too coarse (res 2)', cellAt(41.66, -87.68, 2)],
+    ['too coarse (res 0)', cellAt(41.66, -87.68, 0)],
     ['junk', 'not-a-cell'],
     ['leading zeros', `00${r5}`],
     ['a coordinate', '41.66,-87.68'],
@@ -269,6 +271,36 @@ describe('groupForTaps picks what can be tapped', () => {
     const shown = groupForTaps(asAreas(two), 'en', regionHref);
     expect(shown).toHaveLength(2);
     expect(shown.every((a) => getResolution(a.cell) === REGION_MIN_RES)).toBe(true);
+  });
+
+  // Hyperlocal first (owner, 2026-12-08): a neighbourhood or town stays as its own
+  // areas; only a national spread rolls up, and never loses an event.
+  const events = (list: { events: unknown[] }[]) => list.reduce((s, a) => s + a.events.length, 0);
+
+  test('a dense urban view keeps its areas as they are, and counts every event', () => {
+    const metro = Array.from({ length: 45 }, (_, i) =>
+      latLngToCell(41.6 + (i % 9) * 0.02, -87.8 + Math.floor(i / 9) * 0.03, 7)
+    );
+    const input = asAreas([...new Set(metro)]);
+    const shown = groupForTaps(input, 'en', regionHref);
+    expect(shown.length).toBeLessThanOrEqual(MAX_MAP_AREAS);
+    expect(events(shown)).toBe(events(input));
+    expect(shown.every((a) => getResolution(a.cell) >= REGION_MIN_RES)).toBe(true);
+  });
+
+  test('a sparse national spread, urban and rural, rolls up past res 3 and still counts every event', () => {
+    const us: string[] = [];
+    for (let lat = 26; lat <= 48; lat += 2) {
+      for (let lon = -122; lon <= -70; lon += 3) us.push(latLngToCell(lat, lon, 7));
+    }
+    const input = asAreas([...new Set(us)]);
+    expect(new Set(us.map((c) => cellToParent(c, REGION_MIN_RES))).size).toBeGreaterThan(
+      MAX_MAP_AREAS
+    );
+    const shown = groupForTaps(input, 'en', regionHref);
+    expect(shown.length).toBeLessThanOrEqual(MAX_MAP_AREAS);
+    expect(shown.every((a) => getResolution(a.cell) < REGION_MIN_RES)).toBe(true);
+    expect(events(shown)).toBe(events(input));
   });
 
   test('inside a region, groups only finer than the region', () => {
