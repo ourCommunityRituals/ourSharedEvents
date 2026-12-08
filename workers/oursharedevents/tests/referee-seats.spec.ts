@@ -12,7 +12,7 @@
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { describe, test, expect, beforeAll, beforeEach } from 'vitest';
 import { route, type RouterEnv } from '../src/router';
-import { checkRateLimitAtomic } from '../src/lib/rate-limit';
+import { checkRateLimitAtomic } from '../src/lib/rate-limit-atomic';
 import { CODE_ALPHABET, normalizeCode, newRefereeCode } from '../src/lib/referee-seats';
 
 interface TestEnv {
