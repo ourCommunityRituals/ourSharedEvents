@@ -29,7 +29,10 @@ const DECL = /(?:^|[;{\s])animation(?:-name)?\s*:\s*([^;}]*)/gi;
 // True when any declaration starts motion: some entry in its comma list is not `none`.
 function startsMotion(css) {
   for (const m of css.matchAll(DECL)) {
-    const entries = m[1].split(',').map((e) => e.trim());
+    const entries = m[1]
+      .replace(/!important/gi, '')
+      .split(',')
+      .map((e) => e.trim());
     if (entries.some((e) => e !== '' && e !== 'none')) return true;
   }
   return false;
@@ -57,7 +60,13 @@ function reduceBlocks(css) {
 // A reduced-motion block that turns animation off again.
 function hasOffSwitch(css) {
   return reduceBlocks(css).some((b) =>
-    [...b.matchAll(DECL)].some((m) => m[1].trim().toLowerCase() === 'none')
+    [...b.matchAll(DECL)].some(
+      (m) =>
+        m[1]
+          .replace(/!important/gi, '')
+          .trim()
+          .toLowerCase() === 'none'
+    )
   );
 }
 
@@ -83,6 +92,7 @@ describe('reduced-motion guard', () => {
       expect(startsMotion(css), css).toBe(true);
     }
     expect(startsMotion('a { animation: none; }')).toBe(false);
+    expect(startsMotion('a { animation: none !important; }')).toBe(false);
   });
 
   it('an empty or unrelated reduced-motion block is not a guard', () => {
@@ -98,5 +108,8 @@ describe('reduced-motion guard', () => {
     expect(hasOffSwitch('@media (prefers-reduced-motion: reduce) { a { animation: none; } }')).toBe(
       true
     );
+    expect(
+      hasOffSwitch('@media (prefers-reduced-motion: reduce) { a { animation: none !important; } }')
+    ).toBe(true);
   });
 });
