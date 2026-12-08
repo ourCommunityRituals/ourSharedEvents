@@ -4118,6 +4118,13 @@
       "testCount": 6
     },
     {
+      "file": "workers/oursharedevents/tests/stock-conditions-event-create-checkin.spec.ts",
+      "bucket": "workerd",
+      "needsReview": false,
+      "reason": "runtime marker(s): SELF.fetch",
+      "testCount": 8
+    },
+    {
       "file": "workers/oursharedevents/tests/street-labels.spec.ts",
       "bucket": "node",
       "needsReview": false,
