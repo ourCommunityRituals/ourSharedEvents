@@ -647,9 +647,9 @@ import {
   isEdgeLimited,
 } from './lib/edge-rate-limit';
 import { assertRenderable, parseEventState } from './domain/event-state';
+import { checkRateLimitAtomic } from './lib/rate-limit-atomic';
 import {
   checkRateLimit,
-  checkRateLimitAtomic,
   clientIp,
   rateLimitResponse,
   RATE_LIMIT_ADMIN_MAX,
