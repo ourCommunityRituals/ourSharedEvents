@@ -1250,6 +1250,12 @@ jobs:
           fi
           bash scripts/ci/brain-pin.sh ocr-docs-brain-checkout .ocr-brain-ref "$base_pin"
 
+      # How fast is this machine right now? One line in the log and the job summary, so a
+      # slow runner reads as a slow runner and not as a broken test. Never fails the job.
+      - name: 'Runner speed (signal only)'
+        continue-on-error: true
+        run: node scripts/ci/runner-speed.mjs "${{ matrix.section }}"
+
       - name: 'Run T0 test section'
         working-directory: ${{ matrix.workdir }}
         run: ${{ matrix.command }}
