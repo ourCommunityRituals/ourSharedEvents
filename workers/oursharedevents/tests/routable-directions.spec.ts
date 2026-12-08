@@ -78,6 +78,9 @@ const RES9 = '89266454447ffff';
 const [C9_LAT, C9_LON] = ['41.65826', '-87.67911'];
 const [C7_LAT, C7_LON] = ['41.65950', '-87.67071'];
 const ADDRESS = '2196 South Routable Ave, Blue Island IL 60406';
+// Matt, 2026-12-08: the link shows the destination (name and address), never a
+// bare pin; the cell point is only the fallback for an event with no text.
+const DESTINATION = `Eagles Hall, ${ADDRESS}`;
 const OFFMAP_ADDRESS = '9999 West Unlisted Rd, Blue Island IL 60406';
 
 async function applyAll(db: D1Database, json: string): Promise<void> {
@@ -108,6 +111,8 @@ interface Seed {
   phase?: 'pre' | 'live';
   /** The street address; null for none. */
   address?: string | null;
+  /** The venue name; null for none (default 'Eagles Hall'). */
+  venue?: string | null;
   /** Which cells are stored: both (as the app writes them), res-7 only, or none. */
   cells?: 'both' | 'res7' | 'none';
 }
@@ -120,7 +125,7 @@ async function seed(s: Seed): Promise<void> {
                          location, where_address, lat, lon, h3_res9, h3_res7, start_date, end_date,
                          timezone, created_at, updated_at)
      VALUES (?, 'root', ?, ?, ?, ?, ${s.listedFromSql ?? 'NULL'},
-             'Eagles Hall', ?, ?, ?, ?, ?,
+             ?, ?, ?, ?, ?, ?,
              ${live ? "date('now', '-1 day')" : "date('now', '+3 day')"},
              ${live ? "date('now', '+1 day')" : "date('now', '+3 day')"},
              'America/Chicago', datetime('now'), datetime('now'))`
@@ -131,6 +136,7 @@ async function seed(s: Seed): Promise<void> {
       s.id,
       s.status ?? 'active',
       s.isPublished ?? 1,
+      s.venue === undefined ? 'Eagles Hall' : s.venue,
       s.address === undefined ? ADDRESS : s.address,
       LAT,
       LON,
@@ -214,53 +220,60 @@ describe('1. the event page offers no route to an off-map event', () => {
     expectNoRoute(await page('rt-grace-live'), 'grace live page');
   });
 
-  test('control: a listed event keeps its Directions menu, at its res-9 cell point, pre-event', async () => {
+  test('control: a listed event keeps its Directions menu, naming its venue and address, pre-event', async () => {
     const html = await page('rt-listed-pre');
     expect(html).toContain('data-testid="geo-link"');
     expect(html).toContain(
-      `href="https://www.google.com/maps/search/?api=1&amp;query=${C9_LAT}%2C${C9_LON}"`
+      `href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(DESTINATION)}"`
     );
-    expect(html).toContain(
-      `href="https://maps.apple.com/?ll=${C9_LAT},${C9_LON}&amp;q=Eagles%20Hall"`
-    );
+    expect(html).toContain(`href="https://maps.apple.com/?q=${encodeURIComponent(DESTINATION)}"`);
     expectNoCoordinate(html, 'listed pre-event page');
   });
 
   test('control: a listed event keeps its Directions menu, live', async () => {
     const html = await page('rt-listed-live');
     expect(html).toContain('data-testid="geo-link-live"');
-    expect(html).toContain(`query=${C9_LAT}%2C${C9_LON}"`);
+    expect(html).toContain(`query=${encodeURIComponent(DESTINATION)}"`);
     expectNoCoordinate(html, 'listed live page');
   });
 });
 
 // ─── 1b. Where a listed event's directions go ─────────────────────────────────
 
-describe('1b. a listed event: its res-9 cell point, never its stored point', () => {
+describe('1b. a listed event: its destination first, the cell point only with no text, never its stored point', () => {
   beforeAll(async () => {
-    await seed({ id: 'rt-src-noaddr', address: null });
-    await seed({ id: 'rt-src-res7', cells: 'res7' });
+    await seed({ id: 'rt-src-noaddr', address: null, venue: null });
+    await seed({ id: 'rt-src-res7', venue: null, address: null, cells: 'res7' });
     await seed({ id: 'rt-src-nocell', cells: 'none' });
+    await seed({ id: 'rt-src-nameonly', address: null });
   });
 
-  test('a stored point and no address: the link is at the res-9 cell point', async () => {
+  test('a stored point and no venue or address: the link is at the res-9 cell point', async () => {
     const html = await page('rt-src-noaddr');
     expect(html).toContain(`query=${C9_LAT}%2C${C9_LON}"`);
     expectNoCoordinate(html, 'no-address page');
   });
 
-  test('no res-9 cell: the res-7 area point, never the stored point', async () => {
+  test('no text and no res-9 cell: the res-7 area point, never the stored point', async () => {
     const html = await page('rt-src-res7');
     expect(html).toContain(`query=${C7_LAT}%2C${C7_LON}"`);
     expectNoCoordinate(html, 'res-7-only page');
   });
 
-  test('no cell at all: both maps search the address (the last resort)', async () => {
+  test('a name and an address, even with no cell: both maps search them', async () => {
     const html = await page('rt-src-nocell');
-    const q = encodeURIComponent(ADDRESS);
+    const q = encodeURIComponent(DESTINATION);
     expect(html).toContain(`href="https://www.google.com/maps/search/?api=1&amp;query=${q}"`);
     expect(html).toContain(`href="https://maps.apple.com/?q=${q}"`);
     expectNoCoordinate(html, 'no-cell page');
+  });
+
+  test('a venue name and no address: both maps search the name', async () => {
+    const html = await page('rt-src-nameonly');
+    const q = encodeURIComponent('Eagles Hall');
+    expect(html).toContain(`href="https://www.google.com/maps/search/?api=1&amp;query=${q}"`);
+    expect(html).toContain(`href="https://maps.apple.com/?q=${q}"`);
+    expectNoCoordinate(html, 'name-only page');
   });
 });
 
@@ -291,11 +304,11 @@ describe('2. the poster offers no route to an off-map event', () => {
     expect(b.directions).toBeNull();
   });
 
-  test('control: a listed event: routable, and its maps search its res-9 cell point', async () => {
+  test('control: a listed event: routable, and its maps search its venue and address', async () => {
     for (const id of ['rt-listed-pre', 'rt-listed-live']) {
       const b = await bundle(id);
       expect(b.routable, id).toBe(true);
-      expect(b.directions, id).toEqual({ query: `${C9_LAT},${C9_LON}` });
+      expect(b.directions, id).toEqual({ query: DESTINATION });
     }
   });
 

@@ -16,7 +16,12 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { renderGeoLink, directionsUrls } from '../src/lib/geo-link';
+import {
+  renderGeoLink,
+  directionsUrls,
+  eventDirections,
+  eventDirectionsQuery,
+} from '../src/lib/geo-link';
 
 const H3_TOKEN = /h3|res7|res9|[0-9a-f]{15}fff/i; // h3 cell shape / precision hints
 
@@ -86,5 +91,48 @@ describe('OSE-660 | maps != H3 — coordinates only, never an H3 cell', () => {
     expect(a).toContain('data-testid="geo-link-live"');
     expect(a).toContain('data-testid="geo-link-live-google"');
     expect(a).toContain('data-testid="geo-link-live-apple"');
+  });
+});
+
+/**
+ * Matt 2026-12-08: the map link shows the destination, not a bare pin. A res-9
+ * cell centre is only near the venue, so Google dropped an unnamed pin in the
+ * wrong block of Kirkland, IL for a book club. @born-red: run against the
+ * cell-point-first eventDirections on main at 23bd05b; the first three fail.
+ */
+describe('events: the destination first, the cell point only with no text', () => {
+  const cells = { h3_res9: '89266454447ffff', h3_res7: '872664544ffffff' };
+  it('a name and an address: both maps search "name, address", no coordinates', () => {
+    const d = eventDirections({
+      ...cells,
+      location: 'Eagles Hall',
+      where_address: '2196 S Ave, Blue Island IL',
+    });
+    const q = encodeURIComponent('Eagles Hall, 2196 S Ave, Blue Island IL');
+    expect(d?.google).toBe(`https://www.google.com/maps/search/?api=1&query=${q}`);
+    expect(d?.apple).toBe(`https://maps.apple.com/?q=${q}`);
+  });
+  it('an address that already holds the name is not repeated', () => {
+    const d = eventDirections({
+      ...cells,
+      location: 'Eagles Hall',
+      where_address: 'Eagles Hall, 2196 S Ave',
+    });
+    expect(d?.google).toContain(encodeURIComponent('Eagles Hall, 2196 S Ave'));
+    expect(d?.google).not.toContain(encodeURIComponent('Eagles Hall, Eagles Hall'));
+  });
+  it('the poster query is the same text, not coordinates', () => {
+    expect(eventDirectionsQuery({ ...cells, location: 'Eagles Hall', where_address: null })).toBe(
+      'Eagles Hall'
+    );
+  });
+  it('no name and no address: the cell point is the fallback', () => {
+    const d = eventDirections({ ...cells, location: null, where_address: null });
+    expect(d?.google).toMatch(/query=41\.\d+%2C-87\.\d+$/);
+  });
+  it('nothing at all: no link', () => {
+    expect(
+      eventDirections({ h3_res9: null, h3_res7: null, location: null, where_address: null })
+    ).toBeNull();
   });
 });
