@@ -142,13 +142,12 @@ export function playwrightConfigSpecs(root, wfText) {
       .replace(/^\s*\/\/.*$/gm, '');
     const dir = (text.match(/testDir:\s*['"]\.?\/?([^'"]+)['"]/) || [])[1];
     if (!dir) continue;
-    for (const m of text.matchAll(/testMatch:\s*(\/(?:\\.|[^/\n])+\/[a-z]*)/g)) {
-      const body = m[1].slice(1, m[1].lastIndexOf('/'));
-      const group =
-        body.match(/^\(([^()]*)\)\\\.spec\\\.ts$/) || body.match(/^()(.*)\\\.spec\\\.ts$/);
-      if (!group) continue;
-      const names = (group[1] !== '' || body.startsWith('(') ? group[1] : group[2]).split('|');
-      for (const n of names) if (/^[A-Za-z0-9._-]+$/.test(n)) out.push(`${dir}/${n}.spec.ts`);
+    for (const m of text.matchAll(/testMatch:\s*\/([^/\n]*)\/[a-z]*/g)) {
+      // The whole expression must be plain names and nothing else, or it names no spec at all:
+      // `(a|b)\.spec\.ts` or `a\.spec\.ts`. A lookahead, a class, a dot or a wildcard is refused.
+      const plain = m[1].match(/^(?:\(([\w-]+(?:\|[\w-]+)*)\)|([\w-]+))\\\.spec\\\.ts$/);
+      if (!plain) continue;
+      for (const n of (plain[1] ?? plain[2]).split('|')) out.push(`${dir}/${n}.spec.ts`);
     }
   }
   return out;
