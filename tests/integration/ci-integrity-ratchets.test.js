@@ -255,6 +255,27 @@ describe('CI integrity ratchets (OSE-1606): born-red on injected faults', () => 
       expect(run(root).stderr).toMatch(/orphanSpecsWider: 3 > baseline 0/);
     });
 
+    test('a regex with anything but plain names (a lookahead, a dot, a class) names no spec at all', () => {
+      for (const body of [
+        '(?=named-a|named-b)\\\\.spec\\\\.ts',
+        '(named-a|named.b)\\\\.spec\\\\.ts',
+        '[a-z]+\\\\.spec\\\\.ts',
+      ]) {
+        put(
+          root,
+          'playwright.mobile.config.ts',
+          `export default { testDir: './tests/playwright', testMatch: /${body}/ };\n`
+        );
+        put(
+          root,
+          WF,
+          CLEAN_WF +
+            '            tests/e2e/1-smoke/named.spec.ts\n        run: npx playwright test --config playwright.mobile.config.ts\n'
+        );
+        expect(run(root).stderr, body).toMatch(/orphanSpecsWider: 3 > baseline 0/);
+      }
+    });
+
     test('a glob testMatch names no spec in particular, so it names none', () => {
       put(
         root,
