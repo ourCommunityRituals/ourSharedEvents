@@ -19,8 +19,11 @@ on:
 permissions:
   contents: read
 
+# One group for every adversarial run: they queue, never overlap, so two merges
+# in a row do not attack staging at once and trip shared limits. GitHub keeps one
+# waiting run; an older waiting run is replaced by a newer merge's.
 concurrency:
-  group: red-team-${{ github.event.workflow_run.head_sha }}
+  group: red-team-staging
   cancel-in-progress: false
 
 jobs:
@@ -72,15 +75,28 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           # T1 Deploy can be skipped or fail, so staging may hold an older SHA.
-          live=$(curl -sS --max-time 20 -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" "$BASE_URL/health" | sed -n 's/.*"version":"stg-\([0-9a-f]*\)-.*/\1/p')
+          host="${BASE_URL#https://}"; host="${host%%/*}"
+          if [ "$host" != "stg.oursharedevents.com" ]; then
+            echo "::warning::Target host is $host, not the staging host; Access headers not sent and the SHA is not checked."
+            live=""
+          else
+            live=$(curl -sS --max-time 20 -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" "$BASE_URL/health" | sed -n 's/.*"version":"stg-\([0-9a-f]*\)-.*/\1/p')
+          fi
           short="${TESTED_SHA:0:${#live}}"
           {
             echo "### T5 target"
             echo "- Chain result for this SHA: **$CHAIN_RESULT**"
             echo "- SHA this chain built: \`${TESTED_SHA:0:7}\`"
             echo "- SHA live on staging: \`${live:-unknown}\`"
-            if [ -n "$live" ] && [ "$live" = "$short" ]; then echo "- Attacks ran against the SHA this chain built."; else echo "- **Staging is not on this chain's SHA.** The attacks ran against what is live, not this merge."; fi
+            if [ -n "$live" ] && [ "$live" = "$short" ]; then
+              echo "- Attacks ran against the SHA this chain built."
+            else
+              echo "- **NOT EVIDENCE FOR THIS SHA.** Staging is not on this chain's SHA, so this result says nothing about this merge. Do not count it toward Done or a board tile."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$live" ] || [ "$live" != "$short" ]; then
+            echo "::warning::T5 ran against staging at ${live:-unknown}, not ${TESTED_SHA:0:7}. Not evidence for this SHA."
+          fi
       - name: 'Adversarial: red-team suite against the deployed env'
         env:
           # OSE-1418: target is a repo variable, not hardcoded. It must be the env
