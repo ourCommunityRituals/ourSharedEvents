@@ -90,6 +90,8 @@ jobs:
             script: test:mutation
           - group: map-2
             script: test:mutation
+          - group: map-3
+            script: test:mutation
           - group: landing-1
             script: test:mutation
           - group: landing-2
@@ -259,7 +261,7 @@ jobs:
         # The break threshold in stryker.conf.mjs is per run; this fails when any
         # one guard file is under its own floor (admin.ts: 100%). OSE-1801, CCR S-2.
         # All fifteen reports: a floored file missing from all, or in two, fails.
-        run: node scripts/ci/mutation-file-floor.mjs --shards reports/mutation-group-map-1/mutation.json reports/mutation-group-map-2/mutation.json reports/mutation-group-landing-1/mutation.json reports/mutation-group-landing-2/mutation.json reports/mutation-group-catalog/mutation.json reports/mutation-group-guards/mutation.json reports/mutation-group-street/mutation.json reports/mutation-group-render/mutation.json reports/mutation-group-sponsors/mutation.json reports/mutation-group-menu/mutation.json reports/mutation-group-forms/mutation.json reports/mutation-group-tiles/mutation.json reports/mutation-group-zip/mutation.json reports/mutation-group-language-1/mutation.json reports/mutation-group-language-2/mutation.json
+        run: node scripts/ci/mutation-file-floor.mjs --shards reports/mutation-group-map-1/mutation.json reports/mutation-group-map-2/mutation.json reports/mutation-group-map-3/mutation.json reports/mutation-group-landing-1/mutation.json reports/mutation-group-landing-2/mutation.json reports/mutation-group-catalog/mutation.json reports/mutation-group-guards/mutation.json reports/mutation-group-street/mutation.json reports/mutation-group-render/mutation.json reports/mutation-group-sponsors/mutation.json reports/mutation-group-menu/mutation.json reports/mutation-group-forms/mutation.json reports/mutation-group-tiles/mutation.json reports/mutation-group-zip/mutation.json reports/mutation-group-language-1/mutation.json reports/mutation-group-language-2/mutation.json
 
   # OSE-1695 — mutation testing of the CI security rules in scripts/ci (repository root, not the
   # Worker). A surviving mutant in branch-push-secret-exposure.mjs means the test that keeps

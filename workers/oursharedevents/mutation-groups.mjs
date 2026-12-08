@@ -111,8 +111,13 @@ export const MUTATION_GROUPS = Object.freeze({
   // Each is one file, so each is cut inside the file, in two ranges of lines that
   // between them cover every line (halvesAt in stryker.conf.mjs), one range to a
   // group. A file named by two groups is the cut: see SHARDED below.
+  // map is in three since PR 1749 (2026-12-08): with the combined map filters
+  // in attendee-map.ts, map-2 of two ran past 20 minutes (9 min for the first
+  // half, over 20 for the second; 7 and 11 on main before), so the second half
+  // is cut again at mapDots (partsAt in stryker.conf.mjs).
   'map-1': Object.freeze(['src/lib/attendee-map.ts']),
   'map-2': Object.freeze(['src/lib/attendee-map.ts']),
+  'map-3': Object.freeze(['src/lib/attendee-map.ts']),
   'landing-1': Object.freeze(['src/lib/landing-area.ts']),
   'landing-2': Object.freeze(['src/lib/landing-area.ts']),
   catalog: Object.freeze([
