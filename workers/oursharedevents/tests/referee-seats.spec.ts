@@ -346,15 +346,19 @@ describe('the referee scores with the code alone', () => {
 
   test('the atomic counter stops past its max, starts a new window, keeps callers apart and drops old rows', async () => {
     const e = { DB: tenv.DB, RATE_LIMIT_KEY_PEPPER: 'p'.repeat(40) };
-    const hit = (k: string) => checkRateLimitAtomic(e, k, 3, 60);
+    const hit = (k: string) => checkRateLimitAtomic(e, k, 3);
     expect([await hit('k1'), await hit('k1'), await hit('k1')]).toEqual([false, false, false]);
     expect(await hit('k1')).toBe(true);
     expect(await hit('k2')).toBe(false);
-    await new Promise((r) => setTimeout(r, 80));
+    // A new window: age the stored start by a whole window, so no test waits on a clock.
+    await tenv.DB.prepare(
+      `UPDATE rate_limit_buckets SET window_start = window_start - 61000`
+    ).run();
     expect(await hit('k1')).toBe(false);
     // The row holds a keyed hash, never the key; no address anywhere.
     const rows = await all(`SELECT bucket FROM rate_limit_buckets`);
     expect(JSON.stringify(rows)).not.toContain('k1');
+    // A row older than ten windows is deleted by the next write.
     await tenv.DB.prepare(`UPDATE rate_limit_buckets SET window_start = 1`).run();
     await hit('k3');
     expect(await all(`SELECT * FROM rate_limit_buckets`)).toHaveLength(1);
