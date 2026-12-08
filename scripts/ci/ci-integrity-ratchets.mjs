@@ -139,7 +139,7 @@ export function playwrightConfigSpecs(root, wfText) {
     if (!/^playwright\..*config\.ts$/.test(f) || !wfText.includes(f)) continue;
     const text = readFileSync(join(root, f), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/^\s*\/\/.*$/gm, '');
+      .replace(/(^|[\s,;{(])\/\/.*$/gm, '$1');
     const dir = (text.match(/testDir:\s*['"]\.?\/?([^'"]+)['"]/) || [])[1];
     if (!dir) continue;
     for (const m of text.matchAll(/testMatch:\s*\/([^/\n]*)\/[a-z]*/g)) {
