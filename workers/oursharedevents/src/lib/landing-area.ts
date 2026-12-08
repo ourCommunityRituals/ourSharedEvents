@@ -79,7 +79,7 @@ import { renderEventCard } from './event-list.js';
 import {
   AREA_LIST_ID,
   REGION_MAX_RES,
-  REGION_MIN_RES,
+  REGION_ROLLUP_MIN_RES,
   renderAttendeeMap,
   type RegionView,
   type ZoomEvent,
@@ -343,7 +343,7 @@ export function landingZoom(
   const region =
     H3_CELL_SHAPE.test(rawRegion) &&
     isValidCell(rawRegion) &&
-    getResolution(rawRegion) >= REGION_MIN_RES &&
+    getResolution(rawRegion) >= REGION_ROLLUP_MIN_RES &&
     getResolution(rawRegion) <= REGION_MAX_RES
       ? rawRegion.toLowerCase()
       : null;
