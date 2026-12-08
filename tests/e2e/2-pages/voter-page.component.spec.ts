@@ -351,6 +351,9 @@ test('375 px: every vote button is reached by Tab, focus is visible and never hi
 test('every vote button is at least 48 px tall on a phone', async ({ browser }) => {
   const { ctx, page } = await phone(browser, 320);
   await open(page, { objects: [SONGS] });
+  // Wait for the page to draw its two songs before measuring: webkit read the
+  // buttons before they existed (0 of 4) in run 48108893127.
+  await expect(page.getByTestId('vote-object')).toHaveCount(2);
   const heights = await page
     .locator('[data-testid="vote-up"], [data-testid="vote-down"]')
     .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
