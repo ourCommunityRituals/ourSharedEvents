@@ -14,6 +14,8 @@ runtime:
       code: |-
         if (bru.getEnvVar('votingSwitch') === 'on') {
           console.log('NOT RUN (VOTING_ENABLED is on on this environment): the switch-off half runs only while it is off');
+          // Said by case 90, which always runs: a skipped request prints no test name of its own.
+          bru.setVar('dec13Left', (bru.getVar('dec13Left') || '') + '62:on;');
           bru.runner.skipRequest();
         }
     - type: after-response

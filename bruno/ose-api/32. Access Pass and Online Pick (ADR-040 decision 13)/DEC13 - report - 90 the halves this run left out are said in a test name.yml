@@ -1,0 +1,45 @@
+info:
+  name: "DEC13 | report | 90 the halves this run left out are said in a test name"
+  type: http
+  seq: 90
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/vote-never-was"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Sec-Fetch-Site
+      value: same-origin
+  body:
+    type: json
+    data: "{}"
+  auth: inherit
+
+runtime:
+  scripts:
+    # A skipped request prints no test name, so on a run that skips a half the
+    # collection shows nothing. Each skipped case in this folder records
+    # "<case>:<switch value that explains the skip>;" in dec13Left. This request
+    # always runs (the same harmless 404 as case 59) and says each one in a test
+    # name that starts NOT RUN. That test passes only while the environment file
+    # holds exactly the value that explains the skip, so a missing or mistyped
+    # votingSwitch is red.
+    - type: after-response
+      code: |-
+        test('DEC13 report: the request answers the router 404', function () { expect(res.getStatus()).to.eql(404); });
+        const left = (bru.getVar('dec13Left') || '').split(';').filter(Boolean);
+        for (const item of left) {
+          const [seq, expected] = item.split(':');
+          const half = expected === 'off' ? 'the switch-on half' : 'the switch-off half';
+          test('NOT RUN (VOTING_ENABLED is ' + expected + ' on this environment): ' + half + ' of decision 13, case ' + seq, function () {
+            expect(bru.getEnvVar('votingSwitch'), 'a NOT RUN test passes only while the environment file sets votingSwitch to "' + expected + '"').to.equal(expected);
+          });
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
