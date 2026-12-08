@@ -161,6 +161,7 @@ beforeEach(async () => {
     'competition_stages',
     'competitions',
     'brand_addon_grants',
+    'rate_limit_buckets', // a bucket from one test must not count in the next
   ])
     await tenv.DB.prepare(`DELETE FROM ${t}`).run();
   await tenv.DB.prepare(`DELETE FROM admin_audit_log WHERE action = 'REFEREE_ENTER_RESULT'`).run();
@@ -375,8 +376,17 @@ describe('the referee scores with the code alone', () => {
     const statuses = answers.map((a) => a.status);
     // Never a 5xx or a 200: a wrong code is a 404 until the limit, then a 429.
     expect(statuses.filter((s) => s !== 404 && s !== 429)).toEqual([]);
-    // 30 are allowed a minute, so at most 30 plain answers and the rest stopped.
-    expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(14);
+    // Exact, not "at least": 44 at once give exactly the allowed number of plain
+    // answers and exactly the rest stopped.
+    const plain = statuses.filter((s) => s === 404).length;
+    const stopped = statuses.filter((s) => s === 429).length;
+    expect(
+      plain,
+      plain === 44
+        ? 'all 44 answered 404: the count did not apply, check the database call first'
+        : 'the burst gave a different number of plain answers than allowed'
+    ).toBe(30);
+    expect(stopped).toBe(14);
   });
 
   test('repeated wrong codes from one client are stopped with a 429, and the right code does not get around it', async () => {

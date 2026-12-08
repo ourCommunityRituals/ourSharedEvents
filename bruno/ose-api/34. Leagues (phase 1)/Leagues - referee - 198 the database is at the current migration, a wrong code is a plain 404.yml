@@ -1,0 +1,39 @@
+info:
+  name: "Leagues | referee | the screen's database is at the current migration, a wrong code is a plain 404"
+  type: http
+  seq: 198
+
+# One wrong code. The referee routes use a table that came
+# with migration 135. The worker answers every route but /health and /api/status
+# with a 503 "Schema drift" if the database is behind. A plain 404 here says the
+# database holds that migration.
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/referee/matches"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: "{\"code\": \"ZZZZ-ZZZZ-ZZZY\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const body = JSON.stringify(res.getBody() || {});
+        test('referee screen: the database is at the current migration (no schema 503)', function () {
+          expect(res.getStatus(), 'a 503 here means the database is behind this worker: ' + body.slice(0, 160)).to.not.eql(503);
+          expect(body).to.not.contain('Schema drift');
+        });
+        test('referee screen: one wrong code is a plain 404', function () {
+          expect(res.getStatus(), 'a 429 on the first call: an earlier call from this runner used the allowance').to.eql(404);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
