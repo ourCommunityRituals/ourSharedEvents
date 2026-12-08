@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest';
-import { measure, line, workload } from '../../scripts/ci/runner-speed.mjs';
+const { pathToFileURL } = require('url');
+const { join } = require('path');
+
+let measure, line, workload;
+beforeAll(async () => {
+  ({ measure, line, workload } = await import(
+    pathToFileURL(join(__dirname, '../../scripts/ci/runner-speed.mjs')).href
+  ));
+});
 
 // A fake clock: each call returns the next value, so a try's duration is end minus start.
 const clockOf = (...stamps) => {
