@@ -37,7 +37,7 @@
 
 import { env, SELF, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { linkVenue } from './helpers/link-venue';
-import { describe, test, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, test, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { route, type RouterEnv } from '../src/router';
 import {
   handleCrowdEntry,
@@ -339,6 +339,18 @@ describe('OSE-2140 | the room has its own vote code', () => {
   });
 
   test('OSE-2140 | one vote code in use per event; a second make returns the first', async () => {
+    // The code's link carries a stamp that rolls each minute, so two makes that straddle a
+    // minute boundary differ in the stamp only. Hold the clock at 20 seconds into a minute.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Math.floor(Date.now() / 60_000) * 60_000 + 20_000);
+    try {
+      await sameCodeOnSecondMake();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  async function sameCodeOnSecondMake() {
     const first = await call('POST', vp(PREP, '/code'), {});
     expect(first.status).toBe(201);
     const again = await call('POST', vp(PREP, '/code'), {});
@@ -357,7 +369,7 @@ describe('OSE-2140 | the room has its own vote code', () => {
     const fresh = await call('POST', vp(PREP, '/code'), {});
     expect(fresh.status).toBe(201);
     expect(fresh.json.code.url).not.toBe(first.json.code.url);
-  });
+  }
 
   test('OSE-2140 | SECURITY | replacing the vote code retires the old token at once', async () => {
     await openNight();
