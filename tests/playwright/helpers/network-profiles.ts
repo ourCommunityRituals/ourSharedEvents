@@ -57,7 +57,9 @@ export async function loseTheAnswer(
   let lost = 0;
   await page.route(match, async (route: Route) => {
     if (lost >= times) return route.continue();
-    await route.fetch(); // the server receives and handles it
+    const real = await route.fetch(); // the server receives and handles it
+    // Only a real answer is worth losing: a refused request is no lost vote.
+    if (!real.ok()) return route.fulfill({ response: real });
     lost++;
     await route.abort('connectionreset'); // the phone never hears back
   });
