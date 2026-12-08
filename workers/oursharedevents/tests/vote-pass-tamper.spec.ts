@@ -26,7 +26,7 @@ import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:
 import { linkVenue } from './helpers/link-venue';
 import { describe, test, expect, beforeAll, beforeEach, vi, afterEach } from 'vitest';
 import { route, type RouterEnv } from '../src/router';
-import { mintVotePass, voterKey } from '../src/lib/vote-pass';
+import { mintVotePass } from '../src/lib/vote-pass';
 import { VOTING_ON } from '../src/lib/voting-switch';
 
 interface TestEnv {
@@ -49,7 +49,6 @@ const NB = 'evt-vpt-nb'; // another brand's night
 const TEAM_1 = 'grp_00000011';
 
 const COOKIE_1 = 'anon_11111111-aaaa-bbbb-cccc-000000000001';
-const COOKIE_2 = 'anon_11111111-aaaa-bbbb-cccc-000000000002';
 
 function b64url(obj: unknown): string {
   return btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -251,8 +250,11 @@ describe('every tamper of a vote pass is refused', () => {
     for (const bad of bads) {
       if (bad === p) continue;
       const res = await vote(N1, { object_id: a, side: 'up', pass: bad });
-      if (res.status !== 403 && res.status !== 400) accepted.push(bad.slice(0, 12));
-      expect(res.status === 200).toBe(false);
+      // An empty pass is a missing field (400); every other change is a forged pass (403).
+      const want = bad === '' ? 400 : 403;
+      if (res.status !== want || (want === 403 && res.json.code !== 'VOTE_PASS_INVALID')) {
+        accepted.push(`${bad.slice(0, 12)}:${res.status}`);
+      }
     }
     expect(accepted).toEqual([]);
     await nothingWritten(a);
