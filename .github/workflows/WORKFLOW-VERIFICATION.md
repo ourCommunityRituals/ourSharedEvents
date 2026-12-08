@@ -8,7 +8,7 @@
 | Workflow                     | File                       | Triggers                                        |
 | ---------------------------- | -------------------------- | ----------------------------------------------- |
 | **Stage-1 Validation**       | `stage1.yml`               | PR to main, Push to main, Tag `v*.*.*`          |
-| **T5 → T6 → Post-T6**        | `red-team-adversarial.yml` | workflow_run (CI/CD success on a push to main)  |
+| **T5 → T6 → Post-T6**        | `red-team-adversarial.yml` | workflow_run (CI/CD finished, not cancelled, on a push to main)  |
 | **CodeQL Security Analysis** | `security-scan.yml`        | Push to main/claude/**, PR to main, Weekly cron |
 
 The canonical OurSharedEvents pipeline is defined in `oursharedevents-ci.yml`.
