@@ -1911,9 +1911,7 @@ ${buildSearchMeta(row, shareUrl)}
     .ose-skip { position: absolute; inset-inline-start: -9999px; }
     .ose-skip:focus { inset-inline-start: 1rem; top: 1rem; background: var(--ose-accent); color: var(--on-accent); padding: 0.5rem 1rem; border-radius: 4px; }
     .ose-live-badge { display: inline-flex; align-items: center; gap: 0.4rem; background: var(--ose-live); color: var(--ose-bg); padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.75rem; }
-    .ose-live-dot { width: 0.6rem; height: 0.6rem; background: currentColor; border-radius: 50%; animation: ose-pulse 1.5s ease-in-out infinite; }
-    @media (prefers-reduced-motion: reduce) { .ose-live-dot { animation: none; } }
-    @keyframes ose-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .ose-live-dot { width: 0.6rem; height: 0.6rem; background: currentColor; border-radius: 50%; }
     h1 { font-size: 1.875rem; margin: 0 0 0.5rem; line-height: 1.2; }
     h2 { font-size: 1.125rem; margin: 1.5rem 0 0.5rem; color: var(--ose-text); }
     .ose-card { background: var(--ose-card); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
