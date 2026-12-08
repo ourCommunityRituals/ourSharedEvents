@@ -88,14 +88,18 @@ jobs:
             echo "- Chain result for this SHA: **$CHAIN_RESULT**"
             echo "- SHA this chain built: \`${TESTED_SHA:0:7}\`"
             echo "- SHA live on staging: \`${live:-unknown}\`"
-            if [ -n "$live" ] && [ "$live" = "$short" ]; then
+            if [ -z "$live" ]; then
+              echo "- **NOT EVIDENCE FOR THIS SHA.** Staging's build could not be read from /health, so its identity is unverified. Do not count this toward Done or a board tile."
+            elif [ "$live" = "$short" ]; then
               echo "- Attacks ran against the SHA this chain built."
             else
-              echo "- **NOT EVIDENCE FOR THIS SHA.** Staging is not on this chain's SHA, so this result says nothing about this merge. Do not count it toward Done or a board tile."
+              echo "- **NOT EVIDENCE FOR THIS SHA.** Staging holds a different build, so this result says nothing about this merge. Do not count it toward Done or a board tile."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ -z "$live" ] || [ "$live" != "$short" ]; then
-            echo "::warning::T5 ran against staging at ${live:-unknown}, not ${TESTED_SHA:0:7}. Not evidence for this SHA."
+          if [ -z "$live" ]; then
+            echo "::warning::T5 could not confirm which build staging holds (expected ${TESTED_SHA:0:7}). Not evidence for this SHA."
+          elif [ "$live" != "$short" ]; then
+            echo "::warning::T5 ran against staging at $live, not ${TESTED_SHA:0:7}. Not evidence for this SHA."
           fi
       - name: 'Adversarial: red-team suite against the deployed env'
         env:
