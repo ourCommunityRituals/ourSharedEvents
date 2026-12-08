@@ -649,6 +649,7 @@ import {
 import { assertRenderable, parseEventState } from './domain/event-state';
 import {
   checkRateLimit,
+  checkRateLimitAtomic,
   clientIp,
   rateLimitResponse,
   RATE_LIMIT_ADMIN_MAX,
@@ -3680,7 +3681,7 @@ export async function route(
     (pathname === '/api/v2/referee/matches' && method === 'POST') ||
     (refereeResultMatch && method === 'PUT')
   ) {
-    if (await checkRateLimit(env, `referee:${clientIp(request)}`, RATE_LIMIT_REFEREE_MAX)) {
+    if (await checkRateLimitAtomic(env, `referee:${clientIp(request)}`, RATE_LIMIT_REFEREE_MAX)) {
       return rateLimitResponse(RATE_LIMIT_REFEREE_MAX);
     }
     return refereeResultMatch

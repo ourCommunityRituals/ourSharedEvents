@@ -109,7 +109,8 @@ describe('QA-1: Migration idempotency', () => {
     // + 1 (brand_vetting — migration 0130, link-out vetting) = 66.
     // + 1 (bracket_seeds — migration 0133, knockout brackets) = 67.
     // + 2 (referee_seats, brand_addon_grants — migration 0134, referee seats) = 69.
-    expect(names).toHaveLength(69);
+    // + 1 (rate_limit_buckets — migration 0135, the referee guess counter) = 70.
+    expect(names).toHaveLength(70);
   });
 
   test('indexes remain at exactly 90 after idempotent re-run', async () => {
@@ -151,7 +152,7 @@ describe('QA-1: Migration idempotency', () => {
     const indexes = await env.DB.prepare(
       "SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'"
     ).all();
-    expect(indexes.results).toHaveLength(103); // +1 (0134: idx_referee_seats_competition) +1 (0133: idx_fixtures_bracket_game) +1 (0128: idx_event_partners_partner) +1 (0127: idx_event_type_registry_bucket) +4 (0125: idx_competitions_brand, idx_competition_entries_competition, idx_fixtures_competition, idx_fixtures_event) +1 (0124: idx_vote_access_passes_set) +3 (0120: idx_venues_brand, idx_venue_operators_brand, idx_events_host_venue) +1 (0118: idx_brand_parents_parent) +1 (0113: idx_poster_deployments_one_vote_code) +2 (0112: idx_sponsor_business_created_by, idx_campaigns_created_by) +2 (0111: idx_votable_objects_event_id, idx_votable_objects_set_group) +1 (0110: idx_events_campaign_id) +2 (0109: idx_event_booths_event_id, idx_poster_deployments_booth_id) +2 (0104: idx_events_venue_canonical, idx_events_event_correlation) +1 (0101: idx_snr_event_anon_bucket) +1 (0092: idx_anon_id_returns_pepper_epoch) +2 (0075) +1 (0076: idx_event_type_registry_category) +1 (0087: idx_scan_cell_aggregates_event_cell) +1 (0088: idx_admin_audit_log_brand_created) +1 (0089: idx_snr_country_nonnull) +2 (0090: idx_anon_id_returns_last_seen, idx_anon_id_returns_computed_at)
+    expect(indexes.results).toHaveLength(104); // +1 (0135: idx_rate_limit_buckets_window) +1 (0134: idx_referee_seats_competition) +1 (0133: idx_fixtures_bracket_game) +1 (0128: idx_event_partners_partner) +1 (0127: idx_event_type_registry_bucket) +4 (0125: idx_competitions_brand, idx_competition_entries_competition, idx_fixtures_competition, idx_fixtures_event) +1 (0124: idx_vote_access_passes_set) +3 (0120: idx_venues_brand, idx_venue_operators_brand, idx_events_host_venue) +1 (0118: idx_brand_parents_parent) +1 (0113: idx_poster_deployments_one_vote_code) +2 (0112: idx_sponsor_business_created_by, idx_campaigns_created_by) +2 (0111: idx_votable_objects_event_id, idx_votable_objects_set_group) +1 (0110: idx_events_campaign_id) +2 (0109: idx_event_booths_event_id, idx_poster_deployments_booth_id) +2 (0104: idx_events_venue_canonical, idx_events_event_correlation) +1 (0101: idx_snr_event_anon_bucket) +1 (0092: idx_anon_id_returns_pepper_epoch) +2 (0075) +1 (0076: idx_event_type_registry_category) +1 (0087: idx_scan_cell_aggregates_event_cell) +1 (0088: idx_admin_audit_log_brand_created) +1 (0089: idx_snr_country_nonnull) +2 (0090: idx_anon_id_returns_last_seen, idx_anon_id_returns_computed_at)
   });
 });
 

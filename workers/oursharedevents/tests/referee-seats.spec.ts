@@ -12,6 +12,7 @@
 import { env, createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { describe, test, expect, beforeAll, beforeEach } from 'vitest';
 import { route, type RouterEnv } from '../src/router';
+import { checkRateLimitAtomic } from '../src/lib/rate-limit';
 import { CODE_ALPHABET, normalizeCode, newRefereeCode } from '../src/lib/referee-seats';
 
 interface TestEnv {
@@ -341,6 +342,37 @@ describe('the referee scores with the code alone', () => {
       expect(res.json.code).toBe('CODE_NOT_FOUND');
     }
     expect(await all(`SELECT * FROM fixture_results`)).toHaveLength(0);
+  });
+
+  test('the atomic counter stops past its max, starts a new window, keeps callers apart and drops old rows', async () => {
+    const e = { DB: tenv.DB, RATE_LIMIT_KEY_PEPPER: 'p'.repeat(40) };
+    const hit = (k: string) => checkRateLimitAtomic(e, k, 3, 60);
+    expect([await hit('k1'), await hit('k1'), await hit('k1')]).toEqual([false, false, false]);
+    expect(await hit('k1')).toBe(true);
+    expect(await hit('k2')).toBe(false);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(await hit('k1')).toBe(false);
+    // The row holds a keyed hash, never the key; no address anywhere.
+    const rows = await all(`SELECT bucket FROM rate_limit_buckets`);
+    expect(JSON.stringify(rows)).not.toContain('k1');
+    await tenv.DB.prepare(`UPDATE rate_limit_buckets SET window_start = 1`).run();
+    await hit('k3');
+    expect(await all(`SELECT * FROM rate_limit_buckets`)).toHaveLength(1);
+  });
+
+  test('a burst of 44 guesses sent at once is still stopped, and every answer is a plain 404 or 429', async () => {
+    await league();
+    const burster = { 'CF-Connecting-IP': '203.0.113.91' };
+    const answers = await Promise.all(
+      Array.from({ length: 44 }, () =>
+        call('POST', '/api/v2/referee/matches', burster, { code: newRefereeCode() })
+      )
+    );
+    const statuses = answers.map((a) => a.status);
+    // Never a 5xx or a 200: a wrong code is a 404 until the limit, then a 429.
+    expect(statuses.filter((s) => s !== 404 && s !== 429)).toEqual([]);
+    // 30 are allowed a minute, so at most 30 plain answers and the rest stopped.
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(14);
   });
 
   test('repeated wrong codes from one client are stopped with a 429, and the right code does not get around it', async () => {
