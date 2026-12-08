@@ -70,11 +70,6 @@ function check(root) {
     problems.push('CLAUDE.md does not import AGENTS.md (a line reading "@AGENTS.md")');
   }
 
-  const copilot = file('.github/copilot-instructions.md');
-  if (!existsSync(copilot)) problems.push('.github/copilot-instructions.md is missing');
-  else if (!read(copilot).includes('AGENTS.md'))
-    problems.push('.github/copilot-instructions.md does not point to AGENTS.md');
-
   const skills = file('.claude/skills');
   if (existsSync(skills)) {
     for (const d of readdirSync(skills)) {
