@@ -81,11 +81,53 @@ describe('every target in exactly one group', () => {
     ).toThrow(/src\/d\.ts is mutated but in no group/);
   });
 
-  test('a file in two groups', () => {
+  test('a file in two groups needs one line range for each', () => {
     const twice = { a: ['src/a.ts', 'src/b.ts'], b: ['src/c.ts', 'src/a.ts'] };
+    // Whole, once: it would be mutated whole in both groups and scored twice.
     expect(() => G.mutateForGroup(['src/a.ts', 'src/b.ts', 'src/c.ts'], 'a', twice)).toThrow(
-      /src\/a\.ts is in groups a and b/
+      /src\/a\.ts is in groups a, b: it needs exactly 2 line ranges/
     );
+    // Whole and a range: still not a cut.
+    expect(() =>
+      G.mutateForGroup(['src/a.ts', 'src/a.ts:1-9', 'src/b.ts', 'src/c.ts'], 'a', twice)
+    ).toThrow(/needs exactly 2 line ranges/);
+    // One range for two groups: a group would get none, and a half would go unmutated.
+    expect(() => G.mutateForGroup(['src/a.ts:1-9', 'src/b.ts', 'src/c.ts'], 'a', twice)).toThrow(
+      /needs exactly 2 line ranges/
+    );
+  });
+
+  test('a cut file: each group gets its own range, in order, and nothing else of the file', () => {
+    const cut = { a: ['src/a.ts', 'src/b.ts'], b: ['src/c.ts', 'src/a.ts'] };
+    const mutate = ['src/a.ts:1-9', 'src/a.ts:10-20', 'src/b.ts', 'src/c.ts'];
+    expect(G.mutateForGroup(mutate, 'a', cut)).toEqual(['src/a.ts:1-9', 'src/b.ts']);
+    expect(G.mutateForGroup(mutate, 'b', cut)).toEqual(['src/a.ts:10-20', 'src/c.ts']);
+    expect([...G.shardedFiles(cut)]).toEqual([['src/a.ts', 2]]);
+  });
+
+  test('the real cuts: every line of a cut file is in exactly one range', async () => {
+    const { readFileSync } = require('fs');
+    const worker = join(__dirname, '..', '..', '..', 'workers', 'oursharedevents');
+    const all = (await import('../../../workers/oursharedevents/stryker.conf.mjs')).default.mutate;
+    const cut = G.shardedFiles();
+    expect([...cut.keys()].sort()).toEqual(['src/lib/attendee-map.ts', 'src/lib/landing-area.ts']);
+    for (const [file, n] of cut) {
+      const ranges = all
+        .filter((e) => G.targetFile(e) === file)
+        .map((e) =>
+          e
+            .match(/:(\d+)-(\d+)$/)
+            .slice(1)
+            .map(Number)
+        );
+      expect(ranges.length).toBe(n);
+      const text = readFileSync(join(worker, file), 'utf8');
+      const lines = text.split(/\r?\n/).length - (text.endsWith('\n') ? 1 : 0);
+      ranges.sort((x, y) => x[0] - y[0]);
+      expect(ranges[0][0]).toBe(1);
+      for (let i = 1; i < ranges.length; i++) expect(ranges[i][0]).toBe(ranges[i - 1][1] + 1);
+      expect(ranges[ranges.length - 1][1]).toBe(lines);
+    }
   });
 
   test('a group file with no target (a group that would pass doing nothing)', () => {
@@ -207,8 +249,8 @@ describe('the specs a group runs: every spec whose imports reach its files', () 
     }
     // Reads the whole Worker's import graph once per group: seconds a group on
     // a loaded runner. With eleven groups (menu, 2026-11-28) it took 61 s in CI
-    // on PR 1594 and 45 s locally, so 120 s leaves room for a twelfth.
-  }, 120_000);
+    // on PR 1594 and 45 s locally, so 180 s leaves room for more (thirteen groups since the map and landing cuts, 2026-12-08: 57 s here).
+  }, 180_000);
 });
 
 describe('the order the specs run in: decided by the mutated file, the same every run', () => {

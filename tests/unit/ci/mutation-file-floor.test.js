@@ -111,3 +111,54 @@ describe('mergeReports (stryker.conf.mjs and stryker.language.conf.mjs each writ
     );
   });
 });
+
+describe('mergeReports: a file cut in parts (mutation-groups.mjs) is scored whole', () => {
+  const at = (line, status, name = 'X') => ({
+    status,
+    mutatorName: name,
+    location: { start: { line, column: 1 }, end: { line, column: 9 } },
+  });
+  const shards = { 'src/lib/big.ts': 2 };
+  const part = (...mutants) => report({ 'src/lib/big.ts': { mutants } });
+
+  test('the parts are put together and the floor reads the whole file', () => {
+    const merged = mergeReports(
+      [part(at(1, 'Killed'), at(2, 'Killed')), part(at(50, 'Survived'))],
+      shards
+    );
+    expect(merged.failures).toEqual([]);
+    expect(merged.report.files['src/lib/big.ts'].mutants).toHaveLength(3);
+    // A survivor in either half still fails the one floor: 2 of 3 is under 95.
+    expect(checkFloors(merged.report, { 'src/lib/big.ts': 95 })[0]).toMatch(/66\.67% is below/);
+    expect(fileScore(merged.report.files['src/lib/big.ts'].mutants)).toBeCloseTo((2 / 3) * 100);
+  });
+
+  test('a missing part fails, never a lighter file', () => {
+    const merged = mergeReports([part(at(1, 'Killed'))], shards);
+    expect(merged.failures).toEqual([
+      'src/lib/big.ts: in 1 of its 2 mutation reports (a part is missing)',
+    ]);
+  });
+
+  test('a part in too many reports fails', () => {
+    const merged = mergeReports(
+      [part(at(1, 'Killed')), part(at(50, 'Killed')), part(at(80, 'Killed'))],
+      shards
+    );
+    expect(merged.failures).toEqual([
+      'src/lib/big.ts: in 3 of its 2 mutation reports (a part is missing)',
+    ]);
+  });
+
+  test('the same mutant in two parts (overlapping ranges) fails', () => {
+    const merged = mergeReports([part(at(10, 'Killed')), part(at(10, 'Killed'))], shards);
+    expect(merged.failures).toEqual([
+      'src/lib/big.ts: the same mutant is in two of its parts (overlapping ranges)',
+    ]);
+  });
+
+  test('a file that is not cut is still one report only', () => {
+    const merged = mergeReports([part(at(1, 'Killed')), part(at(50, 'Killed'))], {});
+    expect(merged.failures).toEqual(['src/lib/big.ts: in more than one mutation report']);
+  });
+});

@@ -106,8 +106,15 @@ import process from 'node:process';
 
 /** Group name -> the source files it mutates (paths as Stryker reports them). */
 export const MUTATION_GROUPS = Object.freeze({
-  map: Object.freeze(['src/lib/attendee-map.ts']),
-  landing: Object.freeze(['src/lib/landing-area.ts']),
+  // map and landing were one job each and ran into the 20-minute limit
+  // (2026-12-08, run 48078095350: map 19 min 58 s, landing cancelled at 20).
+  // Each is one file, so each is cut inside the file, in two ranges of lines that
+  // between them cover every line (halvesAt in stryker.conf.mjs), one range to a
+  // group. A file named by two groups is the cut: see SHARDED below.
+  'map-1': Object.freeze(['src/lib/attendee-map.ts']),
+  'map-2': Object.freeze(['src/lib/attendee-map.ts']),
+  'landing-1': Object.freeze(['src/lib/landing-area.ts']),
+  'landing-2': Object.freeze(['src/lib/landing-area.ts']),
   catalog: Object.freeze([
     'src/lib/event-type-catalog.ts',
     'src/lib/event-type-catalog-read.ts',
@@ -147,40 +154,70 @@ export function targetFile(entry) {
 }
 
 /**
+ * The files two or more groups name: each is cut by line range, one range to a
+ * group. Derived from the groups themselves, so a cut cannot be declared in one
+ * place and forgotten in another.
+ */
+export function shardedFiles(groups = MUTATION_GROUPS) {
+  const count = new Map();
+  for (const files of Object.values(groups)) {
+    for (const file of files) count.set(file, (count.get(file) ?? 0) + 1);
+  }
+  return new Map([...count].filter(([, n]) => n > 1));
+}
+
+/**
  * The mutate entries for one group, after checking every entry belongs to
- * exactly one group. Throws on an unknown group, an entry in no group, a file
- * in two groups, or a group file with no entry (a group that mutates nothing
- * would pass with no work done).
+ * a group. Throws on an unknown group, an entry in no group, a group file with
+ * no entry (a group that mutates nothing would pass with no work done), a file
+ * in several groups that is not cut into exactly one range per group, or a cut
+ * file with an entry that is not a range (it would be mutated whole twice).
+ * A file in one group is mutated whole or by any ranges, all in that group. A
+ * file in several is cut: its i-th range, in the order of `mutate`, goes to the
+ * i-th group that names it.
  */
 export function mutateForGroup(mutate, group, groups = MUTATION_GROUPS) {
-  const owner = new Map();
-  for (const [name, files] of Object.entries(groups)) {
-    for (const file of files) {
-      if (owner.has(file)) {
-        throw new Error(`mutation-groups: ${file} is in groups ${owner.get(file)} and ${name}`);
-      }
-      owner.set(file, name);
-    }
-  }
-  const entryFiles = new Set(mutate.map(targetFile));
-  for (const file of entryFiles) {
-    if (!owner.has(file)) {
-      throw new Error(
-        `mutation-groups: ${file} is mutated but in no group (add it to MUTATION_GROUPS)`
-      );
-    }
-  }
-  for (const file of owner.keys()) {
-    if (!entryFiles.has(file)) {
-      throw new Error(`mutation-groups: ${file} is in group ${owner.get(file)} but not mutated`);
-    }
-  }
   if (!Object.prototype.hasOwnProperty.call(groups, group)) {
     throw new Error(
       `mutation-groups: no group "${group}" (groups: ${Object.keys(groups).join(', ')})`
     );
   }
-  return mutate.filter((e) => owner.get(targetFile(e)) === group);
+  const owners = new Map();
+  for (const [name, files] of Object.entries(groups)) {
+    for (const file of files) owners.set(file, [...(owners.get(file) ?? []), name]);
+  }
+  const entriesOf = new Map();
+  for (const e of mutate) {
+    const file = targetFile(e);
+    entriesOf.set(file, [...(entriesOf.get(file) ?? []), e]);
+  }
+  for (const file of entriesOf.keys()) {
+    if (!owners.has(file)) {
+      throw new Error(
+        `mutation-groups: ${file} is mutated but in no group (add it to MUTATION_GROUPS)`
+      );
+    }
+  }
+  const mine = [];
+  for (const [file, names] of owners) {
+    const entries = entriesOf.get(file) ?? [];
+    if (!entries.length) {
+      throw new Error(`mutation-groups: ${file} is in group ${names[0]} but not mutated`);
+    }
+    if (names.length === 1) {
+      if (names[0] === group) mine.push(...entries);
+      continue;
+    }
+    if (entries.length !== names.length || entries.some((e) => e === file)) {
+      throw new Error(
+        `mutation-groups: ${file} is in groups ${names.join(', ')}: it needs exactly ${names.length} line ranges, one per group (got ${entries.join(', ')})`
+      );
+    }
+    const i = names.indexOf(group);
+    if (i >= 0) mine.push(entries[i]);
+  }
+  // Keep the order of `mutate`.
+  return mutate.filter((e) => mine.includes(e));
 }
 
 // Anything that looks like a module reference: `from '…'`, `import '…'`,

@@ -46,6 +46,23 @@ export function rangeOf(file, from, to) {
   return `${file}:${start + 1}-${end + 1}`;
 }
 
+/**
+ * A whole file cut in two ranges of lines at the first line containing
+ * `marker`: `file:1-(k-1)` and `file:k-last`. Every line is in exactly one
+ * range, and the cut follows the marker when lines above it move, so no mutant
+ * is dropped and none is counted twice. Used for a file too big for one job
+ * (mutation-groups.mjs names the file in two groups). A marker that is missing,
+ * or on the first line, throws.
+ */
+export function halvesAt(file, marker) {
+  const lines = readFileSync(join(HERE, file), 'utf8').split(/\r?\n/);
+  // A final newline leaves an empty last element, not a line.
+  const last = lines.length && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
+  const at = lines.findIndex((l) => l.includes(marker));
+  if (at < 1) throw new Error(`stryker.conf: "${marker}" not found in ${file} after line 1`);
+  return [`${file}:1-${at}`, `${file}:${at + 1}-${last}`];
+}
+
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 const config = {
   packageManager: 'npm',
@@ -85,7 +102,7 @@ const config = {
     // landing-area.spec.ts, landing-category-scenarios.spec.ts and the goldens.
     'src/lib/event-type-catalog.ts',
     'src/lib/event-type-catalog-read.ts',
-    'src/lib/landing-area.ts',
+    ...halvesAt('src/lib/landing-area.ts', 'function radio(id: string'),
     // W1 (OSE-2095, owner 2026-11-16) — the ZIP at the Where step: the zip finds
     // an event, and a zip never becomes a cell. event-zip.ts reads the field and
     // makes the wizard's fill-in; zip-areas.ts decides which zip an event is in
@@ -143,7 +160,7 @@ const config = {
     // its fat-finger properties in fat-finger.property.spec.ts. Killed by
     // attendee-map.spec.ts, map-zoom.spec.ts, mvt.spec.ts, pmtiles.spec.ts and
     // the two street-map specs.
-    'src/lib/attendee-map.ts',
+    ...halvesAt('src/lib/attendee-map.ts', 'const VIEW_PAD = 24;'),
     'src/lib/mvt.ts',
     'src/lib/pmtiles.ts',
     // The street layer, same epic (owner 2026-11-10), the whole file since the
