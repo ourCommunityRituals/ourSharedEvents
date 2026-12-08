@@ -213,6 +213,13 @@ function flipAt(p: string, i: number): string {
   return p.slice(0, i) + ALPHABET[v ^ 32] + p.slice(i + 1);
 }
 
+/** After the refusals the real pass is not burned: it votes, and a repeat counts once. */
+async function realPassStillVotesOnce(objectId: string, p: string) {
+  expect((await vote(N1, { object_id: objectId, side: 'up', pass: p })).status).toBe(200);
+  expect((await vote(N1, { object_id: objectId, side: 'up', pass: p })).status).toBe(200);
+  expect(await tallyOf(objectId)).toEqual({ up_count: 1, down_count: 0 });
+}
+
 async function nothingWritten(objectId: string) {
   expect(await tallyOf(objectId)).toEqual({ up_count: 0, down_count: 0 });
   expect(await countRows('vote_receipts', 'object_id', objectId)).toBe(0);
@@ -236,6 +243,7 @@ describe('every tamper of a vote pass is refused', () => {
     expect(tried).toBeGreaterThan(100); // a real pass is long; none was skipped
     expect(accepted).toEqual([]);
     await nothingWritten(a);
+    await realPassStillVotesOnce(a, p);
   });
 
   test('SECURITY | the pass cut at every length, lengthened, doubled, or re-joined wrongly', async () => {
@@ -258,6 +266,7 @@ describe('every tamper of a vote pass is refused', () => {
     }
     expect(accepted).toEqual([]);
     await nothingWritten(a);
+    await realPassStillVotesOnce(a, p);
   });
 
   test('a forger cannot burn the real pass: after all the refusals it still votes, once', async () => {
