@@ -4447,6 +4447,13 @@
       "testCount": 20
     },
     {
+      "file": "workers/oursharedevents/tests/vote-pass-tamper.spec.ts",
+      "bucket": "workerd",
+      "needsReview": false,
+      "reason": "runtime marker(s): createExecutionContext, waitOnExecutionContext",
+      "testCount": 4
+    },
+    {
       "file": "workers/oursharedevents/tests/vote-pass.spec.ts",
       "bucket": "workerd",
       "needsReview": false,

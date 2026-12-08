@@ -1,0 +1,55 @@
+info:
+  name: "DEC13 | on | 89 a pass with one character changed is refused, and the real pass still votes"
+  type: http
+  seq: 89
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/vote/{{accessNightId}}"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Sec-Fetch-Site
+      value: same-origin
+  body:
+    type: json
+    data: "{\"object_id\": \"{{accessSongId}}\", \"side\": \"up\", \"pass\": \"{{tamperedPass}}\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    # Stock condition "tamper" on staging (the Miniflare twin, every character
+    # and every length, is workers/oursharedevents/tests/vote-pass-tamper.spec.ts).
+    # The first character of the pass's seal is changed (A to B, or anything else
+    # to A), so the bytes always change.
+    - type: before-request
+      code: |-
+        if (bru.getEnvVar('votingSwitch') !== 'on') {
+          console.log('NOT RUN (VOTING_ENABLED off on this environment): the switch-on half of decision 13');
+          bru.runner.skipRequest();
+        } else {
+          const real = bru.interpolate('{{accessRoomPass}}');
+          const dot = real.lastIndexOf('.');
+          const first = real[dot + 1];
+          bru.setVar('tamperedPass', real.slice(0, dot + 1) + (first === 'A' ? 'B' : 'A') + real.slice(dot + 2));
+        }
+    - type: after-response
+      code: |-
+        const b = res.getBody() || {};
+        test('DEC13 on: a tampered pass is refused with 403 and the one answer', function () { expect(res.getStatus()).to.eql(403); expect(b.code).to.eql('VOTE_PASS_INVALID'); });
+        test('DEC13 on: no cookie in the refusal', function () { expect(res.getHeader('set-cookie')).to.be.undefined; });
+        // The real pass is not burned by the forgery: it still votes (a repeat, so 200).
+        const again = await bru.sendRequest({
+          method: 'POST',
+          url: bru.interpolate('{{baseUrl}}/api/v2/vote/{{accessNightId}}'),
+          headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+          data: JSON.stringify({ object_id: bru.interpolate('{{accessSongId}}'), side: 'up', pass: bru.interpolate('{{accessRoomPass}}') }),
+        });
+        test('DEC13 on: the real pass still votes after the forgery', function () { expect(again.status).to.eql(200); });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
