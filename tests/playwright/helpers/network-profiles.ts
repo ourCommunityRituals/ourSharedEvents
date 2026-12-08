@@ -55,11 +55,16 @@ export async function loseTheAnswer(
   times = 1
 ): Promise<{ lost: () => number }> {
   let lost = 0;
+  let claimed = 0; // slots taken, so two overlapping requests cannot both claim the last one
   await page.route(match, async (route: Route) => {
-    if (lost >= times) return route.continue();
+    if (claimed >= times) return route.continue();
+    claimed++;
     const real = await route.fetch(); // the server receives and handles it
-    // Only a real answer is worth losing: a refused request is no lost vote.
-    if (!real.ok()) return route.fulfill({ response: real });
+    // Only a real answer is worth losing: a refused request is no lost vote, so give the slot back.
+    if (!real.ok()) {
+      claimed--;
+      return route.fulfill({ response: real });
+    }
     lost++;
     await route.abort('connectionreset'); // the phone never hears back
   });
