@@ -21,10 +21,12 @@ permissions:
 
 # One group for every adversarial run: they queue, never overlap, so two merges
 # in a row do not attack staging at once and trip shared limits. GitHub keeps one
-# waiting run; an older waiting run is replaced by a newer merge's.
+# waiting run unless the queue is max, so it is (as oursharedevents-ci.yml does
+# for the staging chain): no waiting run is replaced.
 concurrency:
   group: red-team-staging
   cancel-in-progress: false
+  queue: max
 
 jobs:
   red-team-staging:
@@ -66,7 +68,7 @@ jobs:
         run: npm ci --prefer-offline || npm ci
       - name: Install Playwright browsers
         run: bash scripts/ci/install-playwright-browsers.sh chromium
-      - name: 'Which SHA is on staging vs which SHA this run tested'
+      - name: 'Preflight: which SHA is on staging vs which SHA this chain built'
         env:
           TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
           CHAIN_RESULT: ${{ github.event.workflow_run.conclusion }}
@@ -84,18 +86,19 @@ jobs:
           fi
           short="${TESTED_SHA:0:${#live}}"
           {
-            echo "### T5 target"
+            echo "### T5 target (preflight snapshot, taken before the attacks)"
             echo "- Chain result for this SHA: **$CHAIN_RESULT**"
             echo "- SHA this chain built: \`${TESTED_SHA:0:7}\`"
             echo "- SHA live on staging: \`${live:-unknown}\`"
             if [ -z "$live" ]; then
               echo "- **NOT EVIDENCE FOR THIS SHA.** Staging's build could not be read from /health, so its identity is unverified. Do not count this toward Done or a board tile."
             elif [ "$live" = "$short" ]; then
-              echo "- Attacks ran against the SHA this chain built."
+              echo "- Staging held this chain's SHA when the attacks started. The post-attack check below says whether it still did."
             else
               echo "- **NOT EVIDENCE FOR THIS SHA.** Staging holds a different build, so this result says nothing about this merge. Do not count it toward Done or a board tile."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "PRE_LIVE=$live" >> "$GITHUB_ENV"
           if [ -z "$live" ]; then
             echo "::warning::T5 could not confirm which build staging holds (expected ${TESTED_SHA:0:7}). Not evidence for this SHA."
           elif [ "$live" != "$short" ]; then
@@ -113,6 +116,27 @@ jobs:
         # red-team-rate-limit-nightly.yml, not on every merge: they test the edge
         # rule, which no earlier tier can see, and they need not gate each push.
         run: npx playwright test --config=playwright.red-team.config.ts --grep-invert "RL-"
+      - name: 'Post-attack: did staging change during the run'
+        if: always()
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          BASE_URL: ${{ vars.RED_TEAM_BASE_URL || 'https://stg.oursharedevents.com' }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          # The deploy lock is a different one, so staging can be replaced mid-run.
+          host="${BASE_URL#https://}"; host="${host%%/*}"
+          post=""
+          if [ "$host" = "stg.oursharedevents.com" ]; then
+            post=$(curl -sS --max-time 20 -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" "$BASE_URL/health" | sed -n 's/.*"version":"stg-\([0-9a-f]*\)-.*/\1/p')
+          fi
+          short="${TESTED_SHA:0:${#post}}"
+          if [ -n "$post" ] && [ "$post" = "${PRE_LIVE:-}" ] && [ "$post" = "$short" ]; then
+            echo "- Staging still held \`$post\` after the attacks: evidence for this SHA." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- **NOT EVIDENCE FOR THIS SHA.** Before: \`${PRE_LIVE:-unknown}\`, after: \`${post:-unknown}\`, chain built: \`${TESTED_SHA:0:7}\`. Do not count it toward Done or a board tile." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Staging was not confirmed on ${TESTED_SHA:0:7} before and after T5. Not evidence for this SHA."
+          fi
 
   security-closing:
     timeout-minutes: 15 # [Claude] ceiling: ~3x the slowest of the last 25 runs (4.2 min)
