@@ -2,7 +2,20 @@
  * The Worker's fetch entry counts a schema-drift 503 (a failed migration answers
  * every non-diagnostic request with it) as a server error, like any other answer.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// One switch lets a test make the router throw, to reach the entry's catch block.
+const routerSwitch = vi.hoisted(() => ({ throwNext: false }));
+vi.mock('../src/router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/router')>();
+  return {
+    ...actual,
+    route: (...args: Parameters<typeof actual.route>) => {
+      if (routerSwitch.throwNext) throw new Error('router blew up');
+      return actual.route(...args);
+    },
+  };
+});
 import worker from '../src/index';
 import {
   __resetSchemaGuard,
@@ -18,6 +31,7 @@ function fakeDb(v: number) {
 }
 
 beforeEach(() => {
+  routerSwitch.throwNext = false;
   __resetSchemaGuard();
   resetRequestMetricsForTest();
 });
@@ -88,6 +102,20 @@ describe('fetch entry: healthy schema', () => {
     );
     expect(points).toHaveLength(1);
     expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(points[0].blobs?.[5]).toBe('server_error');
+  });
+
+  it('counts an uncaught router exception as a 500 and one server_error, exactly once', async () => {
+    const points: Point[] = [];
+    routerSwitch.throwNext = true;
+    const res = await worker.fetch(
+      new Request('https://stg.oursharedevents.com/health'),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      healthyEnv(points) as any,
+      ctx
+    );
+    expect(res.status).toBe(500);
+    expect(points).toHaveLength(1);
     expect(points[0].blobs?.[5]).toBe('server_error');
   });
 });
