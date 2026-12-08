@@ -16,6 +16,13 @@ export default defineConfig({
     // still wins.
     maxWorkers: Math.max(1, Math.min(12, availableParallelism() - 1)),
 
+    // Headroom for a slow runner (2026-12-08). The defaults, 5 s a test and 10 s a hook, were
+    // crossed on main run 48047418703 by two tests that start git or node processes: they take
+    // about 0.1-0.3 s here, but 9.7 s on a runner that was far below its usual speed.
+    // 30 s each: a hung test or hook still fails, only later, and no assertion is touched.
+    testTimeout: 30000,
+    hookTimeout: 30000,
+
     // Test file patterns — unit, contract, integration (not Playwright specs)
     include: [
       'tests/unit/**/*.test.{js,ts}',
