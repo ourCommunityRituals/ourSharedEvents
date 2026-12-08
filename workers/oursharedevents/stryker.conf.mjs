@@ -55,12 +55,32 @@ export function rangeOf(file, from, to) {
  * or on the first line, throws.
  */
 export function halvesAt(file, marker) {
+  return partsAt(file, [marker]);
+}
+
+/**
+ * A whole file cut at several markers, in order: the first range ends just
+ * before the first marker's line, each next range starts at a marker's line,
+ * and the last ends at the last line. `n` markers give `n + 1` ranges, and every
+ * line is in exactly one. A marker that is missing, on the first line, or not
+ * below the one before it throws.
+ */
+export function partsAt(file, markers) {
   const lines = readFileSync(join(HERE, file), 'utf8').split(/\r?\n/);
   // A final newline leaves an empty last element, not a line.
   const last = lines.length && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
-  const at = lines.findIndex((l) => l.includes(marker));
-  if (at < 1) throw new Error(`stryker.conf: "${marker}" not found in ${file} after line 1`);
-  return [`${file}:1-${at}`, `${file}:${at + 1}-${last}`];
+  const cuts = [];
+  let from = 0;
+  for (const marker of markers) {
+    const at = lines.findIndex((l, i) => i >= from && l.includes(marker));
+    if (at < 1 || (cuts.length && at <= cuts[cuts.length - 1])) {
+      throw new Error(`stryker.conf: "${marker}" not found in ${file} after line ${from + 1}`);
+    }
+    cuts.push(at);
+    from = at + 1;
+  }
+  const edges = [0, ...cuts, last];
+  return edges.slice(1).map((end, i) => `${file}:${edges[i] + 1}-${end}`);
 }
 
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
@@ -160,7 +180,7 @@ const config = {
     // its fat-finger properties in fat-finger.property.spec.ts. Killed by
     // attendee-map.spec.ts, map-zoom.spec.ts, mvt.spec.ts, pmtiles.spec.ts and
     // the two street-map specs.
-    ...halvesAt('src/lib/attendee-map.ts', 'const VIEW_PAD = 24;'),
+    ...partsAt('src/lib/attendee-map.ts', ['const VIEW_PAD = 24;', 'export function mapDots(']),
     'src/lib/mvt.ts',
     'src/lib/pmtiles.ts',
     // The street layer, same epic (owner 2026-11-10), the whole file since the

@@ -199,20 +199,26 @@ describe('the command line: --shards is the CI mode, a full local report still r
     expect(plain.status).toBe(0);
     const ci = spawnSync('node', [script, '--shards', full], { encoding: 'utf8' });
     expect(ci.status).toBe(1);
-    expect(ci.stderr).toMatch(/attendee-map\.ts: in 1 of its 2 mutation reports/);
+    expect(ci.stderr).toMatch(/attendee-map\.ts: in 1 of its 3 mutation reports/);
   });
 
-  test('two parts pass with --shards, and fail without it as a file in two reports', () => {
+  test('all parts pass with --shards, and fail without it as a file in two reports', () => {
     const a = all();
     const b = {
       'src/lib/attendee-map.ts': { mutants: killed(30).map((m) => ({ ...m, mutatorName: 'Y' })) },
       'src/lib/landing-area.ts': { mutants: killed(30).map((m) => ({ ...m, mutatorName: 'Y' })) },
     };
+    const c = {
+      'src/lib/attendee-map.ts': { mutants: killed(30).map((m) => ({ ...m, mutatorName: 'Z' })) },
+    };
     const first = write('a.json', a);
     const second = write('b.json', b);
-    const ci = spawnSync('node', [script, '--shards', first, second], { encoding: 'utf8' });
+    const third = write('c.json', c);
+    const ci = spawnSync('node', [script, '--shards', first, second, third], {
+      encoding: 'utf8',
+    });
     expect(ci.status).toBe(0);
-    const plain = spawnSync('node', [script, first, second], { encoding: 'utf8' });
+    const plain = spawnSync('node', [script, first, second, third], { encoding: 'utf8' });
     expect(plain.status).toBe(1);
     expect(plain.stderr).toMatch(/in more than one mutation report/);
   });
