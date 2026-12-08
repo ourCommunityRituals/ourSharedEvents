@@ -231,7 +231,9 @@ beforeAll(async () => {
       brand
     );
   }
-});
+  // Applies every migration one statement at a time; the count grows with each migration, so this
+  // hook timed out at 60 s on the busiest shard (main run 48047344276). 120 s, not a skip.
+}, 120_000);
 
 beforeEach(async () => {
   const like = 'evt-vts-%';
