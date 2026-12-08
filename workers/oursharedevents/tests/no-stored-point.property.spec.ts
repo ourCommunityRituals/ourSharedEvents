@@ -159,11 +159,13 @@ describe('OSE-2196 | no exact stored point reaches a public page', () => {
             }
           }
 
-          // The listed event has its Directions, at the res-9 cell point.
+          // The listed event has its Directions, naming the venue (and address),
+          // so no coordinate is in the link at all (Matt, 2026-12-08).
           const testid = live ? 'geo-link-live' : 'geo-link';
+          const text = address ? 'Property Hall, 1 Property St' : 'Property Hall';
           expect(html).toContain(`data-testid="${testid}"`);
-          expect(html).toContain(`query=${cLat}%2C${cLon}"`);
-          expect(bundle.directions).toEqual({ query: `${cLat},${cLon}` });
+          expect(html).toContain(`query=${encodeURIComponent(text)}"`);
+          expect(bundle.directions).toEqual({ query: text });
         }
       ),
       { numRuns: 30, seed: 2196 }

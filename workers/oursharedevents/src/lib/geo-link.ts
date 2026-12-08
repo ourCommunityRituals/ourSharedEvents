@@ -36,9 +36,10 @@ export interface EventPlace extends EventCells {
  * OSE-2196 (owner 2026-11-19, "it should resolve to the H3"): an event's
  * directions on every public surface. The one point handed to Google or Apple
  * Maps is the event's res-9 cell point (lib/cell-point.ts), else its res-7 area
- * point; never its stored lat and lon. With no cell at all, both search the
- * street address, else the venue name (searching the address is kept only for
- * an event with no cell; it is ours for the owner to confirm, not a ruling).
+ * point; never its stored lat and lon. Updated 2026-12-08 (Matt: "show the
+ * destination instead of the lat long"): both links now search the venue name
+ * and street address first, and use the cell point only for an event with no
+ * text. The cell point is never the first choice for a place with a name.
  * Callers offer these only for a routable event (domain/event-state.ts).
  */
 /**
@@ -47,16 +48,34 @@ export interface EventPlace extends EventCells {
  * cell point as "lat,lon", else the street address, else the venue name.
  */
 export function eventDirectionsQuery(e: EventPlace): string | null {
-  const p = eventCellPoint(e);
-  if (p) return p.point;
-  const text = (e.where_address || e.location || '').trim();
-  return text || null;
+  return placeText(e.location, e.where_address) ?? eventCellPoint(e)?.point ?? null;
+}
+
+/**
+ * What a visitor would type to find the place: the venue name and the street
+ * address when both exist (the address is already printed on the event page, so
+ * the link tells Google or Apple nothing the page does not), else whichever one
+ * exists. Null when the event has neither.
+ */
+function placeText(venueName?: string | null, addr?: string | null): string | null {
+  const name = (venueName ?? '').trim();
+  const street = (addr ?? '').trim();
+  if (name && street && !street.toLowerCase().includes(name.toLowerCase())) {
+    return `${name}, ${street}`;
+  }
+  return street || name || null;
 }
 
 export function eventDirections(e: EventPlace): { google: string; apple: string } | null {
+  // Matt, 2026-12-08: the link shows the destination, not a bare pin. A res-9
+  // cell centre is only near the venue, so Google dropped an unnamed pin in the
+  // wrong block. The name and address go first; the cell point is the fallback
+  // for an event with no text at all.
+  const text = placeText(e.location, e.where_address);
+  if (text) return directionsUrls(null, null, null, text);
   const p = eventCellPoint(e);
-  if (p) return pointUrls(p.point, e.location ?? null, e.where_address ?? null);
-  return directionsUrls(null, null, e.location ?? null, e.where_address ?? null);
+  if (p) return pointUrls(p.point, null, null);
+  return null;
 }
 
 /** Both links at one point written "lat,lng" (as given, digit for digit). */
