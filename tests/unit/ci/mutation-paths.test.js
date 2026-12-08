@@ -666,6 +666,9 @@ function workflowProblems(wf, groups) {
     if (!floor) {
       out.push(`${FINAL_JOB}: no per-file floor step`);
     } else {
+      if (!/mutation-file-floor\.mjs --shards /.test(String(floor.run))) {
+        out.push(`${FINAL_JOB}: the floor is not run with --shards (a missing part would pass)`);
+      }
       for (const g of groups) {
         if (!String(floor.run).includes(`reports/mutation-group-${g}/mutation.json`)) {
           out.push(`${FINAL_JOB}: the floor does not read the ${g} report`);
@@ -917,6 +920,17 @@ describe('the mutation workflow reports on every pull request', () => {
         expect(problems(wf).length).toBeGreaterThan(0);
       }
     );
+
+    test('mutation: the floor is run without --shards', () => {
+      const wf = load();
+      const floor = wf.jobs[FINAL_JOB].steps.find((s) =>
+        /mutation-file-floor/.test(String(s.run || ''))
+      );
+      floor.run = floor.run.replace(' --shards', '');
+      expect(problems(wf)).toEqual([
+        `${FINAL_JOB}: the floor is not run with --shards (a missing part would pass)`,
+      ]);
+    });
 
     test('mutation: the floor leaves out one group', () => {
       const wf = load();

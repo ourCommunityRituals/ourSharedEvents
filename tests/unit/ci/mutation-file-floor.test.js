@@ -162,3 +162,58 @@ describe('mergeReports: a file cut in parts (mutation-groups.mjs) is scored whol
     expect(merged.failures).toEqual(['src/lib/big.ts: in more than one mutation report']);
   });
 });
+
+describe('the command line: --shards is the CI mode, a full local report still reads', () => {
+  const { spawnSync } = require('child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = require('fs');
+  const { tmpdir } = require('os');
+  const { join } = require('path');
+  const script = join(__dirname, '..', '..', '..', 'scripts', 'ci', 'mutation-file-floor.mjs');
+  const killed = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+      status: 'Killed',
+      mutatorName: 'X',
+      location: { start: { line: i + 1, column: 1 }, end: { line: i + 1, column: 9 } },
+    }));
+  let dir;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'floor-cli-'));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const write = (name, files) => {
+    const p = join(dir, name);
+    writeFileSync(p, JSON.stringify({ files }));
+    return p;
+  };
+  // Every file in FLOORS at a passing score, so only the cut can fail the run.
+  const all = () =>
+    Object.fromEntries(Object.keys(FLOORS).map((f) => [f, { mutants: killed(30) }]));
+  let FLOORS;
+  beforeAll(async () => {
+    ({ FLOORS } = await import('../../../scripts/ci/mutation-file-floor.mjs'));
+  });
+
+  test('one full report passes without --shards, and fails as a missing part with it', () => {
+    const full = write('full.json', all());
+    const plain = spawnSync('node', [script, full], { encoding: 'utf8' });
+    expect(plain.status).toBe(0);
+    const ci = spawnSync('node', [script, '--shards', full], { encoding: 'utf8' });
+    expect(ci.status).toBe(1);
+    expect(ci.stderr).toMatch(/attendee-map\.ts: in 1 of its 2 mutation reports/);
+  });
+
+  test('two parts pass with --shards, and fail without it as a file in two reports', () => {
+    const a = all();
+    const b = {
+      'src/lib/attendee-map.ts': { mutants: killed(30).map((m) => ({ ...m, mutatorName: 'Y' })) },
+      'src/lib/landing-area.ts': { mutants: killed(30).map((m) => ({ ...m, mutatorName: 'Y' })) },
+    };
+    const first = write('a.json', a);
+    const second = write('b.json', b);
+    const ci = spawnSync('node', [script, '--shards', first, second], { encoding: 'utf8' });
+    expect(ci.status).toBe(0);
+    const plain = spawnSync('node', [script, first, second], { encoding: 'utf8' });
+    expect(plain.status).toBe(1);
+    expect(plain.stderr).toMatch(/in more than one mutation report/);
+  });
+});
