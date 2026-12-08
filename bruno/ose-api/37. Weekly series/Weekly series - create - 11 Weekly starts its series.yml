@@ -18,7 +18,7 @@ http:
       value: "application/json"
   body:
     type: json
-    data: '{"name":"Weekly series walk","cadence":"weekly","day_of_week":4,"hour_of_day":18}'
+    data: '{"name":"0 Weekly series walk","cadence":"weekly","day_of_week":4,"hour_of_day":18}'
   auth: inherit
 
 runtime:
