@@ -24,10 +24,7 @@ runtime:
     # with the same body as the request below, and none may be a 5xx.
     - type: before-request
       code: |-
-        if (bru.getEnvVar('votingSwitch') !== 'on') {
-          console.log('NOT RUN (VOTING_ENABLED off on this environment): the switch-on half of decision 13');
-          bru.runner.skipRequest();
-        } else {
+        if (bru.getEnvVar('votingSwitch') === 'on') {
           const send = () => bru.sendRequest({
             method: 'POST',
             url: bru.interpolate('{{baseUrl}}/api/v2/vote/{{accessNightId}}'),
@@ -42,6 +39,13 @@ runtime:
         }
     - type: after-response
       code: |-
+        if (bru.getEnvVar('votingSwitch') !== 'on') {
+          // Not skipped silently: a test says it, and passes only while the environment file says "off".
+          test('NOT RUN (VOTING_ENABLED off on this environment): the switch-on half of decision 13, case 88', function () {
+            expect(bru.getEnvVar('votingSwitch'), 'a NOT RUN test passes only while the environment file sets votingSwitch to "off"').to.equal('off');
+          });
+          return;
+        }
         const sent = JSON.parse(bru.getVar('repeatSends') || '[]');
         const mine = JSON.stringify(res.getBody());
         test('DEC13 on: the request itself is 200', function () { expect(res.getStatus()).to.eql(200); });

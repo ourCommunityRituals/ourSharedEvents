@@ -24,10 +24,7 @@ runtime:
     # to A), so the bytes always change.
     - type: before-request
       code: |-
-        if (bru.getEnvVar('votingSwitch') !== 'on') {
-          console.log('NOT RUN (VOTING_ENABLED off on this environment): the switch-on half of decision 13');
-          bru.runner.skipRequest();
-        } else {
+        if (bru.getEnvVar('votingSwitch') === 'on') {
           const real = bru.interpolate('{{accessRoomPass}}');
           const dot = real.lastIndexOf('.');
           const first = real[dot + 1];
@@ -35,6 +32,13 @@ runtime:
         }
     - type: after-response
       code: |-
+        if (bru.getEnvVar('votingSwitch') !== 'on') {
+          // Not skipped silently: a test says it, and passes only while the environment file says "off".
+          test('NOT RUN (VOTING_ENABLED off on this environment): the switch-on half of decision 13, case 89', function () {
+            expect(bru.getEnvVar('votingSwitch'), 'a NOT RUN test passes only while the environment file sets votingSwitch to "off"').to.equal('off');
+          });
+          return;
+        }
         const b = res.getBody() || {};
         test('DEC13 on: a tampered pass is refused with 403 and the one answer', function () { expect(res.getStatus()).to.eql(403); expect(b.code).to.eql('VOTE_PASS_INVALID'); });
         test('DEC13 on: no cookie in the refusal', function () { expect(res.getHeader('set-cookie')).to.be.undefined; });
