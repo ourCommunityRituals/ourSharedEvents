@@ -127,11 +127,12 @@ export const MUTATION_GROUPS = Object.freeze({
     'src/lib/report-depth.ts',
     'src/lib/retention-windows.ts',
   ]),
-  render: Object.freeze([
-    'src/lib/street-map.ts',
-    'src/handlers/map-areas.ts',
-    'src/handlers/pages.ts',
-  ]),
+  // render was one job of three files and took 16 min 49 s on PR 1748's run
+  // (48091522247, 1,009 s; 842 s on main the same day). street-map.ts is most
+  // of its work (540 mutants), so it is a job of its own, and the two callers
+  // are the other (2026-12-08).
+  street: Object.freeze(['src/lib/street-map.ts']),
+  render: Object.freeze(['src/handlers/map-areas.ts', 'src/handlers/pages.ts']),
   menu: Object.freeze(['src/lib/i18n/language-menu.ts']),
   sponsors: Object.freeze(['src/lib/sponsor-logo.ts', 'src/handlers/sponsors.ts']),
   forms: Object.freeze(['src/handlers/form-pages.ts', 'src/lib/event-staleness.ts']),
