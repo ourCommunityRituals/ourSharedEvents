@@ -19,7 +19,7 @@ runtime:
         test('Weekly series page: the Part of line links the next date', function () {
           expect(res.getStatus()).to.eql(200);
           expect(html).to.include('data-testid="event-series"');
-          expect(html).to.include('Weekly series walk');
+          expect(html).to.include('0 Weekly series walk');
           expect(html).to.include('/events/' + bru.getVar('weeklySecondId'));
         });
 

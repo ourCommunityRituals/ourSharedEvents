@@ -18,7 +18,7 @@ runtime:
         const b = res.getBody() || {};
         test('Weekly series public: the series and its next date, no count', function () {
           expect(res.getStatus()).to.eql(200);
-          expect(b.series.name).to.eql('Weekly series walk');
+          expect(b.series.name).to.eql('0 Weekly series walk');
           expect(b.series.next.id).to.eql(bru.getVar('weeklySecondId'));
           expect(b.series.next.start_date).to.eql('2099-01-14');
           expect(Object.keys(b.series.next).sort()).to.eql(['id', 'start_date', 'starts_at']);
