@@ -17,6 +17,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { shardedFiles } from '../../workers/oursharedevents/mutation-groups.mjs';
 
 /** Files and their floors (percent). Keys are paths as Stryker reports them. */
 export const FLOORS = {
@@ -200,20 +201,64 @@ export function checkFloors(report, floors = FLOORS) {
   return failures;
 }
 
+/** A mutant's identity inside its file: where it is, which mutator, what it became. */
+function mutantKey(m) {
+  const l = m.location ?? {};
+  return [
+    l.start?.line,
+    l.start?.column,
+    l.end?.line,
+    l.end?.column,
+    m.mutatorName,
+    m.replacement,
+  ].join('|');
+}
+
 /**
  * One report from several Stryker passes (stryker.conf.mjs and
  * stryker.language.conf.mjs each write their own). A file belongs to one pass:
  * a path in two reports is a failure, not a merge, so two passes can never
  * average one file's score.
+ *
+ * The one exception is a file too big for one job, which the groups cut into
+ * line ranges (mutation-groups.mjs, `shards`: path -> how many groups carry
+ * it). Its mutants are put together, and the floor then scores the whole file,
+ * so a cut can neither hide a survivor nor lower the bar. The cut is held to
+ * its word: the file must be in exactly that many reports (a missing half is a
+ * failure, never a lighter file), and no mutant may appear twice (overlapping
+ * ranges would count one mutant in both halves).
  */
-export function mergeReports(reports) {
+export function mergeReports(reports, shards = {}) {
   const files = {};
   const failures = [];
+  const seen = new Map();
   for (const report of reports) {
     for (const [path, file] of Object.entries(report?.files ?? {})) {
       const key = path.replace(/\\/g, '/');
-      if (key in files) failures.push(`${key}: in more than one mutation report`);
-      else files[key] = file;
+      if (!(key in shards)) {
+        if (key in files) failures.push(`${key}: in more than one mutation report`);
+        else files[key] = file;
+        continue;
+      }
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+      if (!(key in files)) {
+        files[key] = { ...file, mutants: [...(file.mutants ?? [])] };
+      } else {
+        const have = new Set(files[key].mutants.map(mutantKey));
+        for (const mutant of file.mutants ?? []) {
+          if (have.has(mutantKey(mutant))) {
+            failures.push(`${key}: the same mutant is in two of its parts (overlapping ranges)`);
+            break;
+          }
+        }
+        files[key].mutants.push(...(file.mutants ?? []));
+      }
+    }
+  }
+  for (const [key, want] of Object.entries(shards)) {
+    const got = seen.get(key) ?? 0;
+    if (got !== want) {
+      failures.push(`${key}: in ${got} of its ${want} mutation reports (a part is missing)`);
     }
   }
   return { report: { files }, failures };
@@ -225,7 +270,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error('usage: mutation-file-floor.mjs <mutation.json> [<mutation.json> ...]');
     process.exit(2);
   }
-  const merged = mergeReports(reportPaths.map((p) => JSON.parse(readFileSync(p, 'utf8'))));
+  const merged = mergeReports(
+    reportPaths.map((p) => JSON.parse(readFileSync(p, 'utf8'))),
+    Object.fromEntries(shardedFiles())
+  );
   const failures = [...merged.failures, ...checkFloors(merged.report)];
   if (failures.length) {
     console.error('Per-file mutation floor failed:\n' + failures.join('\n'));

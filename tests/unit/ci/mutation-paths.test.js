@@ -930,17 +930,20 @@ describe('the mutation workflow reports on every pull request', () => {
     test('a group dropped from the matrix', () => {
       const wf = load();
       const m = wf.jobs['mutation-group'].strategy.matrix;
-      m.include = m.include.filter((e) => e.group !== 'map');
-      expect(problems(wf)).toEqual(['mutation-group: group map is not in the matrix']);
+      m.include = m.include.filter((e) => e.group !== 'map-1');
+      expect(problems(wf)).toEqual(['mutation-group: group map-1 is not in the matrix']);
     });
 
     test('a matrix group that is no group, or listed twice', () => {
       const wf = load();
       const m = wf.jobs['mutation-group'].strategy.matrix;
-      m.include.push({ group: 'maps', script: MAIN_SCRIPT }, { group: 'map', script: MAIN_SCRIPT });
+      m.include.push(
+        { group: 'maps', script: MAIN_SCRIPT },
+        { group: 'map-1', script: MAIN_SCRIPT }
+      );
       expect(problems(wf).sort()).toEqual([
-        'mutation-group: group map twice',
-        'mutation-group: group map twice',
+        'mutation-group: group map-1 twice',
+        'mutation-group: group map-1 twice',
         'mutation-group: matrix group maps is not a group',
       ]);
     });

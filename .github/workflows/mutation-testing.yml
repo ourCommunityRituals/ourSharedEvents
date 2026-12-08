@@ -33,7 +33,7 @@ on:
   # needs the run is decided inside each job, by scripts/ci/mutation-paths.mjs:
   # the list that used to be written here twice, with its reasons, moved there.
   # A change that touches nothing on the list passes in seconds without running
-  # Stryker, and says so in the job summary. The run itself is eleven jobs side by
+  # Stryker, and says so in the job summary. The run itself is thirteen jobs side by
   # side on the node project: the main pass cut into six groups by cost
   # (workers/oursharedevents/mutation-groups.mjs), and the language layer's pass
   # (stryker.language.conf.mjs). If you add a mutate target in stryker.conf.mjs,
@@ -86,9 +86,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: map
+          - group: map-1
             script: test:mutation
-          - group: landing
+          - group: map-2
+            script: test:mutation
+          - group: landing-1
+            script: test:mutation
+          - group: landing-2
             script: test:mutation
           - group: catalog
             script: test:mutation
@@ -112,7 +116,7 @@ jobs:
       run:
         working-directory: workers/oursharedevents
     # No job-level `if:` and no `needs:`, so every group starts on every pull
-    # request; the required check is `mutation` below, which waits for all eleven.
+    # request; the required check is `mutation` below, which waits for all thirteen.
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
@@ -188,7 +192,7 @@ jobs:
 
   # The required check. It waits for every group and for the CI-scripts pass,
   # fails if any of them did not succeed, then scores every file against its own
-  # floor over all eleven group reports (mutation-file-floor.mjs refuses a file
+  # floor over all thirteen group reports (mutation-file-floor.mjs refuses a file
   # missing from them, or in two). mutation-ci-scripts is not a required check
   # of its own: owner ruling 2026-11-06 makes mutation testing required, and this
   # job is that check, so a red CI-scripts pass blocks a merge here.
@@ -250,8 +254,8 @@ jobs:
         if: steps.scope.outputs.run != 'false'
         # The break threshold in stryker.conf.mjs is per run; this fails when any
         # one guard file is under its own floor (admin.ts: 100%). OSE-1801, CCR S-2.
-        # All eleven reports: a floored file missing from all, or in two, fails.
-        run: node scripts/ci/mutation-file-floor.mjs reports/mutation-group-map/mutation.json reports/mutation-group-landing/mutation.json reports/mutation-group-catalog/mutation.json reports/mutation-group-guards/mutation.json reports/mutation-group-render/mutation.json reports/mutation-group-sponsors/mutation.json reports/mutation-group-menu/mutation.json reports/mutation-group-forms/mutation.json reports/mutation-group-tiles/mutation.json reports/mutation-group-zip/mutation.json reports/mutation-group-language/mutation.json
+        # All thirteen reports: a floored file missing from all, or in two, fails.
+        run: node scripts/ci/mutation-file-floor.mjs reports/mutation-group-map-1/mutation.json reports/mutation-group-map-2/mutation.json reports/mutation-group-landing-1/mutation.json reports/mutation-group-landing-2/mutation.json reports/mutation-group-catalog/mutation.json reports/mutation-group-guards/mutation.json reports/mutation-group-render/mutation.json reports/mutation-group-sponsors/mutation.json reports/mutation-group-menu/mutation.json reports/mutation-group-forms/mutation.json reports/mutation-group-tiles/mutation.json reports/mutation-group-zip/mutation.json reports/mutation-group-language/mutation.json
 
   # OSE-1695 — mutation testing of the CI security rules in scripts/ci (repository root, not the
   # Worker). A surviving mutant in branch-push-secret-exposure.mjs means the test that keeps
