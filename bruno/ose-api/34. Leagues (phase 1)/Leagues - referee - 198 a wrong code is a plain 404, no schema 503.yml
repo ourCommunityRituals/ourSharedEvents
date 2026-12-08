@@ -1,12 +1,12 @@
 info:
-  name: "Leagues | referee | the screen's database is at the current migration, a wrong code is a plain 404"
+  name: "Leagues | referee | a wrong code is a plain 404, and the worker does not answer with a schema 503"
   type: http
   seq: 198
 
-# One wrong code. The referee routes use a table that came
-# with migration 135. The worker answers every route but /health and /api/status
-# with a 503 "Schema drift" if the database is behind. A plain 404 here says the
-# database holds that migration.
+# One wrong code. The worker answers every route but /health and /api/status
+# with a 503 "Schema drift" when it sees the database behind its migration. This
+# case claims only that: no schema 503 on this route. It does not read the
+# migration level itself, which the worker does not expose.
 http:
   method: POST
   url: "{{baseUrl}}/api/v2/referee/matches"
@@ -23,7 +23,7 @@ runtime:
     - type: after-response
       code: |-
         const body = JSON.stringify(res.getBody() || {});
-        test('referee screen: the database is at the current migration (no schema 503)', function () {
+        test('referee screen: no schema drift answer', function () {
           expect(res.getStatus(), 'a 503 here means the database is behind this worker: ' + body.slice(0, 160)).to.not.eql(503);
           expect(body).to.not.contain('Schema drift');
         });
