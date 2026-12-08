@@ -809,7 +809,7 @@
     ]
   },
   "orphanSpecsWider": {
-    "total": 114,
+    "total": 80,
     "files": [
       {
         "path": "tests/api/smoke/archive/backend-health.spec.ts",
@@ -908,79 +908,11 @@
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
-        "path": "tests/playwright/a11y-profile.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/admin-back-to-your-events.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/admin-create-preview.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/admin-csp-controls.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/admin-deep-dive-journey.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
         "path": "tests/playwright/admin-friendly-labels.spec.ts",
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
-        "path": "tests/playwright/admin-logs-settings-journey.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
         "path": "tests/playwright/admin-signin-page.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/admin-sponsor-form.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/admin-stalls-card.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/admin-voting-card.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/admin-wizard-isolation.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/attendance-mode.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/attendee-forms-journey.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/audit-text-helper.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/booth-list-page.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/display-phone-sponsor-lead.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/display-tv-board.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/event-page-choices.spec.ts",
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
@@ -1008,10 +940,6 @@
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
-        "path": "tests/playwright/fold-gate-meta.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
         "path": "tests/playwright/form-error-friendly-copy.spec.ts",
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
@@ -1020,43 +948,7 @@
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
-        "path": "tests/playwright/form-sponsor-logo-fallback.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/landing-empty-window.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/landing-map-first.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/landing-page.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/landing-theme.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/league-page.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/poster-digital-actions.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/poster-layout.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
         "path": "tests/playwright/poster-print-colors.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/poster-to-page-journey.spec.ts",
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
@@ -1064,35 +956,11 @@
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
-        "path": "tests/playwright/publish-loop-journey.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/report-counts-journey.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/report-repeat-journey.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
         "path": "tests/playwright/sharedReport-signed-link-ui.spec.ts",
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
-        "path": "tests/playwright/sponsor-home-flow.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
         "path": "tests/playwright/sponsor-render-hardening.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/sponsor-surfaces-journey.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/toast-service.spec.ts",
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {
@@ -1101,10 +969,6 @@
       },
       {
         "path": "tests/playwright/ui-preview.spec.ts",
-        "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
-      },
-      {
-        "path": "tests/playwright/vote-screen-and-layouts.spec.ts",
         "reason": "Spec under a widened root, named by no workflow path (Wall gap 6); it may still run through a config or npm script. Wire the path into a workflow or delete it; the baseline may only shrink."
       },
       {

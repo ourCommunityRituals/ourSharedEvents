@@ -226,6 +226,51 @@ describe('CI integrity ratchets (OSE-1606): born-red on injected faults', () => 
     expect(run(root).stderr).toMatch(/orphanSpecsWider: 2 > baseline 0/);
   });
 
+  describe('a spec named in a Playwright config that a workflow runs', () => {
+    const CONFIG =
+      "export default { testDir: './tests/playwright',\n  testMatch: /(named-a|named-b)\\.spec\\.ts/,\n};\n";
+
+    beforeEach(() => {
+      put(root, 'tests/playwright/named-a.spec.ts', "test('a', () => {});\n");
+      put(root, 'tests/playwright/named-b.spec.ts', "test('a', () => {});\n");
+      put(root, 'tests/playwright/unnamed.spec.ts', "test('a', () => {});\n");
+      put(root, 'playwright.mobile.config.ts', CONFIG);
+    });
+
+    test('is not an orphan; a spec in neither the config nor a workflow still is', () => {
+      put(
+        root,
+        WF,
+        CLEAN_WF +
+          '            tests/e2e/1-smoke/named.spec.ts\n        run: npx playwright test --config playwright.mobile.config.ts\n'
+      );
+      const r = run(root);
+      // Only `unnamed` is an orphan: 1, not 3.
+      expect(r.stderr).toMatch(/orphanSpecsWider: 1 > baseline 0/);
+      expect(r.stderr).not.toMatch(/named-a|named-b/);
+    });
+
+    test('born red: the same config that no workflow runs names nothing, so all three are orphans', () => {
+      put(root, WF, CLEAN_WF + '            tests/e2e/1-smoke/named.spec.ts\n');
+      expect(run(root).stderr).toMatch(/orphanSpecsWider: 3 > baseline 0/);
+    });
+
+    test('a glob testMatch names no spec in particular, so it names none', () => {
+      put(
+        root,
+        'playwright.mobile.config.ts',
+        "export default { testDir: './tests/playwright', testMatch: '**/*.spec.ts' };\n"
+      );
+      put(
+        root,
+        WF,
+        CLEAN_WF +
+          '            tests/e2e/1-smoke/named.spec.ts\n        run: npx playwright test --config playwright.mobile.config.ts\n'
+      );
+      expect(run(root).stderr).toMatch(/orphanSpecsWider: 3 > baseline 0/);
+    });
+  });
+
   test('a shrunk count is red until the baseline is lowered', () => {
     put(
       root,

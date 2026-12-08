@@ -126,6 +126,34 @@ export const WIDER_SPEC_ROOTS = [
   'tests/ui',
 ];
 
+/**
+ * Spec paths a Playwright config names in a `testMatch` regex, for a config that a workflow runs.
+ * `testMatch: /(a|b|c)\.spec\.ts/` under `testDir: './tests/playwright'` names
+ * tests/playwright/a.spec.ts, b.spec.ts and c.spec.ts. Only a regex of plain names counts: a glob
+ * such as '**\/*.spec.ts' names no spec in particular, so it names none. A config that no workflow
+ * mentions by file name names nothing, so a spec listed in a dead config is still an orphan.
+ */
+export function playwrightConfigSpecs(root, wfText) {
+  const out = [];
+  for (const f of readdirSync(root)) {
+    if (!/^playwright\..*config\.ts$/.test(f) || !wfText.includes(f)) continue;
+    const text = readFileSync(join(root, f), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    const dir = (text.match(/testDir:\s*['"]\.?\/?([^'"]+)['"]/) || [])[1];
+    if (!dir) continue;
+    for (const m of text.matchAll(/testMatch:\s*(\/(?:\\.|[^/\n])+\/[a-z]*)/g)) {
+      const body = m[1].slice(1, m[1].lastIndexOf('/'));
+      const group =
+        body.match(/^\(([^()]*)\)\\\.spec\\\.ts$/) || body.match(/^()(.*)\\\.spec\\\.ts$/);
+      if (!group) continue;
+      const names = (group[1] !== '' || body.startsWith('(') ? group[1] : group[2]).split('|');
+      for (const n of names) if (/^[A-Za-z0-9._-]+$/.test(n)) out.push(`${dir}/${n}.spec.ts`);
+    }
+  }
+  return out;
+}
+
 /** Specs under SPEC_ROOTS that no workflow names (full path, directory prefix, or glob). */
 export function findOrphanSpecs(root, roots = SPEC_ROOTS) {
   const wfText = workflowFiles(root)
@@ -135,9 +163,9 @@ export function findOrphanSpecs(root, roots = SPEC_ROOTS) {
     .filter((l) => !/^\s*#/.test(l))
     .join('\n');
   const rootsRe = [...SPEC_ROOTS, ...WIDER_SPEC_ROOTS].map((r) => r.replace('/', '\\/')).join('|');
-  const tokens = [
-    ...wfText.matchAll(new RegExp('(?:' + rootsRe + ')\\/[^\\s\'"`\\\\;)(,]*', 'g')),
-  ].map((m) => m[0]);
+  const tokens = [...wfText.matchAll(new RegExp('(?:' + rootsRe + ')\\/[^\\s\'"`\\\\;)(,]*', 'g'))]
+    .map((m) => m[0])
+    .concat(playwrightConfigSpecs(root, wfText));
   const matchers = tokens.map((t) => {
     if (t.endsWith('/')) return (p) => p.startsWith(t);
     if (t.includes('*')) {
