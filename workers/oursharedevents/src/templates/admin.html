@@ -567,6 +567,11 @@
         animation: shimmer 1.5s ease-in-out infinite;
         border-radius: 4px;
       }
+      @media (prefers-reduced-motion: reduce) {
+        .skeleton {
+          animation: none;
+        }
+      }
       .skeleton-row {
         height: 1rem;
         margin-bottom: 0.5rem;
