@@ -3,7 +3,7 @@
  *
  * 1. The real tree passes: AGENTS.md <= 12 KB, CLAUDE.md <= 6 KB and imports it,
  *    docs/brain/ROLE-STATE.md <= 12 KB,
- *    the Copilot pointer exists, every skill and agent is well formed.
+ *    every skill and agent is well formed.
  * 2. Hermetic born-red cases: a minimal valid tree passes, then each injected
  *    fault turns the script red with its own message.
  */
@@ -29,7 +29,6 @@ function validTree() {
   const root = mkdtempSync(join(tmpdir(), 'agent-budget-'));
   put(root, 'AGENTS.md', '# AGENTS\n');
   put(root, 'CLAUDE.md', '# CLAUDE\n\n@AGENTS.md\n');
-  put(root, '.github/copilot-instructions.md', 'Follow AGENTS.md.\n');
   put(root, '.claude/skills/ccr/SKILL.md', '---\nname: ccr\ndescription: d\n---\n\nbody\n');
   put(root, '.claude/skills/notes.md', 'a flat reference file is allowed\n');
   put(
@@ -82,16 +81,6 @@ describe('agent instruction budget: born red', () => {
       'AGENTS.md missing',
       (r) => require('fs').rmSync(join(r, 'AGENTS.md')),
       /AGENTS\.md is missing/,
-    ],
-    [
-      'Copilot pointer missing',
-      (r) => require('fs').rmSync(join(r, '.github/copilot-instructions.md')),
-      /copilot-instructions\.md is missing/,
-    ],
-    [
-      'Copilot pointer not naming AGENTS.md',
-      (r) => put(r, '.github/copilot-instructions.md', 'be nice\n'),
-      /does not point to AGENTS\.md/,
     ],
     [
       'skill folder without SKILL.md',
