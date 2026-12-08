@@ -2,7 +2,7 @@
 
 Written 2026-10-07 for the first production deploy (launch 2026-10-24).
 
-Covers: main 0078–0134, forms 0015–0018.
+Covers: main 0078–0135, forms 0015–0018.
 
 This is a plan to read, not a script to run. **You do not apply these by hand.** The
 `T1 Deploy → Production` job applies them, in order, before it deploys the Worker.
@@ -11,7 +11,7 @@ This is a plan to read, not a script to run. **You do not apply these by hand.**
 
 | Database                          | Production is at | This build needs | To apply |
 | --------------------------------- | ---------------- | ---------------- | -------- |
-| Main (`ocr-db-production`)        | 77               | 134              | 57       |
+| Main (`ocr-db-production`)        | 77               | 135              | 58       |
 | Forms (`ocr-forms-db-production`) | 14 (see note)    | 18               | 4        |
 
 - The main level was read on 2026-10-01 and again in the two days before this was written.
@@ -128,7 +128,7 @@ its counts were not taken first. They were read on staging the next day (run 436
 events, 60 of them with no place at all, 3 of those on the public list. Its per-status breakdown was
 replaced by one count on 2026-11-15 so the file fits the strict rule.
 
-## Main database, 0078 to 0134
+## Main database, 0078 to 0135
 
 "Rows" answers: does it write or remove rows that already exist?
 
@@ -191,6 +191,7 @@ replaced by one count on 2026-11-15 so the file fits the strict rule.
 | `0132_series_skip.sql`                                    | Adds `events.skipped_at` (skip one date of a series without ending it, OSE-2252), nullable TEXT. Writes no row.                                                                                                                                                                                                                                                                                                                                                                                                    | No   |
 | `0133_competition_brackets.sql`                           | Adds knockout brackets (OSE-530): `competition_stages.bracket`, `fixtures.bracket_game`, the table `bracket_seeds` and one partial index. Every existing stage and fixture reads NULL in the new columns.                                                                                                                                                                                                                                                                                                          | No   |
 | `0134_referee_seats.sql`                                  | Adds referee seats (Part of OSE-2239): the tables `referee_seats` and `brand_addon_grants`, one index and `fixture_results.entered_seat`. Every existing result reads NULL in the new column.                                                                                                                                                                                                                                                                                                                      | No   |
+| `0135_rate_limit_buckets.sql`                             | Adds the table `rate_limit_buckets` and one index (Part of OSE-2239): one atomic counter for the referee guess limit. Writes no row.                                                                                                                                                                                                                                                                                                                                                                               | No   |
 
 ## Forms database, 0015 to 0018
 
@@ -458,7 +459,7 @@ The deploy job does the first three itself and goes red if any fails.
 
    Both say `No migrations to apply`.
 
-2. **The level.** Expected: `0134_referee_seats.sql` and `134`;
+2. **The level.** Expected: `0135_rate_limit_buckets.sql` and `135`;
    then `0018_registration_email_encrypted.sql` and `18`.
 
    ```bash

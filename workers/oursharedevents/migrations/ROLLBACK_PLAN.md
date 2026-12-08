@@ -7,7 +7,7 @@
 This document covers all migrations applied to both D1 databases bound to
 the OSE Worker:
 
-- `DB` — main / anonymous public surface (highest migration: 0134; the entries below do not cover every migration after 0083, see the note at 0104)
+- `DB` — main / anonymous public surface (highest migration: 0135; the entries below do not cover every migration after 0083, see the note at 0104)
 - `FORMS_DB` — identified-user surface (13 migrations: 0001–0013)
 
 > **Three structural restructures land in the 0062–0067 window — read their reverse
@@ -110,6 +110,16 @@ so roll the Worker back first (`docs/runbooks/ROLLBACK.md`).
 #### B.1 — `DB` (main database)
 
 ```sql
+-- 0135: the table rate_limit_buckets and the index idx_rate_limit_buckets_window
+-- (the referee guess limit counts here, Part of OSE-2239). Additive: one table,
+-- one index. THE ROLLBACK IS: revert the Worker and LEAVE THEM. The older Worker
+-- never reads the table; its referee limit goes back to counting in KV. Rows
+-- left behind hold a keyed hash, a window start and a count: no person.
+--
+-- Surgical reverse, only if they must go (the referee limit is then KV again):
+DROP INDEX IF EXISTS idx_rate_limit_buckets_window;
+DROP TABLE IF EXISTS rate_limit_buckets;
+
 -- 0134: the tables brand_addon_grants and referee_seats, the index
 -- idx_referee_seats_competition and fixture_results.entered_seat (referee
 -- seats, Part of OSE-2239). Additive: two tables, one index, one nullable

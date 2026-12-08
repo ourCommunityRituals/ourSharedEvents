@@ -75,6 +75,7 @@ const DB_TABLES = [
   'fixtures', // 0125 (leagues phase 1 — one match on one event night)
   'node_hierarchy', // 0010
   'poster_deployments', // 0003
+  'rate_limit_buckets', // 0135 (Part of OSE-2239 — a keyed hash, a window start and a count; no address, no person)
   'referee_seats', // 0134 (Part of OSE-2239 — a numbered seat and its code hash; no name, no account)
   'report_access_log', // 0043 (OSE-557 SharedReport access logging)
   'scan_aggregates', // 0006
