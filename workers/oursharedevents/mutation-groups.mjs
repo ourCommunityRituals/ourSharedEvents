@@ -361,20 +361,26 @@ export function orderSpecs(specs, files, root) {
   });
 }
 
-/** The last CI job: the language pass, which has its own config. */
-export const LANGUAGE_GROUP = 'language';
+/**
+ * The last CI jobs: the language pass, which has its own config
+ * (stryker.language.conf.mjs), in two jobs of its own. It was one job and
+ * took 15 min 55 s on main on 2026-12-08, then was cancelled at the 20-minute
+ * limit on a slow runner (run 48086699131, 1,216 s). Its files are cut in two
+ * lists there; each file is in one list.
+ */
+export const LANGUAGE_GROUPS = Object.freeze(['language-1', 'language-2']);
 
 /**
  * The main-pass group named by MUTATION_GROUP, or null for a full run (unset,
- * or the language job, whose own config does the narrowing). An unknown name
+ * or a language job, whose own config does the narrowing). An unknown name
  * throws: a typo must not quietly fall back to some other set of targets.
  */
 export function groupFromEnv(env = process.env, groups = MUTATION_GROUPS) {
   const g = env.MUTATION_GROUP;
-  if (g === undefined || g === '' || g === LANGUAGE_GROUP) return null;
+  if (g === undefined || g === '' || LANGUAGE_GROUPS.includes(g)) return null;
   if (!Object.prototype.hasOwnProperty.call(groups, g)) {
     throw new Error(
-      `mutation-groups: MUTATION_GROUP="${g}" is not a group (groups: ${Object.keys(groups).join(', ')}, ${LANGUAGE_GROUP})`
+      `mutation-groups: MUTATION_GROUP="${g}" is not a group (groups: ${Object.keys(groups).join(', ')}, ${LANGUAGE_GROUPS.join(', ')})`
     );
   }
   return g;

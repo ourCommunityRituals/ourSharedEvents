@@ -692,7 +692,7 @@ function workflowProblems(wf, groups) {
       if (listed.filter((x) => x === g).length > 1) out.push(`mutation-group: group ${g} twice`);
     }
     for (const e of include) {
-      const want = e.group === LANGUAGE ? LANGUAGE_SCRIPT : MAIN_SCRIPT;
+      const want = LANGUAGES.includes(e.group) ? LANGUAGE_SCRIPT : MAIN_SCRIPT;
       if (e.script !== want) {
         out.push(`mutation-group: group ${e.group} runs ${e.script}, not ${want}`);
       }
@@ -723,11 +723,11 @@ function workflowProblems(wf, groups) {
 }
 
 let GROUPS;
-let LANGUAGE;
+let LANGUAGES;
 beforeAll(async () => {
   const m = await import('../../../workers/oursharedevents/mutation-groups.mjs');
-  LANGUAGE = m.LANGUAGE_GROUP;
-  GROUPS = [...Object.keys(m.MUTATION_GROUPS), m.LANGUAGE_GROUP];
+  LANGUAGES = m.LANGUAGE_GROUPS;
+  GROUPS = [...Object.keys(m.MUTATION_GROUPS), ...m.LANGUAGE_GROUPS];
 });
 
 describe('the mutation workflow reports on every pull request', () => {
@@ -965,11 +965,13 @@ describe('the mutation workflow reports on every pull request', () => {
     test('the language group run with the main config, and the reverse', () => {
       const wf = load();
       for (const e of wf.jobs['mutation-group'].strategy.matrix.include) {
-        e.script = e.group === LANGUAGE ? MAIN_SCRIPT : e.script;
+        e.script = LANGUAGES.includes(e.group) ? MAIN_SCRIPT : e.script;
       }
-      expect(problems(wf)).toEqual([
-        `mutation-group: group ${LANGUAGE} runs ${MAIN_SCRIPT}, not ${LANGUAGE_SCRIPT}`,
-      ]);
+      expect(problems(wf)).toEqual(
+        LANGUAGES.map(
+          (g) => `mutation-group: group ${g} runs ${MAIN_SCRIPT}, not ${LANGUAGE_SCRIPT}`
+        )
+      );
       const wf2 = load();
       wf2.jobs['mutation-group'].strategy.matrix.include[0].script = LANGUAGE_SCRIPT;
       expect(problems(wf2)).toHaveLength(1);

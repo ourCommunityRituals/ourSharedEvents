@@ -102,7 +102,7 @@ const config = {
     // landing-area.spec.ts, landing-category-scenarios.spec.ts and the goldens.
     'src/lib/event-type-catalog.ts',
     'src/lib/event-type-catalog-read.ts',
-    ...halvesAt('src/lib/landing-area.ts', 'function radio(id: string'),
+    ...halvesAt('src/lib/landing-area.ts', 'function buildAreaMarkup('),
     // W1 (OSE-2095, owner 2026-11-16) — the ZIP at the Where step: the zip finds
     // an event, and a zip never becomes a cell. event-zip.ts reads the field and
     // makes the wizard's fill-in; zip-areas.ts decides which zip an event is in
