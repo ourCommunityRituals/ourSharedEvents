@@ -23,13 +23,41 @@ function files() {
   );
 }
 
+// A declaration that starts motion: `animation` (any spacing, any shorthand order)
+// or `animation-name`, whose value is not `none`.
+const STARTS = /(?:^|[;{\s])animation(?:-name)?\s*:\s*(?!\s|none\b)[^;}]*[a-z]/i;
+// A reduced-motion block that turns animation off again.
+const REDUCE_BLOCK =
+  /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{[^@]*animation(?:-name)?\s*:\s*none/i;
+
 describe('reduced-motion guard', () => {
-  it('every file that animates also honours prefers-reduced-motion', () => {
+  it('every file that animates also turns animation off under reduced motion', () => {
     const missing = files().filter((f) => {
       const src = readFileSync(f, 'utf8');
-      const animates = /animation:\s*(?!none)[a-z-]+\s/i.test(src);
-      return animates && !/prefers-reduced-motion/.test(src);
+      return STARTS.test(src) && !REDUCE_BLOCK.test(src);
     });
     expect(missing.map((f) => f.slice(ROOT.length + 1))).toEqual([]);
+  });
+
+  it('the detector sees every spelling of a running animation', () => {
+    for (const css of [
+      'a { animation: x 1s; }',
+      'a { animation: 1.5s ose-pulse infinite; }',
+      'a { animation: ose-pulse; }',
+      'a { animation : ose-pulse 1.5s infinite }',
+      'a { animation-name: spin; }',
+    ]) {
+      expect(STARTS.test(css), css).toBe(true);
+    }
+    expect(STARTS.test('a { animation: none; }')).toBe(false);
+  });
+
+  it('an empty reduced-motion block does not count as a guard', () => {
+    expect(REDUCE_BLOCK.test('@media (prefers-reduced-motion: reduce) { a { color: red; } }')).toBe(
+      false
+    );
+    expect(
+      REDUCE_BLOCK.test('@media (prefers-reduced-motion: reduce) { a { animation: none; } }')
+    ).toBe(true);
   });
 });
