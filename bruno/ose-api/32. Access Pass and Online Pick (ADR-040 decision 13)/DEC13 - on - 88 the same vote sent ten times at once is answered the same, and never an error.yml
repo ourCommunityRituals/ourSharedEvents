@@ -1,0 +1,59 @@
+info:
+  name: "DEC13 | on | 88 the same vote sent ten times at once is answered the same, and never an error"
+  type: http
+  seq: 88
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v2/vote/{{accessNightId}}"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Sec-Fetch-Site
+      value: same-origin
+  body:
+    type: json
+    data: "{\"object_id\": \"{{accessSongId}}\", \"side\": \"up\", \"pass\": \"{{accessRoomPass}}\"}"
+  auth: inherit
+
+runtime:
+  scripts:
+    # Stock condition "replayed, at once" on staging (the Miniflare twin is
+    # workers/oursharedevents/tests/vote-concurrency.spec.ts). Case 83 already
+    # counted this voter, so every send here is a repeat: each must answer 200
+    # with the same body as the request below, and none may be a 5xx.
+    - type: before-request
+      code: |-
+        if (bru.getEnvVar('votingSwitch') !== 'on') {
+          console.log('NOT RUN (VOTING_ENABLED off on this environment): the switch-on half of decision 13');
+          bru.runner.skipRequest();
+        } else {
+          const send = () => bru.sendRequest({
+            method: 'POST',
+            url: bru.interpolate('{{baseUrl}}/api/v2/vote/{{accessNightId}}'),
+            headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin' },
+            data: JSON.stringify({ object_id: bru.interpolate('{{accessSongId}}'), side: 'up', pass: bru.interpolate('{{accessRoomPass}}') }),
+          }).then((r) => ({ status: r.status, body: JSON.stringify(r.data) }))
+            .catch((e) => ({ status: (e && (e.status || (e.response && e.response.status))) || 0, body: '' }));
+          const rs = await Promise.all(Array.from({ length: 10 }, send));
+          bru.setVar('repeatSends', JSON.stringify(rs));
+        }
+    - type: after-response
+      code: |-
+        const sent = JSON.parse(bru.getVar('repeatSends') || '[]');
+        const mine = JSON.stringify(res.getBody());
+        test('DEC13 on: the request itself is 200', function () { expect(res.getStatus()).to.eql(200); });
+        test('DEC13 on: ten at once all answered 200, none a 5xx or a refusal', function () {
+          expect(sent.length).to.eql(10);
+          expect(sent.map((s) => s.status)).to.eql(Array(10).fill(200));
+        });
+        test('DEC13 on: every repeat has the same answer as the request', function () {
+          expect(sent.every((s) => s.body === mine)).to.eql(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
