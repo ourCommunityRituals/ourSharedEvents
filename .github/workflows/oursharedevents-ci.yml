@@ -1251,9 +1251,9 @@ jobs:
           bash scripts/ci/brain-pin.sh ocr-docs-brain-checkout .ocr-brain-ref "$base_pin"
 
       # How fast is this machine right now? One line in the log and the job summary, so a
-      # slow runner reads as a slow runner and not as a broken test. Never fails the job.
+      # slow runner reads as a slow runner and not as a broken test. The script catches its own
+      # errors and always exits 0, so it needs no continue-on-error (that count may only shrink).
       - name: 'Runner speed (signal only)'
-        continue-on-error: true
         run: node scripts/ci/runner-speed.mjs "${{ matrix.section }}"
 
       - name: 'Run T0 test section'
