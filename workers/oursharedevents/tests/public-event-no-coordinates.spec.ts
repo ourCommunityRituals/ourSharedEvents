@@ -106,6 +106,7 @@ const LISTED = 'evt-ose2197-listed';
 const RES9_POINT = cellToLatLng(RES9)
   .map((v) => v.toFixed(5))
   .join(',');
+const DESTINATION = 'Rock Island Public House, 13328 Olde Western Ave, Blue Island, IL 60406';
 const DIRECTIONS_FINDING = '$.directions.query: text holds a coordinate pair';
 const OFF_MAP = 'evt-ose2197-offmap';
 
@@ -189,7 +190,10 @@ function expectNoPoint(
   let findings = coordinateFindings(answer.json);
   if (opts.allowRes9Point) {
     const query = (answer.json as { directions?: { query?: unknown } } | null)?.directions?.query;
-    expect(query, `${path}: directions.query is the res-9 cell's own point`).toBe(RES9_POINT);
+    // Matt, 2026-12-08: a routable event with a name and address sends the maps
+    // that text, so no point is in the answer at all. The cell point (RES9_POINT)
+    // is only the fallback for an event with no text.
+    expect(query, `${path}: directions.query is the venue name and address`).toBe(DESTINATION);
     findings = findings.filter((f) => f !== DIRECTIONS_FINDING);
   }
   expect(findings, path).toEqual([]);
@@ -258,7 +262,7 @@ describe('OSE-2197 | the public event answers carry the cell, never the point', 
 
   test('the poster-bundle exception is that one path and that one value', () => {
     const answer = (json: unknown) => ({ text: JSON.stringify(json), json });
-    const ok = { event: { h3_res7: RES7 }, directions: { query: RES9_POINT } };
+    const ok = { event: { h3_res7: RES7 }, directions: { query: DESTINATION } };
     // The allowed shape passes.
     expectNoPoint('allowed', answer(ok), { allowRes9Point: true });
     const res7Point = cellToLatLng(RES7)
@@ -277,12 +281,11 @@ describe('OSE-2197 | the public event answers carry the cell, never the point', 
       ],
       ['the res-7 point although a res-9 cell exists', { ...ok, directions: { query: res7Point } }],
       ['the point in another field', { ...ok, event: { h3_res7: RES7, note: RES9_POINT } }],
-      ['a second pair beside it', { ...ok, directions: { query: RES9_POINT, other: RES9_POINT } }],
-      ['the point without the allowance', ok],
+      ['a second pair beside it', { ...ok, directions: { query: DESTINATION, other: RES9_POINT } }],
+      ['any other text in the query', { ...ok, directions: { query: 'Somewhere Else' } }],
     ];
     for (const [why, json] of refused) {
-      const allow = why !== 'the point without the allowance';
-      expect(() => expectNoPoint(why, answer(json), { allowRes9Point: allow }), why).toThrow();
+      expect(() => expectNoPoint(why, answer(json), { allowRes9Point: true }), why).toThrow();
     }
   });
 
