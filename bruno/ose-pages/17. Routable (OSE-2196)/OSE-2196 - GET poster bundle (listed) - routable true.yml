@@ -24,8 +24,8 @@ runtime:
         test('routable is true', function () {
           expect(b.routable).to.equal(true);
         });
-        test('the poster maps search the res-9 cell point, never the stored point', function () {
-          expect(b.directions).to.eql({ query: '38.51280,-116.51088' });
+        test('the poster maps search the venue name and address, never the stored point', function () {
+          expect(b.directions).to.eql({ query: 'Routable Check Lanes, 2196 East Listed Ave' });
         });
 
 settings:

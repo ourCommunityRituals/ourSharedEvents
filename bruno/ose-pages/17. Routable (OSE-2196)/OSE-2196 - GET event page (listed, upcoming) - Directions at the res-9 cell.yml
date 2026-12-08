@@ -8,7 +8,9 @@ info:
 # for listed places), and goes to the point of its res-9 cell 89298e593bbffff
 # (38.51280, -116.51088), never its stored point
 # (38.512345, -116.512345): "it should resolve to the H3". A maps link needs a
-# point, so it is the cell's own point (lib/cell-point.ts).
+# point, so it is the cell's own point (lib/cell-point.ts). Matt, 2026-12-08:
+# the link now searches the venue name and address; the cell point is only the
+# fallback for an event with no text.
 # Fixture: bruno/fixtures/routable-seed.sql.
 http:
   method: GET
@@ -32,9 +34,9 @@ runtime:
           test('The Directions menu is there', function () {
             expect(body).to.include('data-testid="geo-link"');
           });
-          test('Google Maps and Apple Maps, at the res-9 cell point', function () {
-            expect(body).to.include('href="https://www.google.com/maps/search/?api=1&amp;query=38.51280%2C-116.51088"');
-            expect(body).to.include('href="https://maps.apple.com/?ll=38.51280,-116.51088&amp;q=Routable%20Check%20Lanes"');
+          test('Google Maps and Apple Maps search the venue name and address', function () {
+            expect(body).to.include('href="https://www.google.com/maps/search/?api=1&amp;query=Routable%20Check%20Lanes%2C%202196%20East%20Listed%20Ave"');
+            expect(body).to.include('href="https://maps.apple.com/?q=Routable%20Check%20Lanes%2C%202196%20East%20Listed%20Ave"');
           });
           test('The stored point is nowhere on the page', function () {
             expect(body).to.not.include('38.512345');
