@@ -153,7 +153,7 @@ describe('MUTATION_GROUP', () => {
   test('unset, empty or the language pass means a full main pass', () => {
     expect(G.groupFromEnv({})).toBeNull();
     expect(G.groupFromEnv({ MUTATION_GROUP: '' })).toBeNull();
-    expect(G.groupFromEnv({ MUTATION_GROUP: G.LANGUAGE_GROUP })).toBeNull();
+    for (const g of G.LANGUAGE_GROUPS) expect(G.groupFromEnv({ MUTATION_GROUP: g })).toBeNull();
   });
 
   test('a group name is that group', () => {
