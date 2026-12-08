@@ -174,9 +174,9 @@ describe('ADMIN-12: No inline styles in admin HTML', () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('ADMIN-13: Skeleton loaders and error states', () => {
-  test('skeleton shimmer animation defined in CSS', async () => {
+  test('skeleton placeholders are defined in CSS and hold still (no animation)', async () => {
     const html = await fetchAdminHtml();
-    expect(html).toContain('@keyframes shimmer');
+    expect(html).not.toContain('@keyframes shimmer');
     expect(html).toContain('.skeleton');
     expect(html).toContain('.skeleton-table');
     expect(html).toContain('.skeleton-row');
