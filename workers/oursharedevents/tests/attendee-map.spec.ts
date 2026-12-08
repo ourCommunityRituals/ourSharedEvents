@@ -948,6 +948,41 @@ describe('attendee map | correlated filters and map limits', () => {
     expect([visible(shape), visible(row), visible(rest)]).toEqual([true, true, true]);
   });
 
+  it('drops a class that is not a plain token, so it never reaches a selector', () => {
+    const items = many(5);
+    const classes = new Map(items.map((e) => [e.id, ['when-week', 'cat-music', 'cat-a b']]));
+    const html = renderAttendeeMap(items, {
+      now: NOW,
+      area: { count: 10, min: 10 },
+      filterClasses: classes,
+    }).html;
+    const css = new JSDOM(html).window.document.querySelector(
+      'style[data-testid="amap-filter-css"]'
+    )!.textContent!;
+    expect(css).toContain('#cat-music');
+    expect(css).not.toContain('cat-a');
+  });
+
+  it('writes no filter sheet at all when a zoomed place has no dot to filter', () => {
+    const events = [{ ...ev(0), h3_res9: null, classes: ['when-week'] }];
+    const html = renderAttendeeMap([], {
+      now: NOW,
+      zoom: { cell: BLUE7, events, backHref: '/' },
+    }).html;
+    expect(html).not.toContain('amap-filter-css');
+    expect(html).not.toMatch(/<\/figure>[^<]/);
+  });
+
+  it('a map without the landing filters keeps the plain list, whatever its links', () => {
+    const items = many(5);
+    const out = renderAttendeeMap(items, {
+      now: NOW,
+      area: { count: 10, min: 10 },
+      zoomHref: (cell) => `/?area=${cell}`,
+    });
+    expect(out.html).not.toContain('amap-q');
+  });
+
   it('filters a shared zoom dot and its panel by the same individual event', () => {
     const block = latLngToCell(BLUE.lat, BLUE.lon, 9);
     const events = [

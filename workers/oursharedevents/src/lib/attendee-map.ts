@@ -826,7 +826,7 @@ function legendFor(
           e,
           lang,
           sponsorTitles,
-          ['amap-f', ...(filterClasses?.get(e.id) ?? [])].join(' '),
+          ['amap-f', ...(filterClasses!.get(e.id) ?? [])].join(' '),
           i > 0 ? '&middot; ' : ''
         );
       // The landing shows a few events per area and keeps the rest one tap
@@ -1021,9 +1021,9 @@ function renderZoom(
 ): RenderedAttendeeMap {
   const back = `<p><a class="amap-back" href="${escapeHtml(zoom.backHref)}" data-testid="amap-back">${msg(lang, 'map.allAreas')}</a></p>`;
   const cell = corridorCell(zoom.cell);
-  const inArea = cell
-    ? zoom.events.filter((e) => isInForwardWindow(e, now) && corridorCell(e.h3_res7) === cell)
-    : [];
+  const inArea = zoom.events.filter(
+    (e) => cell !== null && isInForwardWindow(e, now) && corridorCell(e.h3_res7) === cell
+  );
   if (!cell || inArea.length === 0) {
     return {
       html: `<div class="map-placeholder" data-testid="amap-zoom-empty" role="status"><p>${msg(lang, 'map.zoomEmpty')}</p></div>${ZOOM_STYLE}${back}`,
@@ -1148,15 +1148,13 @@ export function groupForTaps(
   }
   if (coarsest && coarsest.length <= MAX_MAP_AREAS) return coarsest;
   // Still more regions than the map holds: roll up again, below the usual floor,
-  // until they fit. No event is dropped to get there.
-  for (
-    let res = Math.min(REGION_MIN_RES - 1, REGION_MAX_RES);
-    res >= REGION_ROLLUP_MIN_RES && res > (regionRes ?? REGION_ROLLUP_MIN_RES - 1);
-    res--
-  ) {
-    const groups = groupAreas(areas, res);
-    if (groups.length < 2) break;
-    if (groups.length <= MAX_MAP_AREAS) return groups;
+  // until they fit. No event is dropped to get there. (Res 3 had more than 60
+  // regions, so res 2 has at least 9 and res 1 at least 2: no one-region check.)
+  if (coarsest) {
+    for (let res = REGION_MIN_RES - 1; res > (regionRes ?? REGION_ROLLUP_MIN_RES - 1); res--) {
+      const groups = groupAreas(areas, res);
+      if (groups.length <= MAX_MAP_AREAS) return groups;
+    }
   }
   return areas.slice(0, MAX_MAP_AREAS);
 }

@@ -15,7 +15,15 @@
  * and no link, and `?region=` was ignored | date: 2026-11-30
  */
 import { describe, expect, test } from 'vitest';
-import { cellToParent, getResolution, gridDisk, latLngToCell } from 'h3-js';
+import {
+  cellToCenterChild,
+  cellToChildren,
+  cellToParent,
+  getRes0Cells,
+  getResolution,
+  gridDisk,
+  latLngToCell,
+} from 'h3-js';
 import {
   MAX_MAP_AREAS,
   REGION_MAX_RES,
@@ -303,6 +311,48 @@ describe('groupForTaps picks what can be tapped', () => {
     expect(events(shown)).toBe(events(input));
   });
 
+  describe('past res 3, each roll-up is the finest that fits', () => {
+    const res7 = (cell: string) => cellToCenterChild(cell, 7);
+
+    test('60 regions at res 1, 61 at res 2: res 1, every event counted', () => {
+      const res1 = getRes0Cells()
+        .flatMap((c) => cellToChildren(c, 1))
+        .slice(0, 60);
+      const second = cellToChildren(res1[0]!, 2)
+        .slice(0, 2)
+        .map((c) => cellToCenterChild(c, 7));
+      const areas = asAreas([...res1.map(res7).slice(1), ...second]);
+      const shown = groupForTaps(areas, 'en', regionHref);
+      expect(shown).toHaveLength(60);
+      expect(shown.every((a) => getResolution(a.cell) === 1)).toBe(true);
+      expect(events(shown)).toBe(60 - 1 + 2);
+    });
+
+    test('50 regions at res 2, over 60 at res 3: res 2, not res 1', () => {
+      const res2 = getRes0Cells()
+        .flatMap((c) => cellToChildren(c, 1))
+        .flatMap((c) => cellToChildren(c, 2))
+        .slice(0, 50);
+      const cells = res2.flatMap((c) => cellToChildren(c, 3).slice(0, 2)).map(res7);
+      expect(new Set(cells.map((c) => cellToParent(c, 3))).size).toBeGreaterThan(MAX_MAP_AREAS);
+      const shown = groupForTaps(asAreas(cells), 'en', regionHref);
+      expect(shown).toHaveLength(50);
+      expect(shown.every((a) => getResolution(a.cell) === 2)).toBe(true);
+      expect(events(shown)).toBe(cells.length);
+    });
+
+    test('70 regions at res 1 under fewer than 60 at res 0: no coarser than res 1, the busiest 60 areas', () => {
+      const res1 = getRes0Cells()
+        .slice(0, 12)
+        .flatMap((c) => cellToChildren(c, 1))
+        .slice(0, 70);
+      expect(new Set(res1.map((c) => cellToParent(c, 0))).size).toBeLessThan(MAX_MAP_AREAS);
+      const cells = res1.map(res7);
+      const shown = groupForTaps(asAreas(cells), 'en', regionHref);
+      expect(shown.map((a) => a.cell)).toEqual(cells.slice(0, MAX_MAP_AREAS));
+    });
+  });
+
   test('inside a region, groups only finer than the region', () => {
     const shown = groupForTaps(asAreas(GLOBE), 'en', regionHref, 4);
     expect(shown.every((a) => getResolution(a.cell) === 5)).toBe(true);
@@ -354,6 +404,21 @@ describe('groupForTaps picks what can be tapped', () => {
     );
     // Still in the page for the distance script and a screen reader.
     expect(count(html, 'amap-legend-area')).toBeGreaterThan(0);
+  });
+
+  test('the same map without the landing filters keeps its list shown, at every width', () => {
+    const disk60 = gridDisk(latLngToCell(41.66, -87.68, 7), 4).slice(0, MAX_MAP_AREAS);
+    const items = disk60.map((c, i) => ({ ...eventAt(300 + i, 0, 0), h3_res7: c }));
+    const withPills = landing(items).html;
+    expect(withPills).toMatch(/class="amap-legend amap-q[123]"/);
+    const plain = renderAttendeeMap(items, {
+      now: NOW,
+      area: { count: items.length, min: 1 },
+      zoomHref: areaHref,
+      regionHref,
+    }).html;
+    expect(plain).toMatch(/class="amap-w[123]"/);
+    expect(plain).not.toMatch(/amap-q[123]/);
   });
 
   test('a map that is not the landing never hides its list', () => {
