@@ -3942,7 +3942,7 @@ jobs:
           echo "| T2 Bruno API STG | contract-staging | \`${{ needs.contract-staging.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| T3 Playwright Smoke STG | smoke-staging | \`${{ needs.smoke-staging.result }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| T4 E2E + T4d Functional STG | functional-staging | \`${{ needs.functional-staging.result }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| T5 Adversarial Red Team | red-team-adversarial.yml | separate workflow after CI success |" >> $GITHUB_STEP_SUMMARY
+          echo "| T5 Adversarial Red Team | red-team-adversarial.yml | separate workflow after every finished CI run on main (not cancelled) |" >> $GITHUB_STEP_SUMMARY
           echo "| T6 Security | red-team-adversarial.yml | job after T5 success |" >> $GITHUB_STEP_SUMMARY
           echo "| Post-T6 Security Bookend | red-team-adversarial.yml | job after T6 success |" >> $GITHUB_STEP_SUMMARY
           echo "| T1 Deploy PROD | deploy-production | \`${{ needs.deploy-production.result }}\` |" >> $GITHUB_STEP_SUMMARY

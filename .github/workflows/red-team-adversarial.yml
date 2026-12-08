@@ -1,7 +1,9 @@
 # T5 — Adversarial red-team run, then T6 Security Finale, then the post-T6 bookend
 #
-# Starts only after the full staging pipeline (OurSharedEvents CI/CD, push on
-# main) has passed. T6 and post-T6 are jobs here, chained by `needs:`, not
+# Starts after every finished staging pipeline (OurSharedEvents CI/CD, push on
+# main) that was not cancelled, green or red, so the adversarial outcome is known
+# for every main SHA (owner, 2026-12-08). A cancelled run was replaced by a newer
+# merge, which gets its own pass. T6 and post-T6 are jobs here, chained by `needs:`, not
 # separate workflow_run workflows: a workflow_run fired by another workflow_run
 # reports workflow_run.event == 'workflow_run', so the push-on-main gate below
 # could never pass one link down the chain. As separate workflows, T6 and
@@ -32,7 +34,7 @@ jobs:
     # runs are no longer red-teamed with live secrets; check-pr-secret-exposure
     # rule W enforces this.)
     if: >
-      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
@@ -61,6 +63,24 @@ jobs:
         run: npm ci --prefer-offline || npm ci
       - name: Install Playwright browsers
         run: bash scripts/ci/install-playwright-browsers.sh chromium
+      - name: 'Which SHA is on staging vs which SHA this run tested'
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          CHAIN_RESULT: ${{ github.event.workflow_run.conclusion }}
+          BASE_URL: ${{ vars.RED_TEAM_BASE_URL || 'https://stg.oursharedevents.com' }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          # T1 Deploy can be skipped or fail, so staging may hold an older SHA.
+          live=$(curl -sS --max-time 20 -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" "$BASE_URL/health" | sed -n 's/.*"version":"stg-\([0-9a-f]*\)-.*/\1/p')
+          short="${TESTED_SHA:0:${#live}}"
+          {
+            echo "### T5 target"
+            echo "- Chain result for this SHA: **$CHAIN_RESULT**"
+            echo "- SHA this chain built: \`${TESTED_SHA:0:7}\`"
+            echo "- SHA live on staging: \`${live:-unknown}\`"
+            if [ -n "$live" ] && [ "$live" = "$short" ]; then echo "- Attacks ran against the SHA this chain built."; else echo "- **Staging is not on this chain's SHA.** The attacks ran against what is live, not this merge."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: 'Adversarial: red-team suite against the deployed env'
         env:
           # OSE-1418: target is a repo variable, not hardcoded. It must be the env
@@ -81,7 +101,7 @@ jobs:
     # Same ADR-012 0.2 gate as red-team-staging (only push runs on main hold
     # secrets); needs: adds "only after T5 succeeded".
     if: >
-      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
@@ -117,7 +137,7 @@ jobs:
     name: 'Post-T6 Security (final bookend)'
     needs: [security-closing]
     if: >
-      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
