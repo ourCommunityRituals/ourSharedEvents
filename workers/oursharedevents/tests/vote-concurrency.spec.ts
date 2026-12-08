@@ -5,7 +5,7 @@
  *
  * Workers-pool layer (miniflare D1). The conditions come from the stock
  * profiles in tests/helpers/stock-conditions.ts, so any flow can reuse them.
- * Staging twin: bruno/ose-api (the repeated-send case in the vote folder).
+ * Staging twin: bruno/ose-api/32, case DEC13 88 (the same vote ten times at once).
  *
  * What it holds, whatever the order the batches land in:
  *   - N distinct voters at once: N receipts, N participants, the tally = N.
@@ -117,7 +117,17 @@ const counts = async () => {
   const r = await tenv.DB.prepare(`SELECT COUNT(*) AS n FROM vote_receipts WHERE object_id = ?`)
     .bind(objectId)
     .first<{ n: number }>();
-  return { up: t?.up_count ?? 0, down: t?.down_count ?? 0, receipts: r?.n ?? 0 };
+  const p = await tenv.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vote_participants WHERE set_id = (SELECT set_id FROM votable_objects WHERE id = ?)`
+  )
+    .bind(objectId)
+    .first<{ n: number }>();
+  return {
+    up: t?.up_count ?? 0,
+    down: t?.down_count ?? 0,
+    receipts: r?.n ?? 0,
+    participants: p?.n ?? 0,
+  };
 };
 
 beforeAll(async () => {
@@ -140,20 +150,20 @@ describe('stock condition: many callers at once', () => {
     const keys = await Promise.all(Array.from({ length: 40 }, key));
     const out = await atOnce(40, (i) => cast(keys[i]));
     expect(out.every((o) => o === 'accepted')).toBe(true);
-    expect(await counts()).toEqual({ up: 40, down: 0, receipts: 40 });
+    expect(await counts()).toEqual({ up: 40, down: 0, receipts: 40, participants: 40 });
   });
 
   test('a mixed burst: 25 up and 15 "not for me" at once, no vote lost or crossed', async () => {
     const keys = await Promise.all(Array.from({ length: 40 }, key));
     await atOnce(40, (i) => cast(keys[i], i < 25 ? 'up' : 'down'));
-    expect(await counts()).toEqual({ up: 25, down: 15, receipts: 40 });
+    expect(await counts()).toEqual({ up: 25, down: 15, receipts: 40, participants: 40 });
   });
 
   test('SECURITY | one voter sending the same vote 30 times at once counts once', async () => {
     const k = await key();
     const out = await atOnce(30, () => cast(k));
     expect(out.every((o) => o === 'accepted')).toBe(true);
-    expect(await counts()).toEqual({ up: 1, down: 0, receipts: 1 });
+    expect(await counts()).toEqual({ up: 1, down: 0, receipts: 1, participants: 1 });
   });
 
   test('SECURITY | one voter racing both sides at once counts once, on one side only', async () => {
@@ -171,35 +181,95 @@ describe('stock condition: the answer is lost and the client retries', () => {
     const kept = await dropAndRetry(() => cast(k), 3);
     expect(allSame(kept)).toBe(true);
     expect(kept[0]).toBe('accepted');
-    expect(await counts()).toEqual({ up: 1, down: 0, receipts: 1 });
+    expect(await counts()).toEqual({ up: 1, down: 0, receipts: 1, participants: 1 });
   });
 });
 
+/**
+ * A database whose batch() waits at a gate: every cast has done its reads and
+ * built its statements, and is held at the write. The test closes the set
+ * while they wait, then releases them, so the write really lands after the close.
+ */
+function gated(db: D1Database) {
+  let release!: () => void;
+  const open = new Promise<void>((r) => (release = r));
+  let held = 0;
+  const wrapped = new Proxy(db, {
+    get(target, prop) {
+      if (prop === 'batch') {
+        return async (stmts: D1PreparedStatement[]) => {
+          held++;
+          await open;
+          return target.batch(stmts);
+        };
+      }
+      const v = Reflect.get(target, prop) as unknown;
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+    },
+  }) as D1Database;
+  return { db: wrapped, release, held: () => held };
+}
+
 describe('stock condition: a close lands in the middle of a burst', () => {
-  test('every counted vote has a receipt and the tally never passes the receipts', async () => {
+  test('votes held at the write when the set closes are refused and never counted; earlier ones stay', async () => {
+    const early = await Promise.all(Array.from({ length: 10 }, key));
+    await atOnce(10, (i) => cast(early[i]));
+    expect(await counts()).toMatchObject({ up: 10, receipts: 10 });
+
+    const gate = gated(tenv.DB);
+    const lateKeys = await Promise.all(Array.from({ length: 12 }, key));
+    const inFlight = atOnce(12, (i) =>
+      castVote(gate.db, PEPPER, {
+        eventId: EV,
+        objectId,
+        side: 'up',
+        k: lateKeys[i],
+        epoch,
+        nowMs: Date.now(),
+      })
+    );
+    // Wait until every one of the twelve is held at the write.
+    for (let n = 0; n < 200 && gate.held() < 12; n++) await new Promise((r) => setTimeout(r, 5));
+    expect(gate.held()).toBe(12);
+    await ok(closeVoteSet(tenv.DB, EV, nowIso()));
+    gate.release();
+    const outcomes = await inFlight;
+
+    expect(outcomes.every((o) => o === 'closed')).toBe(true);
+    const c = await counts();
+    expect(c.up).toBe(10);
+    expect(c.receipts).toBe(10);
+    expect(c.participants).toBe(10);
+  });
+
+  test('a close racing a live burst: accepted answers match counted votes one for one', async () => {
     const keys = await Promise.all(Array.from({ length: 30 }, key));
     const [outcomes] = await Promise.all([
       atOnce(30, (i) => cast(keys[i])),
       closeVoteSet(tenv.DB, EV, nowIso()),
     ]);
     const c = await counts();
+    // Each key is fresh and cast once, so accepted == counted == receipts.
+    expect(outcomes.filter((o) => o === 'accepted').length).toBe(c.up);
     expect(c.up).toBe(c.receipts);
-    expect(outcomes.filter((o) => o === 'accepted').length).toBeGreaterThanOrEqual(c.receipts);
-    // After the close, nothing more counts.
-    const late = await cast(await key());
-    expect(late).toBe('closed');
+    expect(await cast(await key())).toBe('closed');
     expect((await counts()).up).toBe(c.up);
   });
 
-  test('finalize racing late casts: the ten counted before the close stay ten (final may clear receipts)', async () => {
+  test('finalize after the close, with late casts racing it: the ten counted stay ten', async () => {
     const keys = await Promise.all(Array.from({ length: 20 }, key));
     await atOnce(10, (i) => cast(keys[i]));
     await ok(closeVoteSet(tenv.DB, EV, nowIso()));
-    await Promise.all([
+    const [late, fin] = await Promise.all([
       atOnce(10, (i) => cast(keys[10 + i])),
       adminFinalizeVoteSet(tenv.DB, EV, nowIso()),
     ]);
-    const c = await counts();
-    expect(c.up).toBe(10);
+    expect(fin.ok).toBe(true);
+    expect(late.every((o) => o === 'closed')).toBe(true);
+    const final = await tenv.DB.prepare(`SELECT is_final FROM vote_sets WHERE event_id = ?`)
+      .bind(EV)
+      .first<{ is_final: number }>();
+    expect(final?.is_final).toBe(1);
+    expect((await counts()).up).toBe(10);
   });
 });
