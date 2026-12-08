@@ -44,3 +44,43 @@ test('every job in red-team-adversarial.yml keeps all three guards', () => {
   expect(Object.keys(wf.jobs).length).toBeGreaterThan(0);
   expect(missingGuards(wf)).toEqual([]);
 });
+
+// Evaluate the T5 `if:` (an && chain of == / != tests on workflow_run fields)
+// for a given source run, so the behaviour itself is tested, not its wording.
+const runs = (cond, run) =>
+  cond
+    .replace(/\s+/g, ' ')
+    .split(' && ')
+    .every((term) => {
+      const m = term.trim().match(/^github\.event\.workflow_run\.([\w.]+) (==|!=) (?:'([^']*)'|github\.repository)$/);
+      if (!m) throw new Error(`unparsed term: ${term}`);
+      const val = m[1] === 'head_repository.full_name' ? run.repo : run[m[1]];
+      const want = m[3] === undefined ? 'o/r' : m[3];
+      return m[2] === '==' ? val === want : val !== want;
+    });
+
+describe('T5 runs after every finished main push run, never after anything else', () => {
+  const wf = yaml.load(
+    readFileSync(join(__dirname, '..', '..', '.github', 'workflows', 'red-team-adversarial.yml'), 'utf8')
+  );
+  const cond = String(wf.jobs['red-team-staging'].if);
+  const main = { event: 'push', head_branch: 'main', repo: 'o/r' };
+  test.each([
+    ['success', true],
+    ['failure', true],
+    ['skipped', true],
+    ['timed_out', true],
+    ['cancelled', false],
+  ])('main push run, conclusion %s -> %s', (conclusion, expected) => {
+    expect(runs(cond, { ...main, conclusion })).toBe(expected);
+  });
+  test.each([
+    ['a pull_request run', { event: 'pull_request' }],
+    ['another branch', { head_branch: 'full-pipeline/x' }],
+    ['a fork', { repo: 'evil/fork' }],
+  ])('%s never runs T5, even when it failed or succeeded', (_n, over) => {
+    for (const conclusion of ['success', 'failure']) {
+      expect(runs(cond, { ...main, ...over, conclusion })).toBe(false);
+    }
+  });
+});
