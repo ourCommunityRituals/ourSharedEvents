@@ -23,7 +23,7 @@
  * @born-red | method: injected-fault (the buttons left enabled while a vote is
  *   in flight; the error words removed), each removed after | date: 2026-12-08
  */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { goOffline, hostsSeen, loseTheAnswer, SLOW_3G, throttle } from './helpers/network-profiles';
 
 const ADMIN_BEARER = process.env.OSE_ADMIN_BEARER || '';
@@ -36,7 +36,6 @@ test.describe.configure({ mode: 'serial' });
 
 test.describe('voting on a bad connection', () => {
   let eventId = '';
-  let codeUrl = '';
 
   test.beforeAll(async ({ request }) => {
     expect(ADMIN_BEARER, 'OSE_ADMIN_BEARER is set by playwright.mobile.config.ts').not.toBe('');
@@ -104,24 +103,32 @@ test.describe('voting on a bad connection', () => {
       });
       expect(open.ok(), await open.text()).toBe(true);
     }
-    const c = await request.post(vp('/code'), { headers: json, data: {} });
-    expect(c.ok(), await c.text()).toBe(true);
-    codeUrl = ((await c.json()) as { code: { url: string } }).code.url;
   });
 
+  /** A fresh stamped code for each visit: a code expires after 60 to 120 seconds. */
+  async function freshCodeUrl(request: APIRequestContext): Promise<string> {
+    const c = await request.post(`/api/v2/admin/events/${eventId}/votables/code`, {
+      headers: { ...AUTH, 'Content-Type': 'application/json' },
+      data: {},
+    });
+    expect(c.ok(), await c.text()).toBe(true);
+    return ((await c.json()) as { code: { url: string } }).code.url;
+  }
+
   /** A phone on the vote page, with its pass, showing the n-th song. */
-  async function phoneOnVotePage(page: Page): Promise<void> {
+  async function phoneOnVotePage(page: Page, request: APIRequestContext): Promise<void> {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(codeUrl, { waitUntil: 'domcontentloaded' });
+    await page.goto(await freshCodeUrl(request), { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('vote-object').first()).toBeVisible({ timeout: 30_000 });
   }
   const song = (page: Page, i: number) => page.getByTestId('vote-object').nth(i);
 
   test('1. slow 3G: the buttons lock while the vote is in flight and it ends in "vote in"', async ({
     page,
+    request,
   }) => {
     test.setTimeout(120_000);
-    await phoneOnVotePage(page);
+    await phoneOnVotePage(page, request);
     const lift = await throttle(page, SLOW_3G);
     const up = song(page, 0).getByTestId('vote-up');
     await up.click();
@@ -135,9 +142,10 @@ test.describe('voting on a bad connection', () => {
 
   test('2. offline at the tap: told to check the connection, buttons back; online, the same tap works', async ({
     page,
+    request,
     context,
   }) => {
-    await phoneOnVotePage(page);
+    await phoneOnVotePage(page, request);
     await goOffline(context, true);
     const up = song(page, 1).getByTestId('vote-up');
     await up.click();
@@ -152,8 +160,9 @@ test.describe('voting on a bad connection', () => {
 
   test('3. the answer is lost: the voter taps again and is told the vote is in, no error', async ({
     page,
+    request,
   }) => {
-    await phoneOnVotePage(page);
+    await phoneOnVotePage(page, request);
     const drop = await loseTheAnswer(page, /\/api\/v2\/vote\/[^/]+$/, 1);
     const up = song(page, 2).getByTestId('vote-up');
     await up.click();
@@ -167,10 +176,11 @@ test.describe('voting on a bad connection', () => {
 
   test('4. no outside host: a whole vote talks to this one origin only (the HTTPS fallback)', async ({
     page,
+    request,
     baseURL,
   }) => {
     const hosts = hostsSeen(page);
-    await phoneOnVotePage(page);
+    await phoneOnVotePage(page, request);
     await song(page, 3).getByTestId('vote-up').click();
     await expect(song(page, 3).getByTestId('vote-done')).toBeVisible({ timeout: 30_000 });
     const origin = new URL(baseURL as string).host;
