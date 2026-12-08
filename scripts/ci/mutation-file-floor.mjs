@@ -13,7 +13,11 @@
  *   valid    = detected + Survived + NoCoverage
  * Ignored, CompileError and RuntimeError mutants are not valid and do not count.
  *
- * Usage: node scripts/ci/mutation-file-floor.mjs <mutation.json>
+ * Usage: node scripts/ci/mutation-file-floor.mjs [--shards] <mutation.json> [...]
+ *   --shards: CI's run of the groups. A file cut in parts (mutation-groups.mjs)
+ *   must then be in exactly that many reports, and its parts are scored as one
+ *   file. Without it, a file in two reports fails, and one full report (a local
+ *   run with MUTATION_GROUP unset) is read as it is.
  */
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -265,14 +269,18 @@ export function mergeReports(reports, shards = {}) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const reportPaths = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const asShards = args.includes('--shards');
+  const reportPaths = args.filter((a) => a !== '--shards');
   if (!reportPaths.length) {
-    console.error('usage: mutation-file-floor.mjs <mutation.json> [<mutation.json> ...]');
+    console.error(
+      'usage: mutation-file-floor.mjs [--shards] <mutation.json> [<mutation.json> ...]'
+    );
     process.exit(2);
   }
   const merged = mergeReports(
     reportPaths.map((p) => JSON.parse(readFileSync(p, 'utf8'))),
-    Object.fromEntries(shardedFiles())
+    asShards ? Object.fromEntries(shardedFiles()) : {}
   );
   const failures = [...merged.failures, ...checkFloors(merged.report)];
   if (failures.length) {
