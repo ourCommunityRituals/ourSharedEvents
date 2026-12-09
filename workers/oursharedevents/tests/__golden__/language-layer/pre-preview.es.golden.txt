@@ -49,7 +49,8 @@
     .ose-calendar-menu { flex: 1 1 120px; position: relative; display: flex; flex-direction: column; }
     .ose-calendar-summary { width: 100%; flex: 1 1 auto; list-style: none; cursor: pointer; }
     .ose-calendar-summary::-webkit-details-marker { display: none; }
-    .ose-calendar-options { position: absolute; top: 100%; inset-inline: 0; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; padding: 0.5rem; background: var(--ose-card); border-radius: 6px; }
+    .ose-calendar-menu[open] { flex-basis: 100%; order: 1; }
+    .ose-calendar-options { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; padding: 0.5rem; background: var(--ose-card); border-radius: 6px; }
     .ose-calendar-option { display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; min-height: 44px; padding: 0.65rem 1rem; border: 1.5px solid var(--ose-accent); border-radius: 6px; color: var(--ose-accent); text-decoration: none; font-weight: 600; font-size: 1rem; }
     .ose-back { margin: 1.5rem 0 0.5rem; }
     .ose-back-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 44px; padding: 0.75rem 1.5rem; border: 1.5px solid var(--accent); border-radius: 6px; background: transparent; color: var(--accent); font-size: 1.05rem; font-weight: 600; line-height: 1.5; text-decoration: none; }
@@ -197,7 +198,7 @@
 
     <div class="ose-event-actions" data-testid="event-actions">
   <button class="ose-share-btn" data-testid="share-btn" type="button" disabled aria-disabled="true" data-preview-inert="true">Compartir este evento</button>
-  <details class="ose-calendar-menu" data-testid="add-to-calendar">
+  <details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="add-to-calendar">
     <summary class="ose-calendar-link ose-calendar-summary" data-testid="add-to-calendar-summary">Agregar al calendario</summary>
     <div class="ose-calendar-options" role="group" aria-label="Agregar al calendario">
       <a class="ose-calendar-option" data-testid="add-to-calendar-google" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Parish%20Spring%20Fundraiser&amp;dates=20261024T230000Z/20261025T000000Z&amp;details=A%20neighborhood%20fundraiser.%0A%0Ahttps%3A%2F%2Foursharedevents.com%2Fevents%2Fevt_golden&amp;location=St.%20Barnabas%20Hall%2C%20123%20Main%20St" target="_blank" rel="noopener noreferrer">Google Calendar</a>

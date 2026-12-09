@@ -68,7 +68,7 @@ const NOW = new Date('2026-10-01T12:00:00Z');
 /** The hrefs of the menu's options, in the order they are written. */
 function optionHrefs(html: string): { testid: string; href: string }[] {
   const menu =
-    /<details class="ose-calendar-menu" data-testid="subscribe-calendar">[\s\S]*?<\/details>/.exec(
+    /<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="subscribe-calendar">[\s\S]*?<\/details>/.exec(
       html
     )?.[0];
   if (!menu) return [];
@@ -141,7 +141,7 @@ describe('OSE-2045 subscribe menu: order and content', () => {
 
   it('is the same CSP-safe disclosure as Add to calendar: no script, no inline handler', () => {
     const html = renderSubscribeMenu(row(), ORIGIN, 'en', NOW);
-    expect(html).toContain('<details class="ose-calendar-menu" data-testid="subscribe-calendar">');
+    expect(html).toContain('<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="subscribe-calendar">');
     expect(html).toContain('data-testid="subscribe-calendar-summary"');
     expect(html).toContain('role="group" aria-label="Subscribe to calendar"');
     expect(html).not.toMatch(/<script|onclick=|style=/i);

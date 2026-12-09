@@ -79,7 +79,8 @@
     .ose-calendar-menu { flex: 1 1 120px; position: relative; display: flex; flex-direction: column; }
     .ose-calendar-summary { width: 100%; flex: 1 1 auto; list-style: none; cursor: pointer; }
     .ose-calendar-summary::-webkit-details-marker { display: none; }
-    .ose-calendar-options { position: absolute; top: 100%; inset-inline: 0; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; padding: 0.5rem; background: var(--ose-card); border-radius: 6px; }
+    .ose-calendar-menu[open] { flex-basis: 100%; order: 1; }
+    .ose-calendar-options { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; padding: 0.5rem; background: var(--ose-card); border-radius: 6px; }
     .ose-calendar-option { display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; min-height: 44px; padding: 0.65rem 1rem; border: 1.5px solid var(--ose-accent); border-radius: 6px; color: var(--ose-accent); text-decoration: none; font-weight: 600; font-size: 1rem; }
     .ose-back { margin: 1.5rem 0 0.5rem; }
     .ose-back-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 44px; padding: 0.75rem 1.5rem; border: 1.5px solid var(--accent); border-radius: 6px; background: transparent; color: var(--accent); font-size: 1.05rem; font-weight: 600; line-height: 1.5; text-decoration: none; }
@@ -226,7 +227,7 @@
   <button class="ose-share-btn" data-testid="share-btn" type="button" data-share-url="https://oursharedevents.com/events/evt_golden" data-share-title="Parish Spring Fundraiser">Share this event</button>
 <script nonce="goldennonce">(function(){var btn=document.querySelector('.ose-share-btn');if(!btn)return;var orig=btn.textContent;btn.addEventListener('click',function(){var u=btn.dataset.shareUrl,t=btn.dataset.shareTitle;if(navigator.share){navigator.share({title:t,url:u}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){btn.textContent='Link copied!';setTimeout(function(){btn.textContent=orig;},2000);}).catch(function(){});}});})();</script>
   
-  <details class="ose-calendar-menu" data-testid="subscribe-calendar">
+  <details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="subscribe-calendar">
     <summary class="ose-calendar-link ose-calendar-summary" data-testid="subscribe-calendar-summary">Subscribe to calendar</summary>
     <div class="ose-calendar-options" role="group" aria-label="Subscribe to calendar">
       <a class="ose-calendar-option" data-testid="subscribe-calendar-google" href="https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Foursharedevents.com%2Fbrands%2Froot%2Fcalendar.ics" target="_blank" rel="noopener noreferrer">Google Calendar</a>

@@ -1040,7 +1040,7 @@ export function renderSubscribeMenu(
   if (!links) return '';
   const label = msg(lang, 'calendar.subscribe');
   const external = 'target="_blank" rel="noopener noreferrer"';
-  return `<details class="ose-calendar-menu" data-testid="subscribe-calendar">
+  return `<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="subscribe-calendar">
     <summary class="ose-calendar-link ose-calendar-summary" data-testid="subscribe-calendar-summary">${label}</summary>
     <div class="ose-calendar-options" role="group" aria-label="${label}">
       <a class="ose-calendar-option" data-testid="subscribe-calendar-google" href="${esc(links.google)}" ${external}>Google Calendar</a>
@@ -1070,7 +1070,7 @@ function renderEventActions(
   // `calendar: false`, so only Share remains in its actions row.
   const menu =
     opts.calendar !== false && row.start_date
-      ? `<details class="ose-calendar-menu" data-testid="add-to-calendar">
+      ? `<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="add-to-calendar">
     <summary class="ose-calendar-link ose-calendar-summary" data-testid="add-to-calendar-summary">${calendarLabel}</summary>
     <div class="ose-calendar-options" role="group" aria-label="${calendarLabel}">${
       googleUrl
@@ -1310,7 +1310,8 @@ const EVENT_ACTIONS_CSS =
     .ose-calendar-menu { flex: 1 1 120px; position: relative; display: flex; flex-direction: column; }
     .ose-calendar-summary { width: 100%; flex: 1 1 auto; list-style: none; cursor: pointer; }
     .ose-calendar-summary::-webkit-details-marker { display: none; }
-    .ose-calendar-options { position: absolute; top: 100%; inset-inline: 0; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; padding: 0.5rem; background: var(--ose-card); border-radius: 6px; }
+    .ose-calendar-menu[open] { flex-basis: 100%; order: 1; }
+    .ose-calendar-options { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; padding: 0.5rem; background: var(--ose-card); border-radius: 6px; }
     .ose-calendar-option { display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; min-height: 44px; padding: 0.65rem 1rem; border: 1.5px solid var(--ose-accent); border-radius: 6px; color: var(--ose-accent); text-decoration: none; font-weight: 600; font-size: 1rem; }` +
   BACK_BUTTON_CSS +
   LANGUAGE_SWITCH_CSS +
