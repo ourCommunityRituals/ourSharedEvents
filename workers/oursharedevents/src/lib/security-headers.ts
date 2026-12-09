@@ -16,10 +16,11 @@
  * ones. Centralise the shared contract, respect the local intent.
  */
 
-// Powerful device APIs the app never uses are denied outright; `interest-cohort`
-// opts out of FLoC/Topics. One answer for every surface.
+// Powerful device APIs the app never uses are denied outright. `interest-cohort`
+// (FLoC) is gone from browsers and logs a console warning, so it is not listed.
+// One answer for every surface.
 export const PERMISSIONS_POLICY =
-  'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()';
+  'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
 
 /**
  * The landing page alone may ask for location, and only for itself

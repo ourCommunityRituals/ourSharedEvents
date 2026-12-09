@@ -76,7 +76,8 @@ export interface EventPhaseExplanation {
     | 'time_within' // status = active, in [start_date, end_date]
     | 'time_after_end' // status = active, now > end_date
     | 'no_dates_status_active' // active + no dates → 'event' by status
-    | 'partial_dates_after_start' // start_date set, end null, now ≥ start
+    | 'partial_dates_after_start' // start_date set, end null, start ≤ now < default end
+    | 'time_after_default_end' // start_date set, end null, now ≥ default end (post_event)
     | 'malformed_dates_status_fallback'; // bad input → fall back to status
 }
 
@@ -113,6 +114,18 @@ function warn(message: string): void {
 }
 
 // ── Core resolver ─────────────────────────────────────────────────────────────
+
+/**
+ * Default end of an event with a start time and no end time: the next UTC
+ * midnight that is at least 4 hours after the start. The resolver has no venue
+ * time zone, so the 4-hour floor stops a late-evening local start (UTC midnight
+ * soon after) from ending minutes after it begins.
+ */
+function defaultEndOf(start: Date): Date {
+  const floor = start.getTime() + 4 * 60 * 60 * 1000;
+  const day = 24 * 60 * 60 * 1000;
+  return new Date(Math.ceil(floor / day) * day);
+}
 
 /**
  * Compute the temporal phase of an event relative to `now`.
@@ -185,8 +198,12 @@ export function explainEventPhase(
     return { phase: 'pre_event', reason: 'time_before_start' };
   }
 
-  // start ≤ now. If no end_date, stay in 'event' until admin transitions to archived.
+  // start ≤ now. No end_date: the event ends at the end of its start day (owner,
+  // 2026-12-09), so a one-night event with no end time cannot stay live for weeks.
   if (start && !end) {
+    if (now >= defaultEndOf(start)) {
+      return { phase: 'post_event', reason: 'time_after_default_end' };
+    }
     return { phase: 'event', reason: 'partial_dates_after_start' };
   }
 

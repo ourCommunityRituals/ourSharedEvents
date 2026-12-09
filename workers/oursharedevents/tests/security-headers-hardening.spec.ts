@@ -87,3 +87,12 @@ describe('OSE-1186 G2: cross-cutting hardening headers on every public surface',
     expect(HARDENING_HEADERS['Permissions-Policy']).toContain('camera=()');
   });
 });
+
+// Owner, 2026-12-09: the browser console warned that 'interest-cohort' is not a
+// recognised Permissions-Policy feature. Only list features browsers know.
+describe('Permissions-Policy lists only recognised features', () => {
+  test('no interest-cohort entry', async () => {
+    const { PERMISSIONS_POLICY } = await import('../src/lib/security-headers');
+    expect(PERMISSIONS_POLICY).not.toContain('interest-cohort');
+  });
+});
