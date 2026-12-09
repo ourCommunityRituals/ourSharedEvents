@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/forms/{{testEventId}}?event=Cheap%20Rolex%20Deals%21&type=register"
+  url: "{{baseUrl}}/forms/{{registerEventId}}?event=Cheap%20Rolex%20Deals%21&type=register"
   headers:
     - name: Accept
       value: text/html

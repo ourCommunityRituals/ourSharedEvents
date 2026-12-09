@@ -41,6 +41,28 @@ INSERT INTO events (
 )
 ON CONFLICT(id) DO UPDATE SET data_class = 'synthetic';
 
+-- test-event-upcoming: the shared event that has NOT happened yet (2099), so
+-- registration requests have a target that is open. test-event-001 above has
+-- ended, which is the case a registration for a past event is refused on
+-- (owner 2026-12-09). Same shape as test-event-001; synthetic CI data only.
+INSERT INTO events (
+  id, brand_id, title, slug, status,
+  description, location, start_date, end_date, timezone, data_class
+) VALUES (
+  'test-event-upcoming',
+  'root',
+  'Community Game Night (upcoming)',
+  'community-game-night-upcoming',
+  'active',
+  'Upcoming synthetic event for registration checks.',
+  'Beverly Arts Center, Chicago IL',
+  '2099-05-01',
+  '2099-05-01',
+  'America/Chicago',
+  'synthetic'
+)
+ON CONFLICT(id) DO UPDATE SET data_class = 'synthetic', start_date = '2099-05-01', end_date = '2099-05-01';
+
 -- Its short code (OSE-1684), so the staging short-code journey has one to open.
 -- Staging already has W8RH3K; a fresh database gets it here. OR IGNORE: an event
 -- keeps the code it has (event_id is UNIQUE), and this never changes it.
@@ -50,4 +72,4 @@ INSERT OR IGNORE INTO event_codes (code, event_id) VALUES ('W8RH3K', 'test-event
 -- door in the Worker writes it. Run on every pass, so a row seeded before the
 -- rule is corrected too. Gate: workers/oursharedevents/tests/seed-live-rows-verified.spec.ts
 UPDATE events SET qr_verified = CASE WHEN status = 'active' THEN 1 ELSE 0 END
- WHERE id IN ('test-event-001');
+ WHERE id IN ('test-event-001', 'test-event-upcoming');

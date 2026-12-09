@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/forms/{{testEventId}}?type=register"
+  url: "{{baseUrl}}/forms/{{registerEventId}}?type=register"
   params:
     - name: type
       value: register
