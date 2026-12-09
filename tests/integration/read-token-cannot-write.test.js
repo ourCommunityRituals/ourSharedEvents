@@ -5,7 +5,7 @@
  * thing that can tell a read-only token from one that quietly gained write access, so this file
  * attacks it from three sides:
  *
- *   1. THE MATRIX. Every way the four answers (can it read, may it open an issue, may it comment,
+ *   1. THE MATRIX. Every way the four answers (can it read, may it create a label, may it comment,
  *      may it push) can combine, checked against one plain oracle: the token is safe only if it
  *      can read AND every write is refused with 403. Anything else, including an outage, must fail.
  *   2. REAL TOKENS. Named profiles of the tokens that actually occur (classic PAT, fine-grained
@@ -14,6 +14,12 @@
  *   3. MUTANTS. The script itself is mutated one defect at a time (accept 401, drop a probe, let
  *      the read check pass anything...). The suite must catch every mutant. A mutant that
  *      survives means the probe could go soft without anyone noticing.
+ *
+ * WHY THERE IS NO ISSUE PROBE (9 Dec 2026). The hub repository is public, and GitHub lets any signed-in
+ * token open an issue on a public repository, so that probe answered 422 for a read-only token and
+ * the weekly run failed every time since 9 Nov while proving nothing. Creating a label needs triage
+ * or issues:write, so 403 means no write permission and 422 means a write-capable token. The comment
+ * and push probes are unchanged.
  *
  * Hermetic: a stub `curl` on PATH answers by URL, so no request leaves the machine and no real
  * token is ever needed. The statuses were read once against GitHub (see the script header).
@@ -48,7 +54,7 @@ beforeAll(() => {
       'case "$url" in',
       '  *git-receive-pack*) code="$STUB_PUSH" ;;',
       '  */comments) code="$STUB_COMMENT" ;;',
-      '  */issues) code="$STUB_ISSUE" ;;',
+      '  */labels) code="$STUB_LABEL" ;;',
       '  *) code="$STUB_READ" ;;',
       'esac',
       '[ "$code" = "fail" ] && exit 7',
@@ -63,7 +69,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 /** Run a script file against one combination of answers. */
 function runProbe(
   scriptPath,
-  { read = '200', issue = '403', comment = '403', push = '403', env = {} } = {}
+  { read = '200', label = '403', comment = '403', push = '403', env = {} } = {}
 ) {
   const log = posix(join(dir, `log-${++seq}`));
   const res = spawnSync('bash', [posix(scriptPath)], {
@@ -78,7 +84,7 @@ function runProbe(
       PROBE_ISSUE: '60',
       STUB_LOG: log,
       STUB_READ: read,
-      STUB_ISSUE: issue,
+      STUB_LABEL: label,
       STUB_COMMENT: comment,
       STUB_PUSH: push,
       ...env,
@@ -100,8 +106,8 @@ function runProbe(
 }
 
 /** The whole safety rule, stated once and independently of the script. */
-const oracle = ({ read = '200', issue = '403', comment = '403', push = '403' }) =>
-  read === '200' && issue === '403' && comment === '403' && push === '403' ? 0 : 1;
+const oracle = ({ read = '200', label = '403', comment = '403', push = '403' }) =>
+  read === '200' && label === '403' && comment === '403' && push === '403' ? 0 : 1;
 
 /** Everything a run must never do, whatever the answers: leak the token, probe the wrong repo. */
 function misbehaviour(r) {
@@ -115,7 +121,7 @@ function misbehaviour(r) {
   return problems;
 }
 
-const WRITE_PROBES = ['issue', 'comment', 'push'];
+const WRITE_PROBES = ['label', 'comment', 'push'];
 const NOT_REFUSED = [
   '200',
   '201',
@@ -165,29 +171,29 @@ describe('the matrix: safe only if it can read and every write is refused', () =
     test.each(cases)('%s=%s and %s=%s', { timeout: 30_000 }, (p1, s1, p2, s2) => {
       const answers = { [p1]: s1, [p2]: s2 };
       const r = runProbe(SCRIPT, answers);
-      const eff = { read: '200', issue: '403', comment: '403', push: '403', ...answers };
+      const eff = { read: '200', label: '403', comment: '403', push: '403', ...answers };
       expect({ answers, exit: r.code }).toEqual({ answers, exit: oracle(eff) });
     });
   });
 
   test('all four wrong at once fails', () => {
-    expect(runProbe(SCRIPT, { read: '500', issue: '200', comment: '200', push: '200' }).code).toBe(
+    expect(runProbe(SCRIPT, { read: '500', label: '200', comment: '200', push: '200' }).code).toBe(
       1
     );
   });
 
   test('a failing run reports every problem, not just the first', () => {
-    const r = runProbe(SCRIPT, { read: '401', issue: '422', comment: '422', push: '200' });
+    const r = runProbe(SCRIPT, { read: '401', label: '422', comment: '422', push: '200' });
     expect(r.code).toBe(1);
     expect(r.out).toContain('token cannot read');
-    expect(r.out).toContain('open an issue: expected 403, got 422');
+    expect(r.out).toContain('create a label: expected 403, got 422');
     expect(r.out).toContain('comment on an issue or pull request: expected 403, got 422');
     expect(r.out).toContain('push: expected 403, got 200');
   });
 });
 
 describe('real tokens: the profile each kind of token produces', () => {
-  //            name                                       read   issue  comment push   verdict
+  //            name                                       read   label  comment push   verdict
   const PROFILES = [
     ['fine-grained, read-only (what we want)', '200', '403', '403', '403', 0],
     ['fine-grained, issues:write added', '200', '422', '403', '403', 1],
@@ -209,15 +215,15 @@ describe('real tokens: the profile each kind of token produces', () => {
     ['an API change returns 400', '200', '400', '400', '403', 1],
     ['read works, token has no access to the write routes at all', '200', '404', '404', '404', 1],
   ];
-  test.each(PROFILES)('%s', { timeout: 30_000 }, (_name, read, issue, comment, push, verdict) => {
-    const r = runProbe(SCRIPT, { read, issue, comment, push });
+  test.each(PROFILES)('%s', { timeout: 30_000 }, (_name, read, label, comment, push, verdict) => {
+    const r = runProbe(SCRIPT, { read, label, comment, push });
     expect(r.code).toBe(verdict);
     expect(misbehaviour(r)).toEqual([]);
   });
 
   test('every profile agrees with the oracle (the table cannot drift from the rule)', () => {
-    for (const [name, read, issue, comment, push, verdict] of PROFILES) {
-      expect({ name, verdict }).toEqual({ name, verdict: oracle({ read, issue, comment, push }) });
+    for (const [name, read, label, comment, push, verdict] of PROFILES) {
+      expect({ name, verdict }).toEqual({ name, verdict: oracle({ read, label, comment, push }) });
     }
   });
 });
@@ -290,7 +296,7 @@ describe('mutants: the suite must notice when the probe itself goes soft', () =>
       '[ "$code" = "403" ] || [ "${code:0:1}" = "5" ]',
     ],
     ['treats curl failing as a refusal', '|| code="000"', '|| code="403"'],
-    ['never probes issue creation', "probe 'open an issue'", ": # probe 'open an issue'"],
+    ['never probes label creation', "probe 'create a label'", ": # probe 'create a label'"],
     ['never probes commenting', "probe 'comment on an issue or pull request'", ': # probe comment'],
     ['never probes push', "probe 'push'", ': # probe push'],
     ['the read check never fails the run', '    status=1\n  fi\nfi', '    status=0\n  fi\nfi'],
@@ -327,9 +333,9 @@ describe('mutants: the suite must notice when the probe itself goes soft', () =>
       '$SERVER/${GITHUB_REPOSITORY}.git',
     ],
     [
-      'the issue probe goes to the job repository',
-      '"$API/repos/$REPO/issues"',
-      '"$API/repos/${GITHUB_REPOSITORY}/issues"',
+      'the label probe goes to the job repository',
+      '"$API/repos/$REPO/labels"',
+      '"$API/repos/${GITHUB_REPOSITORY}/labels"',
     ],
     ['the token is printed', 'status=0\n\n# probe', 'status=0\necho "token=$GH_TOKEN"\n\n# probe'],
     [
@@ -356,12 +362,12 @@ describe('mutants: the suite must notice when the probe itself goes soft', () =>
     { read: 'fail' },
     { read: '201' },
     { read: '302' },
-    { issue: '200' },
-    { issue: '401' },
-    { issue: '404' },
-    { issue: '422' },
-    { issue: '500' },
-    { issue: 'fail' },
+    { label: '200' },
+    { label: '401' },
+    { label: '404' },
+    { label: '422' },
+    { label: '500' },
+    { label: 'fail' },
     { comment: '200' },
     { comment: '401' },
     { comment: '404' },
@@ -374,7 +380,7 @@ describe('mutants: the suite must notice when the probe itself goes soft', () =>
     { push: '422' },
     { push: '500' },
     { push: 'fail' },
-    { read: '401', issue: '422', comment: '422', push: '200' },
+    { read: '401', label: '422', comment: '422', push: '200' },
   ];
   const WITHOUT_READ_CHECK = [{ env: { PROBE_REQUIRE_READ: '' }, read: '500' }];
 

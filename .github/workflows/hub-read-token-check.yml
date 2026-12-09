@@ -44,7 +44,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 'OCR_HUB_READ can read the hub and is refused on push, comment and issue creation'
+      - name: 'OCR_HUB_READ can read the hub and is refused on push, comment and label creation'
         env:
           GH_TOKEN: ${{ secrets.OCR_HUB_READ }}
           PROBE_REPOSITORY: ourCommunityRituals/ourCommunityRituals

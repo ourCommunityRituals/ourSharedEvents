@@ -18,10 +18,17 @@
 #
 # Nothing is ever created. Each probe is a request GitHub refuses for either
 # reason, and the status says which:
-#   - open an issue with an empty body      403 no permission | 422 would have been allowed
+#   - create a label with an empty body     403 no permission | 422 would have been allowed
+#     (not "open an issue": on a public repository any signed-in token may open an issue, so that
+#      probe answered 422 for a read-only token and could never pass. Creating a label needs triage
+#      or issues:write.)
 #   - comment with an empty body            403 no permission | 422 would have been allowed
 #   - ask for the push (receive-pack) refs  403 no permission | 200 push allowed
-# Checked against a write-capable token on 2026-10-06: 422, 422, 200.
+# Checked against a write-capable token on 2026-10-06: 422, 422, 200 (issue probe, since replaced by
+# the label probe: the label statuses are from GitHub's documented behaviour, not yet re-read).
+#
+# The result is only as good as the token it ran with. Check the token's scope by eye on the next
+# replacement (OCR_HUB_READ expires 12 Jan 2027).
 #
 # Only 403 passes. Any other status fails, so an outage or a changed API does
 # not read as "safe". The token goes to curl on stdin, never on a command line.
@@ -71,8 +78,8 @@ if [ "${PROBE_REQUIRE_READ:-}" = "1" ]; then
   fi
 fi
 
-probe 'open an issue' "$BEARER" -X POST -H 'Accept: application/vnd.github+json' \
-  -d '{}' "$API/repos/$REPO/issues"
+probe 'create a label' "$BEARER" -X POST -H 'Accept: application/vnd.github+json' \
+  -d '{}' "$API/repos/$REPO/labels"
 
 probe 'comment on an issue or pull request' "$BEARER" -X POST -H 'Accept: application/vnd.github+json' \
   -d '{}' "$API/repos/$REPO/issues/$ISSUE/comments"
