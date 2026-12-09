@@ -54,11 +54,11 @@ The cases are the fenced block below, between the markers `# fixtures:begin` and
 now: 1800000000          # fixed time used by every case
 fixtures:
   # ---- accepted ----
-  - {id: ow_valid_admin,        side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: admin, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j1}, request_brand: brand-a, expect: accept}
-  - {id: ow_valid_no_brand,     side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "0f1e2d3c4b5a69788796a5b4c3d2e1f0", designations: [contributor, creator], iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j2}, expect: accept}
-  - {id: ose_valid_junior,      side: ose, key: test-ose-1, header: {alg: ES256, kid: test-ose-1}, claims: {iss: ose-issuer, aud: ose, sub: "11223344556677889900aabbccddeeff", brand: brand-a, role: junior_admin, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j3}, request_brand: brand-a, expect: accept}
-  - {id: ow_overlap_old_key,    side: ow,  key: test-ow-1, key_state: overlap, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: read_only, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j4}, request_brand: brand-a, expect: accept}
-  - {id: ow_overlap_new_key,    side: ow,  key: test-ow-2, key_state: overlap, header: {alg: ES256, kid: test-ow-2}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: read_only, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j5}, request_brand: brand-a, expect: accept}
+  - {id: ow_valid_admin,        side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: admin, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j1}, request_brand: brand-a, expect: accept}  # pragma: allowlist secret
+  - {id: ow_valid_no_brand,     side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "0f1e2d3c4b5a69788796a5b4c3d2e1f0", designations: [contributor, creator], iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j2}, expect: accept}  # pragma: allowlist secret
+  - {id: ose_valid_junior,      side: ose, key: test-ose-1, header: {alg: ES256, kid: test-ose-1}, claims: {iss: ose-issuer, aud: ose, sub: "11223344556677889900aabbccddeeff", brand: brand-a, role: junior_admin, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j3}, request_brand: brand-a, expect: accept}  # pragma: allowlist secret
+  - {id: ow_overlap_old_key,    side: ow,  key: test-ow-1, key_state: overlap, header: {alg: ES256, kid: test-ow-1}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: read_only, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j4}, request_brand: brand-a, expect: accept}  # pragma: allowlist secret
+  - {id: ow_overlap_new_key,    side: ow,  key: test-ow-2, key_state: overlap, header: {alg: ES256, kid: test-ow-2}, claims: {iss: ow-issuer, aud: ow, sub: "a1b2c3d4e5f60718293a4b5c6d7e8f90", brand: brand-a, role: read_only, iat: 1799999900, nbf: 1799999900, exp: 1800000400, jti: j5}, request_brand: brand-a, expect: accept}  # pragma: allowlist secret
   # ---- refused: header and signature ----
   - {id: alg_none,              side: ow,  key: none,  header: {alg: none}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
   - {id: alg_hs256_key_confusion, side: ow, key: test-ow-1-public-as-secret, header: {alg: HS256, kid: test-ow-1}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
@@ -110,7 +110,7 @@ fixtures:
   - {id: header_crit,           side: ow,  key: test-ow-1, header: {alg: ES256, kid: test-ow-1, crit: [exp]}, base: ow_valid_admin, expect: reject, expect_rule: tc.header}
   - {id: signature_wrong_encoding, side: ow, key: test-ow-1, base: ow_valid_admin, signature_form: der, expect: reject, expect_rule: tc.signature}
   - {id: duplicate_claim_names, side: ow,  key: test-ow-1, base: ow_valid_admin, raw_duplicate_claim: role, expect: reject, expect_rule: tc.contents}
-  - {id: sub_wrong_length,      side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {sub: "a1b2c3d4e5f60718293a4b5c6d7e8f"}, expect: reject, expect_rule: tc.contents}
+  - {id: sub_wrong_length,      side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {sub: "a1b2c3d4e5f60718293a4b5c6d7e8f"}, expect: reject, expect_rule: tc.contents}  # pragma: allowlist secret
   - {id: sub_not_hex,           side: ow,  key: test-ow-1, base: ow_valid_admin, claims_set: {sub: "g1b2c3d4e5f60718293a4b5c6d7e8f90"}, expect: reject, expect_rule: tc.contents}
   - {id: role_without_brand,    side: ow,  key: test-ow-1, base: ow_valid_no_brand, claims_add: {role: admin}, expect: reject, expect_rule: tc.contents}
   - {id: brand_without_role,    side: ow,  key: test-ow-1, base: ow_valid_admin, claims_remove: [role], expect: reject, expect_rule: tc.contents}
