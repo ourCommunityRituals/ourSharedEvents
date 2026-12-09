@@ -48,12 +48,17 @@ async function applyMigrations(): Promise<void> {
   }
 }
 
-async function seedEvent(id: string, status: string, startDate: string): Promise<void> {
+async function seedEvent(
+  id: string,
+  status: string,
+  startDate: string,
+  endDate: string | null = null
+): Promise<void> {
   await tenv.DB.prepare(
-    `INSERT INTO events (id, brand_id, title, slug, status, start_date, location)
-     VALUES (?, ?, ?, ?, ?, ?, 'Eagles Hall')`
+    `INSERT INTO events (id, brand_id, title, slug, status, start_date, end_date, location)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'Eagles Hall')`
   )
-    .bind(id, BRAND, `SH ${id}`, `slug-${id}`, status, startDate)
+    .bind(id, BRAND, `SH ${id}`, `slug-${id}`, status, startDate, endDate)
     .run();
 }
 async function seedSponsor(id: string, brand: string, name: string): Promise<void> {
@@ -82,7 +87,9 @@ beforeAll(async () => {
   await tenv.DB.prepare('DELETE FROM sponsor_placement WHERE id LIKE ?').bind('shp-%').run();
   await tenv.DB.prepare('DELETE FROM sponsor_business WHERE id LIKE ?').bind('shs-%').run();
   await tenv.DB.prepare('DELETE FROM events WHERE brand_id = ?').bind(BRAND).run();
-  await seedEvent('sh-ev-live', 'active', '2026-09-16');
+  // A live event has started and has not ended. With no end time it would be past by the
+  // end of its start day, so this one carries an end far in the future.
+  await seedEvent('sh-ev-live', 'active', '2026-09-16', '2099-12-31');
   await seedEvent('sh-ev-soon', 'active', '2099-01-01');
   await seedEvent('sh-ev-draft', 'draft', '2099-02-01');
   await seedEvent('sh-ev-over', 'archived', '2020-01-01');
