@@ -21,6 +21,7 @@
  */
 
 import { test, expect, type APIResponse } from '@playwright/test';
+import { refuseRateLimitTarget } from './rate-limit-target';
 
 const BASE_URL = process.env.BASE_URL?.replace(/\/$/, '') ?? 'https://stg.oursharedevents.com';
 
@@ -181,6 +182,8 @@ test.describe('RL-002 — POST email-signup form rate limit', () => {
   test.setTimeout(180_000);
 
   test('requests past the form limit return 429', async ({ request }) => {
+    const refusal = refuseRateLimitTarget(BASE_URL, FIXTURE_EVENT_ID);
+    expect(refusal, 'RL-002 refused to run against this target').toBeNull();
     const TOTAL = 3 * RATE_LIMIT_THRESHOLD;
     const endpoint = `${BASE_URL}/api/v2/events/${FIXTURE_EVENT_ID}/forms/email-signup`;
 
