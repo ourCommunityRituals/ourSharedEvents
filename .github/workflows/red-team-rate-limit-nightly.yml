@@ -36,6 +36,10 @@ jobs:
       - name: 'RL-*: burst past the limit, expect 429 within 3 s'
         env:
           BASE_URL: ${{ vars.RED_TEAM_BASE_URL || 'https://stg.oursharedevents.com' }}
+          # RL-002 needs an event with email-signup on, or every POST is refused
+          # 403 FORM_DISABLED and can never reach a 429. This synthetic staging
+          # event is seeded by tests/ui/smoke/fixtures/forms-phase2-event.sql.
+          SMOKE_EVENT_ID: ${{ vars.RED_TEAM_FORM_EVENT_ID || 'evt_forms_phase2' }}
         run: npx playwright test --config=playwright.red-team.config.ts --grep "RL-"
 
   announce:

@@ -198,6 +198,12 @@ test.describe('RL-002 — POST email-signup form rate limit', () => {
       TOTAL
     );
 
+    // A refused form is a broken fixture, not a rate-limit result: the form must be on.
+    expect(
+      result.statuses.filter((s) => s === 403).length,
+      `email-signup answered 403 (FORM_DISABLED or similar) on ${FIXTURE_EVENT_ID}: ` +
+        `set SMOKE_EVENT_ID to an event with the form enabled. Answered by: ${result.answeredBy}`
+    ).toBe(0);
     expect(
       result.firstRateLimitIndex,
       `Expected 429 by request #${TOTAL} on email-signup. ` +
