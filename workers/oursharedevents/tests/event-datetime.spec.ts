@@ -325,7 +325,7 @@ describe('OSE-1313 phaseTimesFor — what the phase resolver sees', () => {
     ).toBe('2026-10-25T03:00:00Z');
   });
 
-  test('an end before the start is dropped, so the event never skips straight to the recap', () => {
+  test('an end before the start is dropped for the end of the local start day, never straight to the recap', () => {
     expect(
       phaseTimesFor({
         start_date: '2026-10-24',
@@ -333,7 +333,29 @@ describe('OSE-1313 phaseTimesFor — what the phase resolver sees', () => {
         starts_at: '2026-10-24T23:00:00Z',
         timezone: 'America/Chicago',
       }).end_date
-    ).toBeNull();
+    ).toBe('2026-10-25T04:59:59.999Z');
+  });
+
+  // Owner, 2026-12-09: an event with no end time ends at the end of its start day.
+  // For a timed event that is the end of the day in the event's own zone, so a
+  // 7pm Central start is live until midnight Central, not until some UTC midnight.
+  test('a timed event with no end ends at the end of its local start day', () => {
+    expect(
+      phaseTimesFor({
+        start_date: '2026-10-24',
+        end_date: null,
+        starts_at: '2026-10-25T00:00:00Z',
+        timezone: 'America/Chicago',
+      }).end_date
+    ).toBe('2026-10-25T04:59:59.999Z');
+    expect(
+      phaseTimesFor({
+        start_date: '2026-12-05',
+        end_date: null,
+        starts_at: '2026-12-06T01:30:00Z',
+        timezone: 'America/Chicago',
+      }).end_date
+    ).toBe('2026-12-06T05:59:59.999Z');
   });
 });
 

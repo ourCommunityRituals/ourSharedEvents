@@ -374,8 +374,14 @@ export function phaseTimesFor(row: {
     end = endOfLocalDayUtcIso(end.trim(), zone);
   }
   // An end that still precedes the start is bad data: drop it so the event
-  // stays live until archived rather than skipping straight to the recap.
+  // closes at the end of its start day rather than skipping straight to the recap.
   if (end && new Date(end).getTime() < new Date(row.starts_at).getTime()) end = null;
+  // No end time (none given, or dropped above): the event ends at the end of its
+  // start day in its own zone (owner, 2026-12-09), as a date-only event does.
+  if (!end) {
+    const zone = isValidIanaTimezone(row.timezone) ? (row.timezone as string) : 'UTC';
+    end = endOfLocalDayUtcIso(zonedDatePart(row.starts_at, zone), zone);
+  }
   return { start_date: row.starts_at, end_date: end };
 }
 
