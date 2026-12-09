@@ -682,6 +682,7 @@ import {
 import { errorLabel } from './lib/error-label';
 import type { RequestMetricsEnv } from './lib/request-metrics';
 import { linkOutSql } from './lib/event-settings';
+import { eventPhaseOf } from './lib/event-enrich';
 
 export type RouterEnv = PagesEnv &
   AdminEnv &
@@ -3418,12 +3419,14 @@ export async function route(
       legal_clearance_tier: number | null;
       start_date: string | null;
       end_date: string | null;
+      starts_at: string | null;
+      timezone: string | null;
       link_out: number | null;
     };
     let eventRow: FormEventRow | null = null;
     if (env.DB) {
       eventRow = await env.DB.prepare(
-        `SELECT status, legal_clearance_tier, start_date, end_date, ${linkOutSql()} AS link_out
+        `SELECT status, legal_clearance_tier, start_date, end_date, starts_at, timezone, ${linkOutSql()} AS link_out
            FROM events WHERE id = ?`
       )
         .bind(eventId)
@@ -3457,6 +3460,21 @@ export async function route(
           );
         }
       }
+    }
+
+    // An event that is over takes no sign-ups (owner 2026-12-09). The register
+    // page already sends the visitor to the event page; this refuses a saved or
+    // hand-made request. Check-in keeps its own rules.
+    if (formType === 'register' && eventRow && eventPhaseOf(eventRow) === 'post_event') {
+      return Response.json(
+        {
+          ok: false,
+          status: 410,
+          code: 'EVENT_OVER',
+          error: 'This event is over, so it is not taking sign-ups',
+        },
+        { status: 410 }
+      );
     }
 
     // Feature flag check: is this form type enabled for this event?

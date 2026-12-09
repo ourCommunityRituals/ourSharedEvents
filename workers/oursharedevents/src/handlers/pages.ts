@@ -1504,7 +1504,7 @@ function renderEventChoices(
         '',
         href('checkin'),
         t.checkinLabel,
-        null,
+        t.checkinNote,
         'choice-note-checkin'
       )
     );

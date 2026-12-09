@@ -251,6 +251,7 @@ export const NODE_SPECS = [
   'tests/subscribe-calendar-menu.spec.ts',
   'tests/calendar-menu-exclusive.spec.ts',
   'tests/register-note-matches-form.spec.ts',
+  'tests/register-page-block.spec.ts',
   // OSE-1760 — golden renders of the three phase pages in English and Spanish:
   // the language layer must change no byte. Pure over the exported renderers.
   'tests/language-layer-golden.spec.ts',
