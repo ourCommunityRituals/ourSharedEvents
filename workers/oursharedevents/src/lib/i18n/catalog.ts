@@ -59,7 +59,7 @@ const en = {
   // The phone header's menu button (lib/i18n/language-menu.ts).
   'menu.label': 'Menu',
   'choices.heading': 'How would you like to take part?',
-  'choices.registerNote': 'Asks for your name and email.',
+  'choices.registerNote': 'Asks for your name. Email is optional.',
   'linkOut.note': 'Sign-up happens on the host’s own site. We collect nothing here.',
   'choices.checkinLabel': 'Count me in, anon',
   'choices.checkinNote': 'Counted, never named.',
@@ -659,7 +659,7 @@ const es: Record<MessageKey, string> = {
   'language.label': 'Idioma',
   'menu.label': 'Menú',
   'choices.heading': '¿Cómo quieres participar?',
-  'choices.registerNote': 'Pide tu nombre y correo.',
+  'choices.registerNote': 'Pide tu nombre. El correo es opcional.',
   'linkOut.note': 'El registro se hace en el sitio del organizador. Aquí no recogemos nada.',
   'choices.checkinLabel': 'Cuenta conmigo, de forma anónima',
   'choices.checkinNote': 'Te contamos, nunca te nombramos.',

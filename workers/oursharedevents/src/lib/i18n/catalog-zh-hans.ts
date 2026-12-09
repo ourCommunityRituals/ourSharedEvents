@@ -25,7 +25,7 @@ export const zh_hans: Record<MessageKey, string> = {
   'language.label': '语言',
   'menu.label': '菜单',
   'choices.heading': '你想怎么参加？',
-  'choices.registerNote': '需要你的姓名和邮箱。',
+  'choices.registerNote': '需要你的姓名。邮箱选填。',
   'linkOut.note': '报名在主办方自己的网站上进行。我们在这里不收集任何信息。',
   'choices.checkinLabel': '算我一个，匿名',
   'choices.checkinNote': '只计数，不记名。',

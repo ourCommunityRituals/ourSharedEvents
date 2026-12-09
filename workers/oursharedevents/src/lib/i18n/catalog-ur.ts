@@ -25,7 +25,7 @@ export const ur: Record<MessageKey, string> = {
   'language.label': 'زبان',
   'menu.label': 'مینو',
   'choices.heading': 'آپ کس طرح حصہ لینا چاہیں گے؟',
-  'choices.registerNote': 'آپ کا نام اور ای میل پوچھا جائے گا۔',
+  'choices.registerNote': 'آپ کا نام پوچھا جائے گا۔ ای میل اختیاری ہے۔',
   'linkOut.note': 'اندراج منتظم کی اپنی سائٹ پر ہوتا ہے۔ ہم یہاں کچھ جمع نہیں کرتے۔',
   'choices.checkinLabel': 'مجھے گنیں، نام کے بغیر',
   'choices.checkinNote': 'گنا جاتا ہے، نام کبھی نہیں۔',

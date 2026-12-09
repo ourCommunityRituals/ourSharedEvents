@@ -25,7 +25,7 @@ export const tr: Record<MessageKey, string> = {
   'language.label': 'Dil',
   'menu.label': 'Menü',
   'choices.heading': 'Nasıl katılmak istersiniz?',
-  'choices.registerNote': 'Adınızı ve e-postanızı ister.',
+  'choices.registerNote': 'Adınızı ister. E-posta isteğe bağlıdır.',
   'linkOut.note': 'Kayıt, düzenleyicinin kendi sitesinde yapılır. Burada hiçbir şey toplamıyoruz.',
   'choices.checkinLabel': 'Beni say, isimsiz',
   'choices.checkinNote': 'Sayılır, adınız asla yazılmaz.',

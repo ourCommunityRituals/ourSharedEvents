@@ -25,7 +25,7 @@ export const vi: Record<MessageKey, string> = {
   'language.label': 'Ngôn ngữ',
   'menu.label': 'Danh mục',
   'choices.heading': 'Bạn muốn tham gia thế nào?',
-  'choices.registerNote': 'Cần tên và email của bạn.',
+  'choices.registerNote': 'Cần tên của bạn. E-mail là tùy chọn.',
   'linkOut.note':
     'Việc đăng ký diễn ra trên trang của bên tổ chức. Chúng tôi không thu thập gì ở đây.',
   'choices.checkinLabel': 'Tính tôi vào, ẩn danh',

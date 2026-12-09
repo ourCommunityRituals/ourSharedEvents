@@ -277,7 +277,7 @@ describe('less text on the event page (owner 2026-10-11): each choice says only 
   test('before the event: Register says what it asks for; check-in carries no note', async () => {
     await seed({ id: 'evt_less_pre' });
     const html = await page('/events/evt_less_pre');
-    expect(noteOf(html, 'event-rsvp')).toBe('Asks for your name and email.');
+    expect(noteOf(html, 'event-rsvp')).toBe('Asks for your name. Email is optional.');
     // The label already says "anon", so a note would repeat it.
     expect(noteOf(html, 'event-choice-checkin')).toBeNull();
     expect(html).not.toContain('Nothing to fill in');
@@ -288,7 +288,7 @@ describe('less text on the event page (owner 2026-10-11): each choice says only 
     await seed({ id: 'evt_less_live', start: inDays(-1), end: inDays(1) });
     const html = await page('/events/evt_less_live');
     expect(noteOf(html, 'event-checkin')).toBe('Counted, never named.');
-    expect(noteOf(html, 'event-choice-register')).toBe('Asks for your name and email.');
+    expect(noteOf(html, 'event-choice-register')).toBe('Asks for your name. Email is optional.');
   });
 
   test('the header names the host and nothing else', async () => {

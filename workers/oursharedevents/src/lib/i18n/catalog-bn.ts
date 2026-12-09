@@ -25,7 +25,7 @@ export const bn: Record<MessageKey, string> = {
   'language.label': 'ভাষা',
   'menu.label': 'মেনু',
   'choices.heading': 'আপনি কীভাবে অংশ নিতে চান?',
-  'choices.registerNote': 'আপনার নাম আর ইমেইল চাওয়া হবে।',
+  'choices.registerNote': 'আপনার নাম চাওয়া হবে। ইমেইল দেওয়া আপনার ইচ্ছা।',
   'linkOut.note': 'নাম লেখানো হয় আয়োজকের নিজের সাইটে। আমরা এখানে কিছুই সংগ্রহ করি না।',
   'choices.checkinLabel': 'আমাকে গুনুন, নাম ছাড়া',
   'choices.checkinNote': 'গোনা হয়, নাম কখনো নয়।',

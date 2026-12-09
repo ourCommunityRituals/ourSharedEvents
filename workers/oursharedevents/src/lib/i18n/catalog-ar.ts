@@ -45,7 +45,7 @@ export const ar: Record<MessageKey, string> = {
   'language.label': 'اللغة',
   'menu.label': 'القائمة',
   'choices.heading': 'كيف تود المشاركة؟',
-  'choices.registerNote': 'يطلب اسمك وبريدك الإلكتروني.',
+  'choices.registerNote': 'يطلب اسمك. البريد الإلكتروني اختياري.',
   'linkOut.note': 'يتم التسجيل على موقع المنظِّم نفسه. لا نجمع أي شيء هنا.',
   'choices.checkinLabel': 'احسبني، دون ذكر اسمي',
   'choices.checkinNote': 'نحسبك، ولا نذكر اسمك أبدًا.',
