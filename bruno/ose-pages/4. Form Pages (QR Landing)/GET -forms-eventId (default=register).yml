@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/forms/{{testEventId}}"
+  url: "{{baseUrl}}/forms/{{registerEventId}}"
   auth: inherit
 
 runtime:
