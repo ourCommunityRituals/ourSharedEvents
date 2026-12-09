@@ -51,7 +51,7 @@ beforeAll(async () => {
   // renderer uses the DB row and ignores the query param. Matches the
   // events-table schema (id, brand_id, title, slug, status, start_date).
   await tenv.DB.prepare(
-    "INSERT OR REPLACE INTO events (id, brand_id, title, slug, status, start_date) VALUES (?, 'brand_test', ?, ?, 'active', '2026-06-01T20:00:00Z')"
+    "INSERT OR REPLACE INTO events (id, brand_id, title, slug, status, start_date) VALUES (?, 'brand_test', ?, ?, 'active', '2099-06-01T20:00:00Z')"
   )
     .bind(KNOWN_EVENT_ID, KNOWN_TITLE, KNOWN_EVENT_ID)
     .run();
@@ -200,7 +200,7 @@ describe('OSE-R-007 form page canonical title — API layer', () => {
     const longId = 'evt_r007_long';
     const tenv = env as unknown as TestEnv;
     await tenv.DB.prepare(
-      "INSERT OR REPLACE INTO events (id, brand_id, title, slug, status, start_date) VALUES (?, 'brand_test', ?, ?, 'active', '2026-06-01T20:00:00Z')"
+      "INSERT OR REPLACE INTO events (id, brand_id, title, slug, status, start_date) VALUES (?, 'brand_test', ?, ?, 'active', '2099-06-01T20:00:00Z')"
     )
       .bind(longId, longTitle, longId)
       .run();

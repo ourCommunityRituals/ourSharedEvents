@@ -54,7 +54,7 @@ beforeAll(async () => {
   // `status`. Matches the events-table columns used by the canonical-title spec.
   const seed = async (id: string, status: string) =>
     tenv.DB.prepare(
-      "INSERT OR REPLACE INTO events (id, brand_id, title, slug, status, start_date) VALUES (?, 'brand_test', ?, ?, ?, '2026-06-01T20:00:00Z')"
+      "INSERT OR REPLACE INTO events (id, brand_id, title, slug, status, start_date) VALUES (?, 'brand_test', ?, ?, ?, '2099-06-01T20:00:00Z')"
     )
       .bind(id, TITLE, id, status)
       .run();
