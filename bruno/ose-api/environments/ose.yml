@@ -8,6 +8,8 @@ variables:
     name: adminKey
   - name: testEventId
     value: test-event-001
+  - name: registerEventId
+    value: test-event-upcoming
   - name: testEventSlug
     value: test-event
   - name: testFlagKey
