@@ -167,8 +167,34 @@ describe('OSE-242 Decision 3: null/malformed dates → status fallback', () => {
       end_date: null,
     };
     expect(computeEventPhase(e, T.during)).toBe<EventPhase>('event');
-    expect(computeEventPhase(e, T.afterEnd)).toBe<EventPhase>('event');
     expect(explainEventPhase(e, T.during).reason).toBe('partial_dates_after_start');
+  });
+
+  // Owner, 2026-12-09: an event with no end time stops being live at the end of
+  // its start day. The 13 Nov gallery showed "live" on 8 Dec because it never ended.
+  test('start set + end null + active: past by the end of the start day', () => {
+    const e: EventPhaseInput = {
+      status: 'active',
+      start_date: '2026-11-13T19:00:00Z',
+      end_date: null,
+    };
+    const at = (iso: string) => computeEventPhase(e, new Date(iso));
+    expect(at('2026-11-13T23:00:00Z')).toBe<EventPhase>('event');
+    expect(at('2026-11-14T00:30:00Z')).toBe<EventPhase>('post_event');
+    expect(at('2026-12-08T15:00:00Z')).toBe<EventPhase>('post_event');
+    expect(explainEventPhase(e, new Date('2026-12-08T15:00:00Z')).reason).toBe(
+      'time_after_default_end'
+    );
+  });
+
+  test('a late-evening start (UTC) still gets at least 4 hours live', () => {
+    const e: EventPhaseInput = {
+      status: 'active',
+      start_date: '2026-11-13T23:30:00Z',
+      end_date: null,
+    };
+    expect(computeEventPhase(e, new Date('2026-11-14T06:00:00Z'))).toBe<EventPhase>('event');
+    expect(computeEventPhase(e, new Date('2026-11-15T00:30:00Z'))).toBe<EventPhase>('post_event');
   });
 
   test('start null + end set + active → event with warn', () => {
