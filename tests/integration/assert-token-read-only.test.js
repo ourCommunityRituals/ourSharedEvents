@@ -1,7 +1,7 @@
 /**
  * scripts/ci/assert-token-read-only.sh (OSE-1466 item 0.6).
  *
- * The runtime half of "a PR job's token cannot push, comment or open issues".
+ * The runtime half of "a PR job's token cannot push, comment or create labels (an issue probe cannot work on a public repo: any token may open an issue there)".
  * Hermetic: a stub `curl` on PATH answers each probe with a chosen status, so
  * no request leaves the machine. The real statuses were read once against
  * GitHub (see the script header) and are proven again by the CI step itself.
@@ -34,7 +34,7 @@ beforeEach(() => {
       'case "$url" in',
       '  *git-receive-pack*) code="$STUB_PUSH" ;;',
       '  */comments) code="$STUB_COMMENT" ;;',
-      '  */issues) code="$STUB_ISSUE" ;;',
+      '  */labels) code="$STUB_LABEL" ;;',
       '  *) code=599 ;;',
       'esac',
       '[ "$code" = "fail" ] && exit 7',
@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function run({ issue = '403', comment = '403', push = '403', env = {} } = {}) {
+function run({ label = '403', comment = '403', push = '403', env = {} } = {}) {
   const res = spawnSync('bash', [posix(SCRIPT)], {
     encoding: 'utf-8',
     env: {
@@ -56,7 +56,7 @@ function run({ issue = '403', comment = '403', push = '403', env = {} } = {}) {
       GITHUB_REPOSITORY: 'example/repo',
       PROBE_ISSUE: '12',
       STUB_LOG: posix(join(dir, 'log')),
-      STUB_ISSUE: issue,
+      STUB_LABEL: label,
       STUB_COMMENT: comment,
       STUB_PUSH: push,
       ...env,
@@ -86,7 +86,7 @@ describe('assert-token-read-only.sh', { timeout: 30_000 }, () => {
   });
 
   test.each([
-    ['open an issue', { issue: '422' }],
+    ['create a label', { label: '422' }],
     ['comment', { comment: '422' }],
     ['push', { push: '200' }],
   ])('fails when the token could %s', (_label, statuses) => {
@@ -98,12 +98,12 @@ describe('assert-token-read-only.sh', { timeout: 30_000 }, () => {
   test.each(['201', '404', '401', '500', 'fail'])(
     'only 403 passes: a %s answer fails (an outage is not "safe")',
     (status) => {
-      expect(run({ issue: status }).code).toBe(1);
+      expect(run({ label: status }).code).toBe(1);
     }
   );
 
   test('all three probes run even when the first fails', () => {
-    const r = run({ issue: '422' });
+    const r = run({ label: '422' });
     expect(r.argv.trim().split('\n')).toHaveLength(3);
   });
 
@@ -114,7 +114,7 @@ describe('assert-token-read-only.sh', { timeout: 30_000 }, () => {
   });
 
   test('the token goes to curl on stdin, never on the command line or in output', () => {
-    const r = run({ issue: '422' });
+    const r = run({ label: '422' });
     expect(r.stdin).toContain(FAKE_TOKEN);
     expect(r.argv).not.toContain(FAKE_TOKEN);
     expect(r.out).not.toContain(FAKE_TOKEN);
