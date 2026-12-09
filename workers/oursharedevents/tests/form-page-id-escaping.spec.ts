@@ -49,7 +49,7 @@ beforeAll(async () => {
     }
   }
   await tenv.DB.prepare(
-    "INSERT OR REPLACE INTO events (id, brand_id, title, slug, status, start_date) VALUES (?, 'brand_test', 'Forms escaping check', ?, 'active', '2026-06-01T20:00:00Z')"
+    "INSERT OR REPLACE INTO events (id, brand_id, title, slug, status, start_date) VALUES (?, 'brand_test', 'Forms escaping check', ?, 'active', '2099-06-01T20:00:00Z')"
   )
     .bind(KNOWN_EVENT_ID, KNOWN_EVENT_ID)
     .run();
