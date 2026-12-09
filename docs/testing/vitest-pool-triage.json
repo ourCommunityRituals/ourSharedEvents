@@ -737,6 +737,13 @@
       "testCount": 8
     },
     {
+      "file": "workers/oursharedevents/tests/calendar-menu-exclusive.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 3
+    },
+    {
       "file": "workers/oursharedevents/tests/campaign-events.spec.ts",
       "bucket": "workerd",
       "needsReview": false,
