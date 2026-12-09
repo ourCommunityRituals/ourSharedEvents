@@ -25,7 +25,7 @@ export const tl: Record<MessageKey, string> = {
   'language.label': 'Wika',
   'menu.label': 'Talaan',
   'choices.heading': 'Paano mo gustong sumali?',
-  'choices.registerNote': 'Hihingin ang pangalan at email mo.',
+  'choices.registerNote': 'Hihingin ang pangalan mo. Opsyonal ang email.',
   'linkOut.note': 'Sa sariling site ng host ang pagpapatala. Wala kaming kinukuha rito.',
   'choices.checkinLabel': 'Bilangin ako, walang pangalan',
   'choices.checkinNote': 'Binibilang, hindi pinapangalanan.',

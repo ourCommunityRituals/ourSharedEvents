@@ -25,7 +25,7 @@ export const zh_hant: Record<MessageKey, string> = {
   'language.label': '語言',
   'menu.label': '選單',
   'choices.heading': '你想怎麼參加？',
-  'choices.registerNote': '需要你的姓名和電子郵件。',
+  'choices.registerNote': '需要你的姓名。電子郵件選填。',
   'linkOut.note': '報名在主辦方自己的網站上進行。我們在這裡不收集任何資訊。',
   'choices.checkinLabel': '算我一個，匿名',
   'choices.checkinNote': '只計人數，不記名。',

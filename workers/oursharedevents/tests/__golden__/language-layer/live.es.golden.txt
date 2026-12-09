@@ -209,7 +209,7 @@
     </div>
     <div class="ose-choice">
       <a class="ose-choice-btn" data-testid="event-choice-register" href="/es/events/evt_golden/register" aria-describedby="choice-note-register">Inscribirse</a>
-      <p class="ose-choice-note" id="choice-note-register">Pide tu nombre y correo.</p>
+      <p class="ose-choice-note" id="choice-note-register">Pide tu nombre. El correo es opcional.</p>
     </div>
   </section>
 

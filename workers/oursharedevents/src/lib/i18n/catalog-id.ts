@@ -25,7 +25,7 @@ export const id: Record<MessageKey, string> = {
   'language.label': 'Bahasa',
   'menu.label': 'Daftar menu',
   'choices.heading': 'Bagaimana Anda ingin ikut?',
-  'choices.registerNote': 'Meminta nama dan email Anda.',
+  'choices.registerNote': 'Meminta nama Anda. E-mail bersifat opsional.',
   'linkOut.note':
     'Pendaftaran dilakukan di situs penyelenggara sendiri. Kami tidak mengumpulkan apa pun di sini.',
   'choices.checkinLabel': 'Hitung saya, tanpa nama',

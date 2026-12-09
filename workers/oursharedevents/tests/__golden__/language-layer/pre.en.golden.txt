@@ -208,7 +208,7 @@
     <section class="ose-choices" data-testid="event-choices" aria-label="How would you like to take part?">
     <div class="ose-choice">
       <a class="ose-choice-btn ose-choice-primary" data-testid="event-rsvp" href="/events/evt_golden/register" aria-describedby="choice-note-first">Register</a>
-      <p class="ose-choice-note" id="choice-note-first">Asks for your name and email.</p>
+      <p class="ose-choice-note" id="choice-note-first">Asks for your name. Email is optional.</p>
     </div>
     <div class="ose-choice">
       <a class="ose-choice-btn" data-testid="event-choice-checkin" href="/events/evt_golden/checkin">Count me in, anon</a>

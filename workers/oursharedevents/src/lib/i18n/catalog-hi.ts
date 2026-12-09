@@ -25,7 +25,7 @@ export const hi: Record<MessageKey, string> = {
   'language.label': 'भाषा',
   'menu.label': 'मेन्यू',
   'choices.heading': 'आप कैसे हिस्सा लेना चाहेंगे?',
-  'choices.registerNote': 'आपका नाम और ईमेल माँगा जाएगा।',
+  'choices.registerNote': 'आपका नाम माँगा जाएगा। ईमेल देना आपकी मर्ज़ी है।',
   'linkOut.note': 'नाम लिखवाना आयोजक की अपनी साइट पर होता है। हम यहाँ कुछ भी नहीं लेते।',
   'choices.checkinLabel': 'मुझे गिनें, बिना नाम',
   'choices.checkinNote': 'गिनती होती है, नाम कभी नहीं।',

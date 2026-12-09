@@ -25,7 +25,7 @@ export const ko: Record<MessageKey, string> = {
   'language.label': '언어',
   'menu.label': '메뉴',
   'choices.heading': '어떻게 참여할까요?',
-  'choices.registerNote': '이름과 이메일이 필요해요.',
+  'choices.registerNote': '이름이 필요해요. 이메일은 선택이에요.',
   'linkOut.note': '신청은 주최 측 사이트에서 해요. 여기서는 아무것도 받지 않아요.',
   'choices.checkinLabel': '익명으로 인원에 넣기',
   'choices.checkinNote': '숫자로만 세고, 이름은 남기지 않아요.',

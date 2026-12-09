@@ -25,7 +25,7 @@ export const pt: Record<MessageKey, string> = {
   'language.label': 'Idioma',
   'menu.label': 'Menu principal',
   'choices.heading': 'Como você quer participar?',
-  'choices.registerNote': 'Pede seu nome e e-mail.',
+  'choices.registerNote': 'Pede seu nome. O e-mail é opcional.',
   'linkOut.note': 'A inscrição é feita no site do organizador. Aqui não coletamos nada.',
   'choices.checkinLabel': 'Me conte, anônimo',
   'choices.checkinNote': 'Contado, nunca nomeado.',

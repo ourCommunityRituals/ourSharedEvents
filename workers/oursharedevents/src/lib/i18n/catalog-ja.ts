@@ -25,7 +25,7 @@ export const ja: Record<MessageKey, string> = {
   'language.label': '言語',
   'menu.label': 'メニュー',
   'choices.heading': 'どのように参加しますか？',
-  'choices.registerNote': 'お名前とメールアドレスが必要です。',
+  'choices.registerNote': 'お名前が必要です。メールアドレスは任意です。',
   'linkOut.note': '申し込みは主催者のサイトで行います。ここでは何も集めません。',
   'choices.checkinLabel': '匿名で数に入れる',
   'choices.checkinNote': '数えるだけ。名前は残りません。',

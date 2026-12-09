@@ -250,6 +250,7 @@ export const NODE_SPECS = [
   // OSE-2045 — the Subscribe menu beside it: same render seam, no runtime.
   'tests/subscribe-calendar-menu.spec.ts',
   'tests/calendar-menu-exclusive.spec.ts',
+  'tests/register-note-matches-form.spec.ts',
   // OSE-1760 — golden renders of the three phase pages in English and Spanish:
   // the language layer must change no byte. Pure over the exported renderers.
   'tests/language-layer-golden.spec.ts',
