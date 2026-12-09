@@ -36,6 +36,7 @@ import { isValidDeploymentId, isValidEventId, repairEventIdTypo } from '../lib/f
 import { fetchNextEventsAtVenue, type NextEventRow } from '../lib/next-at-venue';
 import { buildGoogleCalendarUrl } from '../lib/calendar-links';
 import { formatHumanDate } from '../lib/event-datetime';
+import { eventPhaseOf } from '../lib/event-enrich';
 import { BACK_BUTTON_CSS, renderBackButton } from '../lib/back-button';
 import {
   canonicalOrigin,
@@ -188,6 +189,7 @@ const FORM_CSS = `
   header { background: var(--surface); color: var(--text); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; text-align: center; }
   header h1 { overflow-wrap: anywhere; font-size: 1.1rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
   header h1 .ose-tagline { display: block; font-size: .75rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  header .event-meta { font-size: .95rem; margin: .25rem 0 0; overflow-wrap: anywhere; }
   header .event-name { font-size: 1.4rem; font-weight: 700; margin-top: .25rem; overflow-wrap: anywhere; }
   main { max-width: 480px; margin: 0 auto; padding: 1.5rem 1rem; }
   .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
@@ -755,8 +757,34 @@ export interface FormEventRow {
   end_date: string | null;
   starts_at: string | null;
   timezone: string | null;
+  /** The host's name as typed on the event (public; shown as "Hosted by"). */
+  who_host?: string | null;
   /** 1 when the event is a link-out listing (lib/event-settings.ts linkOutSql). */
   link_out?: number | null;
+}
+
+/** Any screen that is not check-in, survey or email renders the register form. */
+function isRegisterScreen(formType: string): boolean {
+  return !['checkin', 'survey', 'email', 'email-signup'].includes(formType);
+}
+
+/**
+ * When, where and who, under the event name on the register page, so a person
+ * knows what they are signing up for. Only what is known: nothing is invented,
+ * and the host's typed text shows as typed.
+ */
+function eventMetaBlock(row: FormEventRow, lang: Lang): string {
+  const when = formatHumanDate(row.start_date ?? row.starts_at, lang);
+  const place = [row.location, row.where_address].filter((v) => v && v.trim()).join(', ');
+  const host = row.who_host && row.who_host.trim() ? row.who_host.trim().slice(0, 120) : '';
+  const parts = [
+    when ? `<span data-testid="form-meta-when">${escapeHtml(when)}</span>` : '',
+    place ? `<span data-testid="form-meta-where">${isolateTyped(lang, escapeHtml(place))}</span>` : '',
+    host
+      ? `<span data-testid="form-meta-host">${fmt(lang, 'event.hostedBy', { host: isolateTyped(lang, escapeHtml(host)) })}</span>`
+      : '',
+  ].filter(Boolean);
+  return parts.length ? `<p class="event-meta" data-testid="form-event-meta">${parts.join(' · ')}</p>` : '';
 }
 
 function nextStepTemplate(inner: string): string {
@@ -834,7 +862,8 @@ function formPage(
   nonce = '',
   env?: FormPagesEnv,
   nextStep = '',
-  lang: Lang = DEFAULT_LANG
+  lang: Lang = DEFAULT_LANG,
+  metaHtml = ''
 ): string {
   let formHtml: string;
   switch (formType) {
@@ -900,7 +929,7 @@ function formPage(
     ${renderLanguageMenu({ lang, path: menuPath, nonce })}
     </div>
     <h1>OurSharedEvents<span class="ose-tagline" data-testid="brand-tagline">${msg(lang, 'brand.tagline')}</span></h1>
-    <div class="event-name" data-testid="form-event-name">${isolateTyped(lang, eventName)}</div>
+    <div class="event-name" data-testid="form-event-name">${isolateTyped(lang, eventName)}</div>${metaHtml ? `\n    ${metaHtml}` : ''}
   </header>
   <!-- OSE-222: sponsor logo strip — hidden by default. Populated on
        page load by formJsSponsor using the surface=public bundle.
@@ -998,7 +1027,7 @@ export async function handleFormPage(
     try {
       row = await env.DB.prepare(
         `SELECT id, brand_id, title, slug, status, description, location, where_address,
-                start_date, end_date, starts_at, timezone, ${linkOutSql()} AS link_out
+                start_date, end_date, starts_at, timezone, who_host, ${linkOutSql()} AS link_out
            FROM events WHERE id = ?`
       )
         .bind(eventId)
@@ -1023,6 +1052,18 @@ export async function handleFormPage(
         }
         if (typeof row.title === 'string' && row.title.length > 0) {
           canonicalTitle = row.title;
+        }
+        // An event that is over cannot be signed up for (owner 2026-12-09):
+        // the register screen sends the visitor to the event page instead.
+        // Check-in, survey and email keep their own rules.
+        if (isRegisterScreen(formType) && eventPhaseOf(row) === 'post_event') {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: `${url.origin}${withLangPrefix(pathLang ?? DEFAULT_LANG, eventPagePath(row.id, row.slug))}`,
+              'Cache-Control': 'no-store',
+            },
+          });
         }
         // Link-out listing (owner 2026-11-28): the host signs people up on its
         // own site, so no OurSharedEvents form exists for this event. A printed
@@ -1073,7 +1114,8 @@ export async function handleFormPage(
     nonce,
     env,
     nextStep,
-    lang
+    lang,
+    row && isRegisterScreen(formType) ? eventMetaBlock(row, lang) : ''
   );
   return new Response(html, {
     status: 200,

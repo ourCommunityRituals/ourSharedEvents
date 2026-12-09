@@ -211,7 +211,8 @@
       <p class="ose-choice-note" id="choice-note-first">Asks for your name. Email is optional.</p>
     </div>
     <div class="ose-choice">
-      <a class="ose-choice-btn" data-testid="event-choice-checkin" href="/events/evt_golden/checkin">Count me in, anon</a>
+      <a class="ose-choice-btn" data-testid="event-choice-checkin" href="/events/evt_golden/checkin" aria-describedby="choice-note-checkin">Count me in, anon</a>
+      <p class="ose-choice-note" id="choice-note-checkin">Counted, never named.</p>
     </div>
   </section>
 

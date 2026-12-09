@@ -10,6 +10,7 @@
   header { background: var(--surface); color: var(--text); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; text-align: center; }
   header h1 { overflow-wrap: anywhere; font-size: 1.1rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
   header h1 .ose-tagline { display: block; font-size: .75rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  header .event-meta { font-size: .95rem; margin: .25rem 0 0; overflow-wrap: anywhere; }
   header .event-name { font-size: 1.4rem; font-weight: 700; margin-top: .25rem; overflow-wrap: anywhere; }
   main { max-width: 480px; margin: 0 auto; padding: 1.5rem 1rem; }
   .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
@@ -145,6 +146,7 @@
     </div>
     <h1>OurSharedEvents<span class="ose-tagline" data-testid="brand-tagline">Eventos de tu comunidad</span></h1>
     <div class="event-name" data-testid="form-event-name">Danceventures in Toyland</div>
+    <p class="event-meta" data-testid="form-event-meta"><span data-testid="form-meta-when">sábado, 5 de diciembre de 2099</span> · <span data-testid="form-meta-where">Hilton Oak Lawn, 9333 S Cicero Ave</span></p>
   </header>
   <!-- OSE-222: sponsor logo strip — hidden by default. Populated on
        page load by formJsSponsor using the surface=public bundle.
@@ -353,7 +355,7 @@
       }
       document.querySelector('[data-testid="register-form"]').addEventListener('submit', handleRegister);
     </script><template id="form-next-step" data-testid="form-next-step"><div class="next-step" data-testid="register-next-step">
-      <a class="next-step-link" data-testid="register-next-calendar" href="/events/evt_form_golden/calendar.ics" download>Agregar al calendario</a><a class="next-step-link" data-testid="register-next-calendar-google" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Danceventures%20in%20Toyland&amp;dates=20261206T000000Z/20261206T010000Z&amp;details=https%3A%2F%2Ft.test%2Fevents%2Fevt_form_golden%2Fdanceventures-in-toyland&amp;location=Hilton%20Oak%20Lawn%2C%209333%20S%20Cicero%20Ave" target="_blank" rel="noopener noreferrer">Agregar a Google Calendar</a><a class="next-step-link" data-testid="register-next-event-page" href="/es/events/evt_form_golden/danceventures-in-toyland">Volver a la página del evento</a>
+      <a class="next-step-link" data-testid="register-next-calendar" href="/events/evt_form_golden/calendar.ics" download>Agregar al calendario</a><a class="next-step-link" data-testid="register-next-calendar-google" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Danceventures%20in%20Toyland&amp;dates=20991206T000000Z/20991206T010000Z&amp;details=https%3A%2F%2Ft.test%2Fevents%2Fevt_form_golden%2Fdanceventures-in-toyland&amp;location=Hilton%20Oak%20Lawn%2C%209333%20S%20Cicero%20Ave" target="_blank" rel="noopener noreferrer">Agregar a Google Calendar</a><a class="next-step-link" data-testid="register-next-event-page" href="/es/events/evt_form_golden/danceventures-in-toyland">Volver a la página del evento</a>
       <p data-testid="register-next-checkin">El día del evento, registra tu llegada con un toque.</p>
     </div></template>
   <nav class="ose-back" aria-label="Volver">

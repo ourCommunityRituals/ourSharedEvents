@@ -274,12 +274,14 @@ describe('less text on the event page (owner 2026-10-11): each choice says only 
     return html.match(new RegExp(`<p class="ose-choice-note" id="${id}">([^<]*)</p>`))?.[1] ?? null;
   };
 
-  test('before the event: Register says what it asks for; check-in carries no note', async () => {
+  test('before the event: Register says what it asks for; the anonymous choice says what it keeps private', async () => {
     await seed({ id: 'evt_less_pre' });
     const html = await page('/events/evt_less_pre');
     expect(noteOf(html, 'event-rsvp')).toBe('Asks for your name. Email is optional.');
-    // The label already says "anon", so a note would repeat it.
-    expect(noteOf(html, 'event-choice-checkin')).toBeNull();
+    // Owner 2026-12-09: "anon" is slang, so the anonymous choice says in plain
+    // words that it counts people and never names them (the one note both
+    // check-in choices share).
+    expect(noteOf(html, 'event-choice-checkin')).toBe('Counted, never named.');
     expect(html).not.toContain('Nothing to fill in');
     expect(html).not.toContain('Save a spot.');
   });

@@ -29,9 +29,9 @@ const EVENT = {
   description: null,
   location: 'Eagles Hall',
   where_address: null,
-  start_date: '2026-12-05',
+  start_date: '2099-12-05',
   end_date: null,
-  starts_at: '2026-12-06T00:00:00Z',
+  starts_at: '2099-12-06T00:00:00Z',
   timezone: 'America/Chicago',
 };
 
