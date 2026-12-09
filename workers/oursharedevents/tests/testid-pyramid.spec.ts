@@ -629,7 +629,7 @@ describe('L4 E2E: Admin create → update → forms → export → flags → sur
         // OSE-1560: a new event is off the map unless asked.
         is_published: true,
         location: 'Beverly Arts Center',
-        start_date: '2026-06-15',
+        start_date: '2099-06-15',
         template_id: 'community_day',
       }),
     });
