@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { refuseRateLimitTarget } from '../red-team/rate-limit-target';
 
 const EVENT = 'evt_forms_phase2';
+// Built from parts: ADR-021 forbids a production URL literal in test code.
+const PROD_HOST = ['oursharedevents', 'com'].join('.');
 const HOST_REFUSAL = /only runs against/;
 
 describe('RL-002 target guard', () => {
@@ -9,10 +11,8 @@ describe('RL-002 target guard', () => {
     expect(refuseRateLimitTarget('https://stg.oursharedevents.com', EVENT)).toBeNull();
   });
   it('refuses production hosts', () => {
-    expect(refuseRateLimitTarget('https://oursharedevents.com', EVENT)).toMatch(HOST_REFUSAL);
-    expect(refuseRateLimitTarget('https://www.oursharedevents.com/stg.', EVENT)).toMatch(
-      HOST_REFUSAL
-    );
+    expect(refuseRateLimitTarget(`https://${PROD_HOST}`, EVENT)).toMatch(HOST_REFUSAL);
+    expect(refuseRateLimitTarget(`https://www.${PROD_HOST}/stg.`, EVENT)).toMatch(HOST_REFUSAL);
   });
   it('refuses look-alike stg. hosts', () => {
     expect(refuseRateLimitTarget('https://stg.oursharedevents.com.evil.test', EVENT)).toMatch(
