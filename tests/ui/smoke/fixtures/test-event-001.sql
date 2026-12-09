@@ -61,7 +61,7 @@ INSERT INTO events (
   'America/Chicago',
   'synthetic'
 )
-ON CONFLICT(id) DO UPDATE SET data_class = 'synthetic', start_date = '2099-05-01', end_date = '2099-05-01';
+ON CONFLICT(id) DO UPDATE SET data_class = 'synthetic';
 
 -- Its short code (OSE-1684), so the staging short-code journey has one to open.
 -- Staging already has W8RH3K; a fresh database gets it here. OR IGNORE: an event
