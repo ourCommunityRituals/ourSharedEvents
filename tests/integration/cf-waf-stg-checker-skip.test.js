@@ -157,3 +157,58 @@ describe('the script', () => {
     expect(r.calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
   });
 });
+
+describe('the live probe runner (stg-checker-probe.mjs)', () => {
+  let P;
+  beforeAll(async () => {
+    P = await import('../../scripts/ci/stg-checker-probe.mjs');
+  });
+  // A fake edge that behaves as the rule intends.
+  function edge(token, calls) {
+    return async (url, init = {}) => {
+      const u = new URL(url);
+      calls.push({ host: u.host, method: init.method, redirect: init.redirect });
+      const sent = init.headers?.['x-ocr-checker'];
+      const skip = sent === token && init.method === 'GET' && S.pathCovered(u.pathname);
+      return {
+        status: skip ? 200 : 403,
+        headers: { get: (h) => (skip || h !== 'cf-mitigated' ? null : 'challenge') },
+      };
+    };
+  }
+  it('passes against a correct edge, sends only to stg, never follows redirects', async () => {
+    const calls = [];
+    const lines = [];
+    const code = await P.probe({
+      env: { OCR_CHECKER_EDGE_TOKEN: TOKEN },
+      fetchFn: edge(TOKEN, calls),
+      log: (l) => lines.push(l),
+    });
+    expect(code).toBe(0);
+    expect(
+      calls.every((c) => c.host === 'stg.oursharedevents.com' && c.redirect === 'manual')
+    ).toBe(true);
+    expect(lines.join('\n')).not.toContain(TOKEN);
+  });
+  it('fails (born red) when a trap path is let through', async () => {
+    const lines = [];
+    const leaky = async (url, init = {}) => ({
+      status: 200,
+      headers: { get: () => null },
+      init,
+      url,
+    });
+    const code = await P.probe({
+      env: { OCR_CHECKER_EDGE_TOKEN: TOKEN },
+      fetchFn: leaky,
+      log: (l) => lines.push(l),
+    });
+    expect(code).toBe(1);
+    expect(lines.some((l) => l.startsWith('FAIL'))).toBe(true);
+  });
+  it('probe list includes the semicolon trick and the mixed-case prefix', () => {
+    const paths = S.probeCases().map((c) => c.path);
+    expect(paths).toContain('/events/x;/../admin');
+    expect(paths).toContain('/Events/x');
+  });
+});

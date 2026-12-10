@@ -144,6 +144,8 @@ export function probeCases() {
     '/events/%2E%2E/admin',
     '/events/..%2fadmin',
     '/r//admin',
+    '/events/x;/../admin',
+    '/Events/x',
   ];
   return [
     ...covered.map((path) => ({ path, method: 'GET', header: 'right', challenged: false })),
