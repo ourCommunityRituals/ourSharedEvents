@@ -25,6 +25,10 @@ const KEY_RE = /^[a-z0-9][a-z0-9-]{0,48}$/;
 const EXEMPT = {
   // Private by design: a red security run is reported through the private red-runs
   // status with a named owner, never as a public issue.
+  // Report only, contents:read and no write permission by design (tools/knip guard test);
+  // an announce job would need issues: write. A broken run shows red in Actions and the
+  // Friday dead-code maintenance run reports "NOT RUN" when the artifact is missing.
+  'dead-code-report.yml': 'report only: no write permission by design',
   'advanced-security-scan.yml': 'security: private red-runs status',
   'branch-protection-drift.yml': 'security: private red-runs status',
   'codeql.yml': 'security: private red-runs status',

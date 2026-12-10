@@ -53,6 +53,9 @@ export default {
     },
     'workers/oursharedevents': {
       entry: testsAndConfigs,
+      // Its vitest configs import the worker's own packages, which this job does not install
+      // (installing them needs the pinned hub). The test files are listed as entries above instead.
+      vitest: false,
       ignore: [
         // The one sanctioned AI seam: dormant on purpose, CODEOWNERS-locked (ADR-014).
         'src/lib/ai-sanitization.ts',
