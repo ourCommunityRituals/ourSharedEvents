@@ -47,10 +47,14 @@ describe('renderCodeBox', () => {
     expect(Number(input.getAttribute('maxlength'))).toBeGreaterThanOrEqual(6);
   });
 
-  it('keeps the field and button at 48 px and 16 px text', () => {
+  it('carries no stylesheet of its own: only the hub classes (design check)', () => {
     const html = renderCodeBox('en');
-    expect(html).toMatch(/min-height:\s*48px/);
-    expect(html).toMatch(/font-size:\s*1(\.\d+)?rem/);
+    expect(html).not.toContain('<style');
+    expect(html).not.toMatch(/style="/);
+    const d = dom(html);
+    expect(d.querySelector('input[name="code"]')!.className).toContain('input');
+    expect(d.querySelector('button')!.className).toContain('btn btn-primary');
+    expect(d.querySelector('.form-hint')).not.toBeNull();
   });
 
   it('goes to the list in the page language', () => {
