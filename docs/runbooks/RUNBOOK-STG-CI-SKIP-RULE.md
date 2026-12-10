@@ -11,9 +11,11 @@ From GitHub runners, the edge answers stg reads of `/s/<code>` and `/events/<id>
 - the host `stg.oursharedevents.com`;
 - a read (`GET` or `HEAD`);
 - the `X-OCR-CI` header equal to the CI token;
-- a path CI reads: `/`, `/events`, `/events/…`, `/brands/…`, `/q/…`, `/s/…`, `/api/v2/uploads/…`.
+- a path CI reads: `/`, `/events`, `/events/…`, `/brands/…`, `/q/…`, `/s/…`, `/api/v2/uploads/…`, and the short-code addresses `/e/…`, `/p/…`, `/tv/…`, `/r/…`, `/c/…`.
 
 `/brands/…` was added on 2026-11-13 for the brand calendar feed (`/brands/<brand>/calendar.ics`, OSE-2022). A rule applied before that date does not cover it: run the script again (dry run, then `--apply`). It updates its own rule in place.
+
+The short-code addresses (`/e/`, `/p/`, `/tv/`, `/r/`, `/c/`) were added on 2026-12-10: the T4e short-code journey got `cf-mitigated=challenge` on `/r/<code>` (T4 run 48543256184). A rule applied before that date does not cover them: run the script again, then dispatch "stg edge probe".
 
 A request without the token is challenged as before. The rule sits first, so it covers the rules after it.
 
