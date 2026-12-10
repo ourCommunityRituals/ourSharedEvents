@@ -53,6 +53,10 @@ describe('calendar edge rule workflow', () => {
     expect(text).not.toMatch(/ADMIN_KEY|wrangler|CLOUDFLARE_API_TOKEN_OSE|X_OCR_INTERNAL/);
   });
 
+  test('the job runs in the stg-edge environment, where the WAF token and the approval live', () => {
+    expect(wf.jobs.rule.environment).toBe('stg-edge');
+  });
+
   test('the confirm check runs first, before the checkout and before any secret', () => {
     expect(steps[0].name).toBe('Check the request');
   });
