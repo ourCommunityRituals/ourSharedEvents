@@ -8,7 +8,8 @@ gate: stop
 cumulative_score: 0
 system_score: 0
 unresolved: { regulatory: 0, security_critical: 1, critical: 3, high: 6, medium: 29, low: 11 }
-subject_sha: '11ccbc75384cf04f53438f36c45967b51a927b58'
+pr: 1779
+subject_sha: '11ccbc75384cf04f53438f36c45967b51a927b58' # pragma: allowlist secret (a git commit id, not a secret)
 ---
 
 # CCR: twelve-factor gates in OSE CI/CD (2026-12-10)
