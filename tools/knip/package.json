@@ -1,0 +1,9 @@
+{
+  "name": "ose-dead-code-report",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Report-only dead-code finder (knip). Exact pin; bumps are reviewed PRs, never automatic.",
+  "dependencies": {
+    "knip": "6.48.0"
+  }
+}

@@ -1,0 +1,66 @@
+# Dead-code report (knip). REPORT ONLY.
+#
+# Finds unused files, exports and dependencies and writes them to the job
+# summary and a short-lived artifact. It never fixes, deletes, commits, pushes
+# or opens a PR; a delete is a separate human-reviewed PR with tests.
+# Locked down on purpose (owner-approved with conditions): contents:read only,
+# no secrets, no environment, no hub or deploy tokens, actions pinned by SHA,
+# knip pinned exactly in tools/knip/ and installed without install scripts.
+# The Friday dead-code maintenance agent reads the artifact. Trial on this repo only.
+# Guard: tests/integration/knip-report-only.test.js. Config owner: .github/CODEOWNERS.
+
+name: Dead-code report
+
+on:
+  schedule:
+    # Friday 07:30 UTC (1:30 AM CST), before the 3:52 AM CT maintenance run
+    - cron: '30 7 * * 5'
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'tools/knip/**'
+      - '.github/workflows/dead-code-report.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  dead-code-report:
+    name: 'Dead-code report (knip, report only)'
+    # Never on a fork PR: scheduled, manual and same-repo PR runs only.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      # knip loads the repo's tool configs, so the repo's own packages must be present.
+      # Install scripts stay off everywhere.
+      - name: Install repo packages (no scripts)
+        run: npm ci --ignore-scripts
+      - name: Install worker packages (no scripts)
+        run: npm ci --ignore-scripts
+        working-directory: workers/oursharedevents
+      - name: Install knip from its lockfile (no scripts)
+        run: npm ci --ignore-scripts
+        working-directory: tools/knip
+      - name: Run the report
+        run: node tools/knip/run-report.mjs knip-report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dead-code-report
+          path: knip-report/
+          retention-days: 14
