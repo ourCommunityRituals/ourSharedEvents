@@ -456,4 +456,58 @@ describe('a guessed code of a draft opens nothing about it (2026-10-10)', () => 
       }
     }
   });
+
+  // Older and disabled users (10 Dec 2026): the page that says "type them again"
+  // must have somewhere to type, and /events takes a code too.
+  describe('the code box', () => {
+    test('the wrong-code page has a code box that goes to /events', async () => {
+      const res = await SELF.fetch(`${ORIGIN}/e/ZZZZZZ`);
+      expect(res.status).toBe(404);
+      const html = await res.text();
+      expect(html).toContain('data-testid="code-box"');
+      expect(html).toContain('action="/events"');
+      expect(html).toContain('name="code"');
+    });
+
+    test('in another language the box and its action follow the path', async () => {
+      const res = await SELF.fetch(`${ORIGIN}/es/e/ZZZZZZ`);
+      expect(res.status).toBe(404);
+      expect(await res.text()).toContain('action="/es/events"');
+    });
+
+    test('the events list has a code box', async () => {
+      const res = await SELF.fetch(`${ORIGIN}/events`);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain('data-testid="code-box"');
+    });
+
+    test('/events?code= forwards what was typed to /e/<code>, spaces and all', async () => {
+      const res = await SELF.fetch(`${ORIGIN}/events?code=abc%20234`, { redirect: 'manual' });
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe('/e/abc%20234');
+    });
+
+    test('/es/events?code= forwards to /es/e/<code>', async () => {
+      const res = await SELF.fetch(`${ORIGIN}/es/events?code=ABC234`, { redirect: 'manual' });
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe('/es/e/ABC234');
+    });
+
+    test('an empty code just shows the list', async () => {
+      const res = await SELF.fetch(`${ORIGIN}/events?code=`, { redirect: 'manual' });
+      expect(res.status).toBe(200);
+    });
+
+    test('a long or odd code is cut and encoded, never put in the address raw', async () => {
+      const res = await SELF.fetch(
+        `${ORIGIN}/events?code=${encodeURIComponent('x'.repeat(100) + '/../admin')}`,
+        { redirect: 'manual' }
+      );
+      expect(res.status).toBe(302);
+      const loc = res.headers.get('location')!;
+      expect(loc.startsWith('/e/')).toBe(true);
+      expect(loc.slice(3)).not.toContain('/');
+      expect(loc.length).toBeLessThan(60);
+    });
+  });
 });

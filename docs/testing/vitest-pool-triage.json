@@ -1255,11 +1255,18 @@
       "testCount": 8
     },
     {
+      "file": "workers/oursharedevents/tests/event-code-box.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 6
+    },
+    {
       "file": "workers/oursharedevents/tests/event-code.spec.ts",
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 24
+      "testCount": 31
     },
     {
       "file": "workers/oursharedevents/tests/event-countdown-page.spec.ts",

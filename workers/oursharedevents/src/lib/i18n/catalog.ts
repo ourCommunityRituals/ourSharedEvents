@@ -229,6 +229,10 @@ const en = {
   // or taken-down event, so a probe cannot tell them apart. `{title}` and `{n}` are slots.
   'err.status': 'Error {n}',
   'err.cta.browse': 'Browse upcoming events',
+  'code.label': 'Event code',
+  'code.hint':
+    'Six letters and numbers, from a poster or a message. Capital or small letters both work.',
+  'code.go': 'Open event',
   'err.notFound.title': "We couldn't find that event",
   'err.notFound.body':
     "This event isn't open to the public. It may not be published yet, or it may have been taken down. See what's coming up next.",
@@ -819,6 +823,9 @@ const es: Record<MessageKey, string> = {
   'limit.again': 'Volver a intentarlo',
   'err.status': 'Error {n}',
   'err.cta.browse': 'Ver próximos eventos',
+  'code.label': 'Código del evento',
+  'code.hint': 'Seis letras y números, de un cartel o un mensaje. Sirven mayúsculas o minúsculas.',
+  'code.go': 'Abrir evento',
   'err.notFound.title': 'No encontramos ese evento',
   'err.notFound.body':
     'Este evento no está abierto al público. Puede que aún no se haya publicado o que se haya retirado. Mira lo que viene.',

@@ -8,6 +8,7 @@
  *   Replace the embedded strings with a fetch() call to Firebase Hosting URL.
  */
 
+import { CODE_BOX_MAX } from '../lib/event-code-box';
 import { partnerOnSql, renderPartnerLine, type PartnerOnShow } from '../lib/event-partners';
 import { ICON_SLIDER_SCRIPT, renderIconSlider } from '../lib/category-slider.js';
 import { BUSINESS_KINDS, BUSINESS_KIND_ICONS } from '../lib/business-kinds.js';
@@ -301,7 +302,7 @@ export function renderErrorPage(
   // it drops the "Error 4xx" label and may carry a short list of what is next.
   // OSE-1986: `lang` writes the page's language and direction and puts the
   // footer in that language. The caller passes text already in it.
-  opts: { label?: string | null; extraHtml?: string; lang?: Lang } = {}
+  opts: { label?: string | null; extraHtml?: string; beforeCtaHtml?: string; lang?: Lang } = {}
 ): Response {
   const lang = opts.lang ?? DEFAULT_LANG;
   const esc = (s: string) =>
@@ -349,6 +350,7 @@ export function renderErrorPage(
     ${statusLine}
     <h1 class="error-title" data-testid="error-title">${safeTitle}</h1>
     <p class="error-body" data-testid="error-body">${safeBody}</p>
+    ${opts.beforeCtaHtml ?? ''}
     <a class="error-cta" data-testid="error-cta" href="${safeCtaHref}">${safeCtaLabel}</a>
     ${opts.extraHtml ?? ''}
   </main>
@@ -425,6 +427,21 @@ export async function handlePublicPage(
   pathLang?: Lang
 ): Promise<Response> {
   const lang = pathLang ?? (request ? preferredLang(request) : DEFAULT_LANG);
+  // The code box (lib/event-code-box) sends `?code=`. It only forwards to the
+  // short address, where the per-caller guess limit and the one 404 page apply;
+  // what was typed is cut and encoded, never put into the address raw.
+  if (request) {
+    const typed = new URL(request.url).searchParams.get('code')?.trim().slice(0, CODE_BOX_MAX);
+    if (typed) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: withLangPrefix(lang, `/e/${encodeURIComponent(typed)}`),
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+  }
   // Attendee discovery (lib/event-discovery): `?when=` (allowlisted) and `?q=`
   // (capped, escaped once) are parsed from the request and applied over the
   // already brand-scoped / active / published projection — never in SQL. The

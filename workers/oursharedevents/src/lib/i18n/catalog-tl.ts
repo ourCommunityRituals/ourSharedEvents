@@ -178,6 +178,10 @@ export const tl: Record<MessageKey, string> = {
   'limit.again': 'Subukan ulit',
   'err.status': 'Mali {n}',
   'err.cta.browse': 'Tingnan ang mga paparating na kaganapan',
+  'code.label': 'Code ng kaganapan',
+  'code.hint':
+    'Anim na letra at numero mula sa poster o mensahe. Puwede ang malaki o maliit na titik.',
+  'code.go': 'Buksan ang kaganapan',
   'err.notFound.title': 'Hindi namin nakita ang kaganapan na iyon',
   'err.notFound.body':
     'Hindi bukas sa publiko ang kaganapan na ito. Baka hindi pa ito nailalathala, o tinanggal na. Tingnan kung ano ang susunod.',

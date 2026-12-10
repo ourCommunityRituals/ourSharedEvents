@@ -178,6 +178,9 @@ export const id: Record<MessageKey, string> = {
   'limit.again': 'Coba lagi',
   'err.status': 'Galat {n}',
   'err.cta.browse': 'Jelajahi acara mendatang',
+  'code.label': 'Kode acara',
+  'code.hint': 'Enam huruf dan angka dari poster atau pesan. Huruf besar atau kecil sama saja.',
+  'code.go': 'Buka acara',
   'err.notFound.title': 'Kami tidak menemukan acara itu',
   'err.notFound.body':
     'Acara ini tidak terbuka untuk umum. Mungkin belum diterbitkan, atau sudah diturunkan. Lihat yang akan datang.',

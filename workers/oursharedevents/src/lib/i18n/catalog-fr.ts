@@ -179,6 +179,10 @@ export const fr: Record<MessageKey, string> = {
   'limit.again': 'Réessayer',
   'err.status': 'Erreur {n}',
   'err.cta.browse': 'Voir les événements à venir',
+  'code.label': "Code de l'événement",
+  'code.hint':
+    "Six lettres et chiffres, d'une affiche ou d'un message. Majuscules ou minuscules, au choix.",
+  'code.go': "Ouvrir l'événement",
   'err.notFound.title': 'Nous n’avons pas trouvé cet événement',
   'err.notFound.body':
     'Cet événement n’est pas public. Il n’est peut-être pas encore publié, ou il a été retiré. Voyez ce qui arrive ensuite.',
