@@ -22,6 +22,12 @@ export async function probe({ env, fetchFn, log = console.log }) {
     log('Need OCR_CHECKER_EDGE_TOKEN in the environment.');
     return 2;
   }
+  // The checker reads the same secret under another name (OCR_CHECKER_TOKEN). If both are set
+  // and differ, stop: the rule would be applied with one value and the checker would send another.
+  if (env.OCR_CHECKER_TOKEN !== undefined && env.OCR_CHECKER_TOKEN !== token) {
+    log('FAIL OCR_CHECKER_TOKEN and OCR_CHECKER_EDGE_TOKEN differ; set both from one value.');
+    return 1;
+  }
   let failed = 0;
   for (const c of probeCases()) {
     const headers = {};
