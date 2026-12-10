@@ -17,6 +17,10 @@
 import { test, expect } from '@playwright/test';
 
 const EVENT = process.env.SMOKE_EVENT_CODES || 'test-event-001';
+// test-event-001 has ended, so its sign-up link lands on the event page (a past
+// event cannot be registered for, owner 2026-12-09). The sign-up hop is walked
+// on the upcoming event, which is open (fixtures/test-event-001.sql seeds both).
+const UPCOMING = process.env.SMOKE_EVENT_UPCOMING || 'test-event-upcoming';
 // The code alphabet: A–Z and 2–9 without 0, O, 1, I, L (lib/event-code.ts).
 const CODE_IN_SHARE_LINK = /\/e\/([A-HJKMNP-Z2-9]{6})(?![A-Za-z0-9])/;
 
@@ -57,9 +61,10 @@ test.describe('Journey: short codes reach their page on staging', () => {
       showsTitle: false,
     },
     {
+      // The ended event: its sign-up code opens the event page, not a form.
       prefix: 'r',
-      lands: new RegExp(`^/events/${EVENT}/register$`),
-      what: 'sign-up form',
+      lands: new RegExp(`^/events/${EVENT}(/[a-z0-9-]+)?$`),
+      what: 'event page (an ended event has no sign-up form)',
       showsTitle: true,
     },
     {
@@ -84,6 +89,21 @@ test.describe('Journey: short codes reach their page on staging', () => {
       }
     });
   }
+
+  test('/r/<code> of an upcoming event opens its sign-up form', async ({ page }) => {
+    const ev = await page.goto(`/events/${UPCOMING}`, { waitUntil: 'domcontentloaded' });
+    expect(ev?.status(), 'the upcoming event page opens').toBe(200);
+    const upTitle = ((await page.locator('h1').first().textContent()) || '').trim();
+    expect(upTitle, 'the upcoming event page names the event').not.toBe('');
+    const m = CODE_IN_SHARE_LINK.exec(await page.content());
+    expect(m, 'the upcoming event Share link carries /e/<code>').not.toBeNull();
+    const res = await page.goto(`/r/${m![1]}`, { waitUntil: 'domcontentloaded' });
+    expect(res?.status(), '/r/<code> ends on a page that opens').toBe(200);
+    expect(new URL(page.url()).pathname).toBe(`/events/${UPCOMING}/register`);
+    await expect(page.getByText(upTitle, { exact: false }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+  });
 
   test('a code typed in lower case and with a space still opens the event', async ({ page }) => {
     const typed = `${code.slice(0, 3).toLowerCase()}%20${code.slice(3).toLowerCase()}`;

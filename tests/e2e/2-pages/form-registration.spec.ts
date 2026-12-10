@@ -10,7 +10,8 @@
 import { test, expect } from '@playwright/test';
 
 const BASE_URL = process.env.BASE_URL || 'https://stg.oursharedevents.com';
-const TEST_EVENT_ID = process.env.TEST_EVENT_ID || 'test-event-001';
+// A past event's register page redirects (owner 2026-12-09), so this targets the upcoming one.
+const TEST_EVENT_ID = process.env.TEST_EVENT_ID || 'test-event-upcoming';
 const FORM_URL = `${BASE_URL}/forms/${TEST_EVENT_ID}?type=register`;
 
 test.describe('Registration Form - Page Structure', () => {

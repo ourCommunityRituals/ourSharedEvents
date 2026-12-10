@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 
 const TEST_EVENT_ID = process.env.TEST_EVENT_ID || 'test-event-001';
+// A past event's register page redirects (owner 2026-12-09): register requests target the upcoming event.
+const REGISTER_EVENT_ID = process.env.REGISTER_EVENT_ID || 'test-event-upcoming';
 
 test.describe('Form Validation', () => {
   test.describe('Registration Form Validation', () => {
     test('should not submit with empty name field', async ({ page }) => {
-      await page.goto(`/forms/${TEST_EVENT_ID}?type=register`);
+      await page.goto(`/forms/${REGISTER_EVENT_ID}?type=register`);
       await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
 
       const submitButton = page
@@ -18,7 +20,7 @@ test.describe('Form Validation', () => {
     });
 
     test('should keep the form visible after attempting empty submission', async ({ page }) => {
-      await page.goto(`/forms/${TEST_EVENT_ID}?type=register`);
+      await page.goto(`/forms/${REGISTER_EVENT_ID}?type=register`);
       await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
 
       const submitButton = page
@@ -31,7 +33,7 @@ test.describe('Form Validation', () => {
     });
 
     test('should have maxlength=200 on name input', async ({ page }) => {
-      await page.goto(`/forms/${TEST_EVENT_ID}?type=register`);
+      await page.goto(`/forms/${REGISTER_EVENT_ID}?type=register`);
       await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
 
       const nameInput = page.locator('[data-testid="register-name-input"]').first();
@@ -40,7 +42,7 @@ test.describe('Form Validation', () => {
     });
 
     test('should enforce required attribute on name input', async ({ page }) => {
-      await page.goto(`/forms/${TEST_EVENT_ID}?type=register`);
+      await page.goto(`/forms/${REGISTER_EVENT_ID}?type=register`);
       await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
 
       const nameInput = page.locator('[data-testid="register-name-input"]').first();
@@ -206,7 +208,7 @@ test.describe('Form Validation', () => {
         }
       });
 
-      await page.goto(`/forms/${TEST_EVENT_ID}?type=register`);
+      await page.goto(`/forms/${REGISTER_EVENT_ID}?type=register`);
       await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
 
       const nameInput = page.locator('[data-testid="register-name-input"]').first();
