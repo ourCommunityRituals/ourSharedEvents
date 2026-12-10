@@ -2263,6 +2263,9 @@ jobs:
           # /forms /sponsor /map /display) makes the collection hook fail any answer
           # that carries `cf-mitigated`, and the requests accept 200 only.
           PAGES_EDGE_STRICT: ${{ vars.PAGES_EDGE_STRICT }}
+          # A refused connection (nothing sent) is retried once, per request; any answer, a
+          # reset and a second refusal still fail. scripts/ci/bru-connect-retry.cjs.
+          NODE_OPTIONS: --require=${{ github.workspace }}/scripts/ci/bru-connect-retry.cjs
         run: |
           npx bru run . -r --env ose-staging \
             --env-var "ocrCiEdgeToken=$OCR_CI_EDGE_TOKEN" \
