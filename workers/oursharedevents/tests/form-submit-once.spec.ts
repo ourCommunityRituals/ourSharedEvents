@@ -167,7 +167,8 @@ describe('OSE-1736 a check-in is sent once per phone', () => {
     await p.settle();
     expect(btn.hasAttribute('aria-busy')).toBe(false);
     expect(btn.textContent).toBe('Checked in');
-    expect(btn.style.opacity).toBe('0.5');
+    // Full contrast once spent (owner, 2026-12-10): the label says why, not a fade.
+    expect(btn.style.opacity).toBe('1');
   });
 
   test('the status line is a live region, so the confirmation is announced', async () => {

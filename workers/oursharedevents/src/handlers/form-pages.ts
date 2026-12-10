@@ -188,15 +188,15 @@ const FORM_CSS = `
   body { line-height: 1.4; }
   header { background: var(--surface); color: var(--text); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; text-align: center; }
   header h1 { overflow-wrap: anywhere; font-size: 1.1rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
-  header h1 .ose-tagline { display: block; font-size: .75rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  header h1 .ose-tagline { display: block; font-size: .875rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
   header .event-meta { font-size: .95rem; margin: .25rem 0 0; overflow-wrap: anywhere; }
   header .event-name { font-size: 1.4rem; font-weight: 700; margin-top: .25rem; overflow-wrap: anywhere; }
   main { max-width: 480px; margin: 0 auto; padding: 1.5rem 1rem; }
   .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
   .form-card h2 { font-size: 1.15rem; font-weight: 600; margin-bottom: 1rem; color: var(--text); }
-  .form-intro { color: var(--text-muted); font-size: .9rem; margin-bottom: 1rem; }
-  .field-note { color: var(--text-muted); font-size: .85rem; margin: -.25rem 0 .4rem; }
-  label { display: block; font-size: .85rem; font-weight: 500; color: var(--text); margin-bottom: .25rem; }
+  .form-intro { color: var(--text-muted); font-size: 1rem; margin-bottom: 1rem; }
+  .field-note { color: var(--text-muted); font-size: 1rem; margin: -.25rem 0 .4rem; }
+  label { display: block; font-size: 1rem; font-weight: 500; color: var(--text); margin-bottom: .25rem; }
   /* Walkthrough 2026-09-03: inputs measured 42px at 390px — under the 44px floor
      (OCR_STANDARD_mobileWorkability #2). min-height holds the floor regardless of font metrics.
      16px text stops iOS zooming on focus; the edge is --border-strong (WCAG 1.4.11). */
@@ -212,9 +212,9 @@ const FORM_CSS = `
   .success { text-align: center; padding: 2rem 1rem; }
   .success .icon { font-size: 3rem; margin-bottom: .5rem; }
   .success h2 { color: var(--success); font-size: 1.2rem; }
-  .success p { color: var(--text-muted); font-size: .9rem; margin-top: .5rem; }
-  .error-msg { color: var(--error); font-size: .85rem; margin-bottom: .5rem; display: none; }
-  .privacy-notice { font-size: .85rem; color: var(--text-muted); margin-top: .75rem; line-height: 1.5; }
+  .success p { color: var(--text-muted); font-size: 1rem; margin-top: .5rem; }
+  .error-msg { color: var(--error); font-size: 1rem; margin-bottom: .5rem; display: none; }
+  .privacy-notice { font-size: 1rem; color: var(--text-muted); margin-top: .75rem; line-height: 1.5; }
   .privacy-summary { margin-bottom: .25rem; color: var(--text); font-weight: 600; }
   .privacy-details summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); cursor: pointer; font-weight: 600; }
   .privacy-details p { margin-top: .25rem; }
@@ -232,7 +232,7 @@ const FORM_CSS = `
   .rating-row button.selected { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .checkin-tap { text-align: center; padding: 3rem 1rem; }
   .checkin-tap button { font-size: 1.35rem; line-height: 1.2; padding: 1.25rem; overflow-wrap: break-word; hyphens: auto; border-radius: 50%; width: 200px; height: 200px; margin: 1rem auto; display: block; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 0.1s, opacity 0.1s; user-select: none; }
-  .walk-in-row { color: var(--text-muted); font-size: .9rem; }
+  .walk-in-row { color: var(--text-muted); font-size: 1rem; }
   .checkin-tap .walk-in-btn { width: auto; height: auto; min-height: 44px; margin: .5rem auto 0; padding: .6rem 1.1rem; border-radius: 8px; font-size: 1rem; background: var(--surface); color: var(--text); border: 1.5px solid var(--border-strong); }
   .checkin-tap .count { font-size: 2rem; font-weight: 700; color: var(--text); margin-top: 1rem; }
   /* OSE-222: sponsor logo strip in form header. Renders hidden by
@@ -241,27 +241,27 @@ const FORM_CSS = `
      load — silently no-ops on fetch failure. */
   .form-sponsor-strip { display: none; padding: 0.5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
   .form-sponsor-strip.has-sponsors { display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap; }
-  .form-sponsor-strip .strip-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; }
+  .form-sponsor-strip .strip-label { font-size: 0.875rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; }
   .form-sponsor-strip .sponsor-item { display: inline-flex; align-items: center; gap: 0.35rem; }
   .form-sponsor-strip img { height: 24px; width: auto; max-width: 80px; object-fit: contain; }
-  .form-sponsor-strip .sponsor-name { font-size: 0.8rem; color: var(--text); }
+  .form-sponsor-strip .sponsor-name { font-size: 0.875rem; color: var(--text); }
   /* OSE-223: sponsor acknowledgment on form success state. Renders
      inside .success block below the "you can close this page" line.
      Uses the same fetched sponsor bundle (cached on page load by
      the strip loader) — no second fetch. */
   .form-sponsor-thanks { margin-top: 1.25rem; padding: 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; text-align: center; }
-  .form-sponsor-thanks .thanks-label { display: block; font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; margin-bottom: 0.5rem; }
+  .form-sponsor-thanks .thanks-label { display: block; font-size: 0.875rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; margin-bottom: 0.5rem; }
   .form-sponsor-thanks .sponsor-row { display: inline-flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
   .form-sponsor-thanks .sponsor-item { display: inline-flex; align-items: center; gap: 0.4rem; }
   .form-sponsor-thanks img { height: 32px; width: auto; max-width: 120px; object-fit: contain; }
-  .form-sponsor-thanks .sponsor-name { font-size: 0.85rem; color: var(--text); font-weight: 500; }
+  .form-sponsor-thanks .sponsor-name { font-size: 0.875rem; color: var(--text); font-weight: 500; }
   /* F5.3: the next step under a confirmation (register: calendar, event page,
      check-in line; email signup: next at this venue). 44px rows, tokens only. */
   .next-step { margin-top: 1.25rem; text-align: left; }
-  .next-step h3 { font-size: .85rem; font-weight: 600; color: var(--text-muted); }
+  .next-step h3 { font-size: 1rem; font-weight: 600; color: var(--text-muted); }
   .next-step ul { list-style: none; margin: 0; padding: 0; }
   .next-step-link { display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 44px; padding: .4rem 0; color: var(--accent); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--border); }
-  .next-step-when { font-size: .8rem; font-weight: 400; color: var(--text-muted); white-space: nowrap; }
+  .next-step-when { font-size: .875rem; font-weight: 400; color: var(--text-muted); white-space: nowrap; }
   /* OSE-1850 / OSE-1943: the Language menu at the start of the header (the left
      in a left-to-right page, the right in Arabic), and the note that the privacy
      text is in English. Logical properties only. */
@@ -596,8 +596,9 @@ function checkinForm(
           // check-in and shows no tally.
           checkedIn = true;
           document.getElementById('count').textContent = ${js(lang, 'form.checkin.done')};
-          // Both buttons read as spent, not just inert: dimmed, the label says
-          // why, and a plain cursor. The status line above is a live region, so
+          // Both buttons read as spent, not just inert: the label says why and
+          // the cursor is plain. They stay at full contrast (WCAG 1.4.3); a
+          // faded button read as broken to an older reader (owner, 2026-12-10). The status line above is a live region, so
           // a screen reader announces the same sentence.
           // Not aria-disabled/disabled on purpose: the held journey test taps
           // again and requires that tap to be a real, harmless one (it must
@@ -606,7 +607,6 @@ function checkinForm(
           [btn, walkInBtn].forEach(function (b) {
             b.style.cursor = 'default';
           });
-          walkInBtn.style.opacity = '0.5';
         } catch (err) {
           // submitForm already put the friendly error on the page; nothing
           // more to say, and nothing to leave unhandled.
@@ -614,7 +614,7 @@ function checkinForm(
           tapping = false;
           btn.removeAttribute('aria-busy');
           btn.style.transform = 'scale(1)';
-          btn.style.opacity = checkedIn ? '0.5' : '1';
+          btn.style.opacity = '1';
           // submitForm disabled the button on the way in. A failed submit gets it
           // back live so a retry is possible; a successful one is held by the
           // checkedIn guard above, not by a second disable.
@@ -622,11 +622,9 @@ function checkinForm(
         }
       }
       const _checkinBtn = document.getElementById('checkin-btn');
-      _checkinBtn.addEventListener('touchend', handleCheckin);
       _checkinBtn.addEventListener('click', handleCheckin);
       const _walkInBtn = document.getElementById('walk-in-btn');
       const _walkIn = function (e) { return handleCheckin(e, true); };
-      _walkInBtn.addEventListener('touchend', _walkIn);
       _walkInBtn.addEventListener('click', _walkIn);
     </script>`;
 }
@@ -779,12 +777,16 @@ function eventMetaBlock(row: FormEventRow, lang: Lang): string {
   const host = row.who_host && row.who_host.trim() ? row.who_host.trim().slice(0, 120) : '';
   const parts = [
     when ? `<span data-testid="form-meta-when">${escapeHtml(when)}</span>` : '',
-    place ? `<span data-testid="form-meta-where">${isolateTyped(lang, escapeHtml(place))}</span>` : '',
+    place
+      ? `<span data-testid="form-meta-where">${isolateTyped(lang, escapeHtml(place))}</span>`
+      : '',
     host
       ? `<span data-testid="form-meta-host">${fmt(lang, 'event.hostedBy', { host: isolateTyped(lang, escapeHtml(host)) })}</span>`
       : '',
   ].filter(Boolean);
-  return parts.length ? `<p class="event-meta" data-testid="form-event-meta">${parts.join(' · ')}</p>` : '';
+  return parts.length
+    ? `<p class="event-meta" data-testid="form-event-meta">${parts.join(' · ')}</p>`
+    : '';
 }
 
 function nextStepTemplate(inner: string): string {
