@@ -211,4 +211,17 @@ describe('the live probe runner (stg-checker-probe.mjs)', () => {
     expect(paths).toContain('/events/x;/../admin');
     expect(paths).toContain('/Events/x');
   });
+  it('fails when the two token variables differ, and never prints either', async () => {
+    const lines = [];
+    let called = 0;
+    const code = await P.probe({
+      env: { OCR_CHECKER_EDGE_TOKEN: TOKEN, OCR_CHECKER_TOKEN: 'another-value-0123456789' },
+      fetchFn: async () => (called++, { status: 200, headers: { get: () => null } }),
+      log: (l) => lines.push(l),
+    });
+    expect(code).toBe(1);
+    expect(called).toBe(0);
+    expect(lines.join('\n')).not.toContain(TOKEN);
+    expect(lines.join('\n')).not.toContain('another-value');
+  });
 });
