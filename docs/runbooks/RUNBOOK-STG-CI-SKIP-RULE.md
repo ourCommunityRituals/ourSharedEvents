@@ -128,3 +128,7 @@ node scripts/ci/cf-waf-stg-ci-skip.mjs --remove --apply
 ```
 
 This needs only `CLOUDFLARE_API_TOKEN`. It removes this rule and keeps every other rule as it was. CI's `/s/`, `/events/` and `/brands/` reads are challenged again. Delete `CALENDAR_EDGE_STRICT` first, or T2 and T4 go red.
+
+## Apply it from GitHub (no terminal)
+
+The workflow `stg ci edge rule` (`.github/workflows/stg-ci-edge-rule.yml`) runs the same script from Actions. It needs two repository secrets: `CLOUDFLARE_WAF_EDIT_TOKEN` (the one the checker rule workflow already uses) and `OCR_CI_EDGE_TOKEN` (the value CI sends in `X-OCR-CI`). Dispatch it with `dry-run` first and read the printed rule. Then dispatch `apply` with `APPLY` in the confirm box, wait a minute, and dispatch `stg edge probe`. `remove` with `APPLY` takes the rule off again.
