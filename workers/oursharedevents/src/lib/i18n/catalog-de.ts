@@ -180,6 +180,10 @@ export const de: Record<MessageKey, string> = {
   'limit.again': 'Erneut versuchen',
   'err.status': 'Fehler {n}',
   'err.cta.browse': 'Kommende Veranstaltungen ansehen',
+  'code.label': 'Veranstaltungscode',
+  'code.hint':
+    'Sechs Buchstaben und Zahlen von einem Plakat oder einer Nachricht. Groß- oder Kleinschreibung ist egal.',
+  'code.go': 'Veranstaltung öffnen',
   'err.notFound.title': 'Wir haben diese Veranstaltung nicht gefunden',
   'err.notFound.body':
     'Diese Veranstaltung ist nicht öffentlich. Vielleicht ist sie noch nicht veröffentlicht oder wurde entfernt. Sehen Sie, was als Nächstes kommt.',

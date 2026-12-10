@@ -34,6 +34,7 @@ import {
   normalizeEventCode,
   resolveEventCode,
 } from '../lib/event-code';
+import { renderCodeBox } from '../lib/event-code-box';
 import { type ShareScreen, isLinkPreviewRequest, recordShareOpen } from '../lib/share-count';
 import { eventPhaseOf } from '../lib/event-enrich';
 import { eventFormPath, eventPagePath } from '../lib/canonical';
@@ -105,7 +106,13 @@ function codePage(
     msg(lang, `err.${kind}.body`),
     withLangPrefix(lang, '/events'),
     msg(lang, 'err.cta.browse'),
-    { label: fmt(lang, 'err.status', { n: status }), lang }
+    {
+      label: fmt(lang, 'err.status', { n: status }),
+      lang,
+      // A wrong code can be typed again right here. The too-many-tries and
+      // can't-open pages have nothing to type.
+      beforeCtaHtml: kind === 'code' ? renderCodeBox(lang) : undefined,
+    }
   );
 }
 

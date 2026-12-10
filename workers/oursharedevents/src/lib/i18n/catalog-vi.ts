@@ -179,6 +179,9 @@ export const vi: Record<MessageKey, string> = {
   'limit.again': 'Thử lại',
   'err.status': 'Lỗi {n}',
   'err.cta.browse': 'Xem sự kiện sắp tới',
+  'code.label': 'Mã sự kiện',
+  'code.hint': 'Sáu chữ cái và số, từ áp phích hoặc tin nhắn. Chữ hoa hay chữ thường đều được.',
+  'code.go': 'Mở sự kiện',
   'err.notFound.title': 'Chúng tôi không tìm thấy sự kiện đó',
   'err.notFound.body':
     'Sự kiện này không công khai. Có thể nó chưa được đăng, hoặc đã bị gỡ xuống. Xem những gì sắp tới.',

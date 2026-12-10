@@ -189,6 +189,9 @@ export const pl: Record<MessageKey, string> = {
   'limit.again': 'Spróbuj ponownie',
   'err.status': 'Błąd {n}',
   'err.cta.browse': 'Zobacz nadchodzące wydarzenia',
+  'code.label': 'Kod wydarzenia',
+  'code.hint': 'Sześć liter i cyfr z plakatu lub wiadomości. Wielkie i małe litery są w porządku.',
+  'code.go': 'Otwórz wydarzenie',
   'err.notFound.title': 'Nie znaleźliśmy tego wydarzenia',
   'err.notFound.body':
     'To wydarzenie nie jest otwarte dla publiczności. Mogło jeszcze nie zostać opublikowane albo zostało wycofane. Zobacz, co będzie dalej.',

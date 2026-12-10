@@ -177,6 +177,9 @@ export const ja: Record<MessageKey, string> = {
   'limit.again': 'もう一度試す',
   'err.status': 'エラー {n}',
   'err.cta.browse': 'これからのイベントを見る',
+  'code.label': 'イベントコード',
+  'code.hint': 'ポスターやメッセージにある6文字の英数字です。大文字でも小文字でも大丈夫です。',
+  'code.go': 'イベントを開く',
   'err.notFound.title': 'そのイベントは見つかりませんでした',
   'err.notFound.body':
     'このイベントは公開されていません。まだ公開前か、取り下げられた可能性があります。次のイベントをご覧ください。',

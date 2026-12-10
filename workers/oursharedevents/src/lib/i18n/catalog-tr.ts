@@ -177,6 +177,9 @@ export const tr: Record<MessageKey, string> = {
   'limit.again': 'Yeniden dene',
   'err.status': 'Hata {n}',
   'err.cta.browse': 'Yaklaşan etkinliklere göz at',
+  'code.label': 'Etkinlik kodu',
+  'code.hint': 'Bir afişten veya mesajdan altı harf ve rakam. Büyük ya da küçük harf fark etmez.',
+  'code.go': 'Etkinliği aç',
   'err.notFound.title': 'O etkinliği bulamadık',
   'err.notFound.body':
     'Bu etkinlik herkese açık değil. Henüz yayımlanmamış ya da kaldırılmış olabilir. Sırada neler olduğuna bakın.',

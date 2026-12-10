@@ -488,6 +488,8 @@ export const NODE_SPECS = [
   // Form pages, less text (owner 2026-10-11): the same jsdom render as above.
   'tests/form-pages-less-text.spec.ts',
   'tests/form-pages-older-users.spec.ts',
+  // Older users, 10 Dec 2026 — the code box markup (pure render, no runtime)
+  'tests/event-code-box.spec.ts',
   // OSE-1850: the form pages in every language. Golden renders through
   // handleFormPage with a stub DB, and the forms' scripts in jsdom; no runtime.
   'tests/form-pages-language-golden.spec.ts',

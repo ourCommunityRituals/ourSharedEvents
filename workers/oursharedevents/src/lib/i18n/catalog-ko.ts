@@ -177,6 +177,9 @@ export const ko: Record<MessageKey, string> = {
   'limit.again': '다시 하기',
   'err.status': '오류 {n}',
   'err.cta.browse': '다가오는 행사 둘러보기',
+  'code.label': '행사 코드',
+  'code.hint': '포스터나 메시지에 있는 여섯 자리 글자와 숫자입니다. 대문자와 소문자 모두 됩니다.',
+  'code.go': '행사 열기',
   'err.notFound.title': '그 행사를 찾지 못했어요',
   'err.notFound.body':
     '이 행사는 공개되지 않았어요. 아직 게시 전이거나 내려갔을 수 있어요. 다음 행사를 보세요.',
