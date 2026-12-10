@@ -47,13 +47,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
-      # knip loads the repo's tool configs, so the repo's own packages must be present.
-      # Install scripts stay off everywhere.
+      # knip loads the repo's tool configs, so the root packages must be present.
+      # The Worker's own packages are not installed (that needs the pinned hub and its
+      # read token, which this job must never hold); knip.config.mjs turns off the one
+      # plugin that would load them. Install scripts stay off everywhere.
       - name: Install repo packages (no scripts)
         run: npm ci --ignore-scripts
-      - name: Install worker packages (no scripts)
-        run: npm ci --ignore-scripts
-        working-directory: workers/oursharedevents
       - name: Install knip from its lockfile (no scripts)
         run: npm ci --ignore-scripts
         working-directory: tools/knip
