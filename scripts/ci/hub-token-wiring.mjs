@@ -135,14 +135,21 @@ export const MAIN_AUTOMATION_ENV = 'main-automation';
  * the owner creates it in the browser (docs/runbooks/RUNBOOK-STREET-MAP-ARCHIVE.md), and the
  * load workflow's own first job reads its branch list and stops the run unless it is branch main
  * alone, before the job that names it starts (tests/unit/ci/street-map-archive-load.test.js).
+ *
+ * stg-edge (Jon, 2026-12-10) is the second owner-made name: the owner creates it in the browser
+ * (RUNBOOK-STG-CI-SKIP-RULE.md: approval required, branch main only) and moves the Cloudflare WAF
+ * edit token and the two edge header tokens into it. The two edge-rule workflows are its only
+ * users (tests/integration/stg-*-edge-rule-workflow.test.js).
  */
 export const STREET_MAP_LOAD_ENV = 'street-map-load';
+export const STG_EDGE_ENV = 'stg-edge';
 export const ALLOWED_ENVIRONMENTS = Object.freeze([
   'staging',
   'production',
   'copilot',
   MAIN_AUTOMATION_ENV,
   STREET_MAP_LOAD_ENV,
+  STG_EDGE_ENV,
 ]);
 
 /**
