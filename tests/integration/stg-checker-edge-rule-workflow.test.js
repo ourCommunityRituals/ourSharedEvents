@@ -48,4 +48,7 @@ describe('stg checker edge rule workflow', () => {
   test('actions are pinned to a commit', () => {
     for (const s of steps.filter((x) => x.uses)) expect(s.uses).toMatch(/@[0-9a-f]{40}/);
   });
+  test('the job runs in the stg-edge environment, where the secrets and the approval live', () => {
+    expect(wf.jobs.rule.environment).toBe('stg-edge');
+  });
 });
