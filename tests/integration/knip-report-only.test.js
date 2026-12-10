@@ -34,6 +34,17 @@ describe('knip: pin and lockfile (condition 1)', () => {
     }
   });
 
+  test('every package resolves from the npm registry and none has an install script', () => {
+    const lock = JSON.parse(read('tools/knip/package-lock.json'));
+    for (const [name, entry] of Object.entries(lock.packages)) {
+      if (!name) continue;
+      expect(entry.resolved, `${name} resolved from outside the registry`).toMatch(
+        /^https:\/\/registry\.npmjs\.org\//
+      );
+      expect(entry.hasInstallScript, `${name} has an install script`).toBeUndefined();
+    }
+  });
+
   test('no dependabot or automatic bump touches tools/knip', () => {
     const cfg = existsSync(join(ROOT, '.github/dependabot.yml'))
       ? read('.github/dependabot.yml')
