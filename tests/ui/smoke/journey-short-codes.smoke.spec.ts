@@ -98,7 +98,11 @@ test.describe('Journey: short codes reach their page on staging', () => {
     const m = CODE_IN_SHARE_LINK.exec(await page.content());
     expect(m, 'the upcoming event Share link carries /e/<code>').not.toBeNull();
     const res = await page.goto(`/r/${m![1]}`, { waitUntil: 'domcontentloaded' });
-    expect(res?.status(), '/r/<code> ends on a page that opens').toBe(200);
+    // On a refusal, say who answered: the edge (cf-mitigated, cf-ray) or the Worker,
+    // and which page it ended on, so a 403 here can be traced without a rerun.
+    const h = res?.headers() ?? {};
+    const who = `ended on ${new URL(page.url()).pathname}; server=${h['server'] ?? '-'}; cf-mitigated=${h['cf-mitigated'] ?? '-'}; cf-ray=${h['cf-ray'] ?? '-'}`;
+    expect(res?.status(), `/r/<code> ends on a page that opens (${who})`).toBe(200);
     expect(new URL(page.url()).pathname).toBe(`/events/${UPCOMING}/register`);
     await expect(page.getByText(upTitle, { exact: false }).first()).toBeVisible({
       timeout: 15_000,
