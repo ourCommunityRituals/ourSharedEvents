@@ -655,7 +655,7 @@ describe('token split (OSE-1695): every workflow and composite action', () => {
           '.github/actions/x/action.yml'
         );
         expect(w.environmentNameProblems(r.environments)).toEqual([
-          '.github/actions/x/action.yml :: (composite action) :: (action level): a composite action cannot declare an environment (unrecognized; it must resolve to one of staging, production, copilot, main-automation, street-map-load)',
+          '.github/actions/x/action.yml :: (composite action) :: (action level): a composite action cannot declare an environment (unrecognized; it must resolve to one of staging, production, copilot, main-automation, street-map-load, stg-edge)',
         ]);
       });
 
@@ -715,7 +715,7 @@ describe('token split (OSE-1695): every workflow and composite action', () => {
           `${header} (${list.length}):\n  - ${list.join('\n  - ')}\n${fix}\n`
         ).toBe(0);
 
-      test('the allowed names are the five environments, tied to scripts/hardening/apply-github.mjs (OSE-1693)', async () => {
+      test('the allowed names are the six environments, tied to scripts/hardening/apply-github.mjs (OSE-1693)', async () => {
         // Changing the allowed set means changing this line too, in the same reviewed change.
         expect([...w.ALLOWED_ENVIRONMENTS]).toEqual([
           'staging',
@@ -723,6 +723,7 @@ describe('token split (OSE-1695): every workflow and composite action', () => {
           'copilot',
           'main-automation',
           'street-map-load',
+          'stg-edge',
         ]);
         const g = await import(
           pathToFileURL(join(ROOT, 'scripts', 'hardening', 'apply-github.mjs')).href
