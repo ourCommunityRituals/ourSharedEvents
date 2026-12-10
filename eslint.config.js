@@ -204,7 +204,7 @@ module.exports = [
 
   // Scripts (Node.js ESM - .mjs files)
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'tools/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2021,
       sourceType: 'module',
@@ -216,6 +216,8 @@ module.exports = [
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       'no-console': 'off',
       'no-redeclare': 'off',
+      // Same as the CommonJS scripts: variable report paths by design.
+      'security/detect-non-literal-fs-filename': 'off',
     },
   },
 
