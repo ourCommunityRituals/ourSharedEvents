@@ -43,6 +43,9 @@ jobs:
     name: 'CI skip rule on stg'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The secrets live in this environment, which needs Matt's approval and only the main
+    # branch (Jon, 2026-12-10): a dispatch of a modified copy from another branch cannot read them.
+    environment: stg-edge
     steps:
       # The inputs reach the shell through env, never by being written into a
       # script, so nothing typed in the form can run as a command.

@@ -132,3 +132,5 @@ This needs only `CLOUDFLARE_API_TOKEN`. It removes this rule and keeps every oth
 ## Apply it from GitHub (no terminal)
 
 The workflow `stg ci edge rule` (`.github/workflows/stg-ci-edge-rule.yml`) runs the same script from Actions. It needs two repository secrets: `CLOUDFLARE_WAF_EDIT_TOKEN` (the one the checker rule workflow already uses) and `OCR_CI_EDGE_TOKEN` (the value CI sends in `X-OCR-CI`). Dispatch it with `dry-run` first and read the printed rule. Then dispatch `apply` with `APPLY` in the confirm box, wait a minute, and dispatch `stg edge probe`. `remove` with `APPLY` takes the rule off again.
+
+Before the first apply (Jon, 2026-12-10): both edge-rule workflows run in the GitHub Environment `stg-edge`. Create it under Settings > Environments, require the owner's approval, restrict it to the `main` branch, and move `CLOUDFLARE_WAF_EDIT_TOKEN`, `OCR_CI_EDGE_TOKEN` and `OCR_CHECKER_EDGE_TOKEN` into it as environment secrets (delete the repository-level copies). Without that, a dispatch of a modified copy from another branch could read the WAF token, which is zone-wide. A dry run is fine before then. Rotate the WAF token every 90 days.
