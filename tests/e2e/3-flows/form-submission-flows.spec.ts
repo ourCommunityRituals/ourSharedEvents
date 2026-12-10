@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 const TEST_EVENT_ID = process.env.TEST_EVENT_ID || 'test-event-001';
+// A past event's register page redirects (owner 2026-12-09): register requests target the upcoming event.
+const REGISTER_EVENT_ID = process.env.REGISTER_EVENT_ID || 'test-event-upcoming';
 // OSE-1004: survey/email SUBMISSION is Phase-2 gated (legal_clearance_tier >= 2) → target
 // the synthetic Phase-2 fixture; register/checkin have no phase gate and stay on Phase-1.
 const PHASE2_EVENT_ID = process.env.PHASE2_EVENT_ID || 'evt_forms_phase2';
@@ -8,13 +10,13 @@ const PHASE2_EVENT_ID = process.env.PHASE2_EVENT_ID || 'evt_forms_phase2';
 test.describe('Form Submission Flows', () => {
   test.describe('Registration Form', () => {
     test('should load the registration form page', async ({ page }) => {
-      await page.goto(`/forms/${TEST_EVENT_ID}?type=register`);
+      await page.goto(`/forms/${REGISTER_EVENT_ID}?type=register`);
       await expect(page).not.toHaveURL(/error/);
       await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
     });
 
     test('should fill in name and submit registration successfully', async ({ page }) => {
-      await page.goto(`/forms/${TEST_EVENT_ID}?type=register`);
+      await page.goto(`/forms/${REGISTER_EVENT_ID}?type=register`);
       await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
 
       const nameInput = page.locator('[data-testid="register-name-input"]').first();
@@ -27,7 +29,7 @@ test.describe('Form Submission Flows', () => {
 
     test('should show success state after registration submission', async ({ page }) => {
       const timestamp = Date.now();
-      await page.goto(`/forms/${TEST_EVENT_ID}?type=register`);
+      await page.goto(`/forms/${REGISTER_EVENT_ID}?type=register`);
       await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
 
       const nameInput = page.locator('[data-testid="register-name-input"]').first();
