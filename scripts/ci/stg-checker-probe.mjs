@@ -28,6 +28,14 @@ export async function probe({ env, fetchFn, log = console.log }) {
     if (c.header === 'right') headers[HEADER] = token;
     if (c.header === 'wrong') headers[HEADER] = `wrong-${token.slice(0, 4)}-not-the-token`;
     let line;
+    // fetch normalizes dot segments before sending, so a raw dot-dot path never reaches the edge
+    // as written: report it as skipped instead of probing a different path.
+    if (new URL(`https://${STG_HOST}${c.path}`).pathname !== c.path) {
+      log(
+        `SKIP ${c.method} ${c.path} header=${c.header} (the client rewrites this path; covered by the unit test)`
+      );
+      continue;
+    }
     try {
       const res = await fetchFn(`https://${STG_HOST}${c.path}`, {
         method: c.method,
