@@ -41,7 +41,21 @@ export const PHASE = 'http_request_firewall_custom';
  * (/brands/<brand>/calendar.ics, OSE-2022); the per-event file sits under /events/. Reads only: GET and HEAD.
  */
 export const EXACT_PATHS = ['/', '/events'];
-export const PATH_PREFIXES = ['/q/', '/s/', '/events/', '/brands/', '/api/v2/uploads/'];
+// The five short-code addresses (/e/ /p/ /tv/ /r/ /c/, lib/event-code.ts) are listed
+// after the older prefixes: the T4e short-code journey walks every one of them, and
+// the /r/ hop was challenged on stg with cf-mitigated=challenge (T4 run 48543256184).
+export const PATH_PREFIXES = [
+  '/q/',
+  '/s/',
+  '/events/',
+  '/brands/',
+  '/api/v2/uploads/',
+  '/e/',
+  '/p/',
+  '/tv/',
+  '/r/',
+  '/c/',
+];
 export const METHODS = ['GET', 'HEAD'];
 
 /**

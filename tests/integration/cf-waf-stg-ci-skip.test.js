@@ -96,7 +96,10 @@ describe('the rule', () => {
         'starts_with(http.request.uri.path, "/q/") or starts_with(http.request.uri.path, "/s/") or ' +
         'starts_with(http.request.uri.path, "/events/") or ' +
         'starts_with(http.request.uri.path, "/brands/") or ' +
-        'starts_with(http.request.uri.path, "/api/v2/uploads/"))'
+        'starts_with(http.request.uri.path, "/api/v2/uploads/") or ' +
+        'starts_with(http.request.uri.path, "/e/") or starts_with(http.request.uri.path, "/p/") or ' +
+        'starts_with(http.request.uri.path, "/tv/") or starts_with(http.request.uri.path, "/r/") or ' +
+        'starts_with(http.request.uri.path, "/c/"))'
     );
     const r = S.buildRule(TOKEN);
     expect(r.action).toBe('skip');
@@ -115,6 +118,11 @@ describe('the rule', () => {
       '/?zip=60453', // stg-watch: the landing zip search
       '/brands/root/calendar.ics', // T2 and T4: the brand calendar feed (OSE-2022)
       '/events/test-event-001/calendar.ics', // T2: the per-event calendar file
+      '/e/W8RH3K', // T4e short-code journey: all five short-code addresses
+      '/p/W8RH3K',
+      '/tv/W8RH3K',
+      '/r/U9PCMG', // the hop that was challenged (T4 run 48543256184)
+      '/c/W8RH3K',
     ];
     for (const p of read) expect(S.pathCovered(p), p).toBe(true);
   });
@@ -129,6 +137,12 @@ describe('the rule', () => {
       '/events.json',
       '/brands',
       '/brandsX/root/calendar.ics',
+      '/r',
+      '/rX/ABC234',
+      '/ca/x',
+      '/tvX/ABC234',
+      '/pX/ABC234',
+      '/eX/ABC234',
     ]) {
       expect(S.pathCovered(p), p).toBe(false);
     }
