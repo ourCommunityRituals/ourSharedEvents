@@ -40,6 +40,18 @@
  * Exports measure() / compare() for tests/integration/ci-integrity-ratchets.test.js.
  */
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from 'node:fs';
+
+/** The baseline, or null when there is none yet. One read, no separate existence check. */
+function readBaseline(path) {
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (e) {
+    if (e.code === 'ENOENT') return null;
+    throw e;
+  }
+  return JSON.parse(text);
+}
 import { join, relative, sep, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -446,7 +458,7 @@ async function main() {
   const root = resolve(arg('--root') || '.');
   const cur = measure(root);
   const basePath = join(root, BASELINE_FILE);
-  const baseline = existsSync(basePath) ? JSON.parse(readFileSync(basePath, 'utf8')) : null;
+  const baseline = readBaseline(basePath);
   if (argv.includes('--update')) {
     const next = {
       _comment:

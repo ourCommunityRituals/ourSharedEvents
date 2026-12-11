@@ -49,7 +49,9 @@ export const GATE_PATHS = [
 ];
 
 // Test files can live under src/ in some packages; they never ship.
-const NON_SHIPPING = /(^|\/)(__tests__|tests?)\/|\.(spec|test)\.[cm]?[jt]sx?$/;
+const TEST_DIR = /(?:^|\/)(?:__tests__|tests?)\//;
+const TEST_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/;
+const isNonShipping = (path) => TEST_DIR.test(path) || TEST_FILE.test(path);
 
 function repoPath(uri) {
   return String(uri || '')
@@ -59,12 +61,12 @@ function repoPath(uri) {
 
 export function isProductionPath(uri) {
   const path = repoPath(uri);
-  return PRODUCTION_PATHS.some((re) => re.test(path)) && !NON_SHIPPING.test(path);
+  return PRODUCTION_PATHS.some((re) => re.test(path)) && !isNonShipping(path);
 }
 
 export function isGatePath(uri) {
   const path = repoPath(uri);
-  return GATE_PATHS.some((re) => re.test(path)) && !NON_SHIPPING.test(path);
+  return GATE_PATHS.some((re) => re.test(path)) && !isNonShipping(path);
 }
 
 /** Collect every rule (driver + extensions) so a result can be classified. */
