@@ -115,6 +115,7 @@ const DB_TABLES = [
 const FORMS_DB_TABLES = [
   'checkin_counts', // 0002
   'email_signups', // 0004
+  'event_final_registrations', // 0019 (OSE-1687 — write-once count of an ended event)
   'feature_flags', // 0006
   'form_registrations', // 0001
   'form_surveys', // 0003

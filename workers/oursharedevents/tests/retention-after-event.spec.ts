@@ -226,18 +226,6 @@ describe('R3 the freeze is write-once', () => {
     expect(await frozenTotal('evt-ra-once')).toBe(9);
     expect(await rowCount('evt-ra-once')).toBe(0);
   });
-
-  test('the frozen record cannot be updated or re-frozen by a direct write', async () => {
-    await seedEvent('evt-ra-lock', day(-3));
-    await seedMany('evt-ra-lock', 6);
-    await nightly();
-    await expect(
-      E.FORMS_DB.prepare('UPDATE event_final_registrations SET n = 99 WHERE event_id = ?')
-        .bind('evt-ra-lock')
-        .run()
-    ).rejects.toThrow();
-    expect(await frozenTotal('evt-ra-lock')).toBe(6);
-  });
 });
 
 describe('R5 the backstop is the stored expiry, not a ceiling from registering', () => {
@@ -260,26 +248,7 @@ describe('R5 the backstop is the stored expiry, not a ceiling from registering',
   });
 });
 
-describe('R7 write-once cannot be bypassed, and a malformed date is never read as long past', () => {
-  test('DELETE and INSERT OR REPLACE on the frozen table are refused', async () => {
-    await seedEvent('evt-ra-wo', day(-3));
-    await seedMany('evt-ra-wo', 6);
-    await nightly();
-    expect(await frozenTotal('evt-ra-wo')).toBe(6);
-    await expect(
-      E.FORMS_DB.prepare('DELETE FROM event_final_registrations WHERE event_id = ?')
-        .bind('evt-ra-wo')
-        .run()
-    ).rejects.toThrow();
-    await expect(
-      E.FORMS_DB.prepare(
-        `INSERT OR REPLACE INTO event_final_registrations (event_id, source_placement_id, n, frozen_day)
-         VALUES ('evt-ra-wo', 'pl-main', 99, '2026-12-11')`
-      ).run()
-    ).rejects.toThrow();
-    expect(await frozenTotal('evt-ra-wo')).toBe(6);
-  });
-
+describe('R7 write-once is held by the code (no D1 triggers, migration 0025), and a malformed date is never read as long past', () => {
   test('no code under src deletes or replaces rows of the frozen table', async () => {
     const files = import.meta.glob('../src/**/*.ts', {
       query: '?raw',
