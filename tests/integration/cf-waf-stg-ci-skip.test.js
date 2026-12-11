@@ -277,7 +277,7 @@ describe('a run', () => {
   });
 
   test('a message that quotes a slice of the token or a trimmed token never prints', async () => {
-    const tok = 'cfAbCdEf0123456789_zzQQ-token-body';
+    const tok = 'fake-token-for-test-use-only-abc';
     for (const quoted of [tok.slice(5, 25), tok.slice(0, 10), tok.trim().slice(2)]) {
       const thrower = async () => {
         throw new TypeError(`bad value near ${quoted} here`);
