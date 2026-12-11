@@ -63,15 +63,25 @@ describe('heartbeat deploy workflow', () => {
   test('actions are pinned to a commit', () => {
     for (const s of steps.filter((x) => x.uses)) expect(s.uses).toMatch(/@[0-9a-f]{40}/);
   });
-  test('wrangler is pinned to the version the Worker uses, and nothing else is installed', () => {
-    const pin = JSON.parse(
+  test("wrangler comes from the Worker's own lockfile, at the version the main Worker uses", () => {
+    const dir = path.join(__dirname, '../../workers/heartbeat');
+    const main = JSON.parse(
       readFileSync(path.join(__dirname, '../../workers/oursharedevents/package.json'), 'utf8')
     ).devDependencies.wrangler;
-    expect(text).toContain(`wrangler@${pin}`);
-    expect(text).not.toMatch(/npm (ci|install)/);
+    const own = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    const lock = JSON.parse(readFileSync(path.join(dir, 'package-lock.json'), 'utf8'));
+    expect(own.devDependencies).toEqual({ wrangler: main });
+    expect(lock.packages['node_modules/wrangler'].version).toBe(main);
+    expect(step('Install wrangler')['working-directory']).toBe('workers/heartbeat');
+    expect(step('Install wrangler').run).toContain('npm ci --ignore-scripts');
+    expect(text).not.toMatch(/wrangler@|workers\/oursharedevents/);
+    for (const n of ['Deploy', 'Set the alert address']) {
+      expect(step(n)['working-directory'], n).toBe('workers/heartbeat');
+      expect(step(n).run, n).toContain('npx --no-install wrangler');
+    }
   });
   test('it deploys only the heartbeat Worker, and that Worker names only staging hosts', () => {
-    expect(step('Deploy').run).toContain('workers/heartbeat/wrangler.toml');
+    expect(step('Deploy').run).toContain('wrangler deploy');
     const probe = readFileSync(
       path.join(__dirname, '../../workers/heartbeat/src/probe.ts'),
       'utf8'

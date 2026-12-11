@@ -1,0 +1,9 @@
+{
+  "name": "ose-heartbeat",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The heartbeat Worker. Its own manifest so the deploy workflow installs only wrangler, from a lockfile, with no hub staging.",
+  "devDependencies": {
+    "wrangler": "4.169.1"
+  }
+}
