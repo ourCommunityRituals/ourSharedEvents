@@ -140,9 +140,15 @@ export const MAIN_AUTOMATION_ENV = 'main-automation';
  * (RUNBOOK-STG-CI-SKIP-RULE.md: approval required, branch main only) and moves the Cloudflare WAF
  * edit token and the two edge header tokens into it. The two edge-rule workflows are its only
  * users (tests/integration/stg-*-edge-rule-workflow.test.js).
+ *
+ * heartbeat-deploy (Jon, 2026-12-11) is the third owner-made name: the owner creates it in the
+ * browser (approval required, branch main only) and stores the Cloudflare deploy token and the
+ * optional alert address in it. heartbeat-deploy.yml is its only user
+ * (tests/integration/heartbeat-deploy-workflow.test.js).
  */
 export const STREET_MAP_LOAD_ENV = 'street-map-load';
 export const STG_EDGE_ENV = 'stg-edge';
+export const HEARTBEAT_DEPLOY_ENV = 'heartbeat-deploy';
 export const ALLOWED_ENVIRONMENTS = Object.freeze([
   'staging',
   'production',
@@ -150,6 +156,7 @@ export const ALLOWED_ENVIRONMENTS = Object.freeze([
   MAIN_AUTOMATION_ENV,
   STREET_MAP_LOAD_ENV,
   STG_EDGE_ENV,
+  HEARTBEAT_DEPLOY_ENV,
 ]);
 
 /**

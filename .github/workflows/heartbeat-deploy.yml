@@ -1,0 +1,89 @@
+# Heartbeat deploy: put the heartbeat Worker (workers/heartbeat) on Cloudflare's cron.
+# It asks each fixed /health route one question every 15 minutes and, if an alert address is
+# set, names the target that did not answer. It reads status codes only, never bodies.
+#
+# Dispatch by hand only, from main only, and only after Matt approves the run in the
+# heartbeat-deploy environment (Jon, 2026-12-11). It deploys the commit it was dispatched from;
+# there is no ref input. No production URL is in the Worker until the owner opens production.
+#
+# Stored values (environment heartbeat-deploy, set by the owner in the browser, never in chat):
+#   secret   CLOUDFLARE_DEPLOY_TOKEN  Workers Scripts: Edit, as narrow as Cloudflare allows
+#   secret   ALERT_WEBHOOK_URL        optional; where "down" goes. Unset = log line only.
+#   variable CLOUDFLARE_ACCOUNT_ID    not a secret
+# Runbook: docs/runbooks/RUNBOOK-HEARTBEAT-DEPLOY.md
+
+name: heartbeat deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY to deploy the heartbeat Worker from this commit.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heartbeat-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: 'Deploy the heartbeat Worker'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Approval by the owner and branch main only live on this environment.
+    environment: heartbeat-deploy
+    steps:
+      # Context and inputs reach the shell through env, never by being written into a script.
+      - name: Check the request
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Deploys only from main. Nothing was changed."
+            exit 1
+          fi
+          if [ "$CONFIRM" != "DEPLOY" ]; then
+            echo "::error::Type DEPLOY in the confirm box. Nothing was changed."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - name: Deploy
+        timeout-minutes: 3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::The deploy token or account id is not set in the environment. Nothing was changed."
+            exit 1
+          fi
+          # The same wrangler the Worker uses, pinned; nothing else is installed or built.
+          npx --yes wrangler@4.169.1 deploy --config workers/heartbeat/wrangler.toml
+
+      # The address goes in through stdin as a Worker secret: never an argument, never a plain
+      # variable, never printed. Unset means the Worker only writes its log line.
+      - name: Set the alert address
+        timeout-minutes: 2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -z "$ALERT_WEBHOOK_URL" ]; then
+            echo "No alert address set: the Worker will write its log line only."
+            exit 0
+          fi
+          printf '%s' "$ALERT_WEBHOOK_URL" | npx --yes wrangler@4.169.1 secret put ALERT_WEBHOOK_URL --config workers/heartbeat/wrangler.toml >/dev/null
+          echo "Alert address stored (value not shown)."
