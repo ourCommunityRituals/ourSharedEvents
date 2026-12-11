@@ -6,7 +6,17 @@ The rules and their checks live in [`twelve-factor-rules.json`](twelve-factor-ru
 
 ## How a rule counts as enforced
 
-A rule is enforced only when a CI check fails on a broken build, and that check was watched failing on an injected fault first (born red, AGENTS.md). A rule with no such check says so and names its gap. Gaps are listed in full; none are hidden behind a passing score.
+A rule is enforced only when a CI check fails on a broken build for every part of the rule, and that check was watched failing on an injected fault first (born red, AGENTS.md). A rule whose check covers only some parts is partial, and names the parts no check covers. A rule with no such check says so and names its gap. Gaps are listed in full; none are hidden behind a passing score.
+
+Statuses were re-checked on 2026-12-11 against what can actually fail, after the CCR of 2026-12-10 (`.claude/outputs/CCR-twelve-factor-gates-2026-12-10.md`) found the registry claiming "enforced" for checks that could not fail. Every rule in the registry carries an owner (a role), a ticket and a review date; the contract test fails once a review date has passed, so a status cannot quietly go stale.
+
+| Status | Meaning |
+| --- | --- |
+| enforced | a CI check fails when any part of the rule is broken |
+| partial | a CI check fails when some part of the rule is broken; every part no check covers is named in gaps |
+| report-only | the check runs and reports; nothing waits on its result |
+| platform | Cloudflare Workers provides it; there is nothing in this repo to break |
+| not-enforced | no check exists yet; the gap is named |
 
 ## The rules
 
@@ -14,17 +24,35 @@ A rule is enforced only when a CI check fails on a broken build, and that check 
 | --- | --- | --- | --- | --- |
 | 12F-I | Codebase | One repo per deployable; production ships only a commit on main. | `assert-on-main.sh`, release manifest | enforced |
 | 12F-II | Dependencies | Every dependency declared and pinned; every local dependency resolves to the package it names; hub packages staged from the pinned merged commit or the build fails. | `deps-resolved.mjs`, `ci-stage-ocr-workspace.sh` (@ocr/flags now required) | enforced |
-| 12F-III | Config | No credential in the repo; secrets present before changes; every env difference named; no new hard-coded OCR domain in Worker code. | `env-parity.mjs`, `config-literals.mjs` | enforced (ratchet) |
-| 12F-IV | Backing services | Attached through bindings; no placeholder id; deployed bindings match declared. | `check-binding-placeholders.mjs`, `deployed-bindings.mjs` | enforced |
-| 12F-V | Build, release, run | Build once; the bundle is byte-identical for staging and production; staging and production deploy that verified artifact. | `release-bundle.mjs` | enforced after merge |
+| 12F-III | Config | No credential in the repo; secrets present before changes; every env difference named; no new hard-coded OCR domain in Worker code. | `env-parity.mjs`, `config-literals.mjs` | partial (the ratchet counts hosts, not which) |
+| 12F-IV | Backing services | Attached through bindings; no placeholder id; deployed bindings match declared. | `check-binding-placeholders.mjs`, `deployed-bindings.mjs` | partial (deployed bindings checked on staging only) |
+| 12F-V | Build, release, run | Build once; the bundle is byte-identical for staging and production; staging and production deploy that verified artifact. | `release-bundle.mjs` | partial (the production leg has never run) |
 | 12F-VI | Processes | Request state only in D1, KV, R2 or a limiter. | platform | platform |
 | 12F-VII | Port binding | Served by routes, no server of its own. | platform | platform |
 | 12F-VIII | Concurrency | Scale by request; cron triggers declared the same in every env. | `env-parity.mjs` | enforced |
 | 12F-IX | Disposability | Rollback possible, and a release that cannot roll back is named first. | `release-rollbackability.mjs` (advisory: names it, never fails) | report-only |
 | 12F-X | Dev/prod parity | Production runs a staging-proven commit, at most 0 migrations and 14 days behind. | `release-drift.mjs`, `env-parity.mjs` | report-only (not met today) |
-| 12F-XI | Logs | JSON lines, redacted, kept by Workers Logs. | `log-redaction.invariant.spec.ts` | enforced |
-| 12F-XII | Admin processes | One-off admin work runs from CI with a read-only dry run first. | `migration-dry-run.mjs` | enforced, with manual exceptions |
+| 12F-XI | Logs | JSON lines, redacted, kept by Workers Logs. | `log-redaction.invariant.spec.ts` | partial (redaction only) |
+| 12F-XII | Admin processes | One-off admin work runs from CI with a read-only dry run first. | `migration-dry-run.mjs` | partial (the dry run is opt-in, and some work still runs by hand) |
 | CCR | Governance gate | Changes to these rules or checks carry a CCR at 95%+ over 5+ loops; every check born red; merge-blocking only as required checks. | `ccr-gate.mjs` | report-only |
+
+## How these rules differ from 12factor.net
+
+The rules above are this repository's rules. Where one asks less than, or something other than, what [12factor.net](https://12factor.net) asks, the difference is named here so a passing rule is never read as meeting the factor. The registry holds the same text (`twelve_factor` and `deviation`), and the contract test fails if a deviation is missing from this page.
+
+| Id | 12factor.net asks | How our rule differs |
+| --- | --- | --- |
+| 12F-I | One codebase tracked in version control, with many deploys of it; a codebase is one app, and shared code is a library. | Two copies of the @ocr/flags library exist (this repository and the hub), so shared code is not yet one library. |
+| 12F-II | Declare every dependency explicitly and isolate it, so nothing relies on packages that happen to be on the machine. | Three hub packages come from file: paths outside the repository and are staged by a script, not declared in the lockfile. |
+| 12F-III | Keep config in the environment, separate from code, and do not group it into named environments. | Non-secret config is grouped as named environments in wrangler.toml, which 12factor.net advises against; Workers bind config per environment, so we keep that and name it. |
+| 12F-V | Strictly separate build, release and run; a release is a build combined with the config of one deploy. | Our release is the bundle and its manifest only; the config it ships with is not recorded in the release. |
+| 12F-VI | Run the app as stateless, share-nothing processes; anything that must persist lives in a backing service. | No check in this repository; we rely on the Workers isolate model. |
+| 12F-VII | The app is self-contained and exports HTTP by binding to a port. | Deviation: Workers bind no port; the platform routes requests to the Worker. We follow the intent (self-contained, served as a service) but not the letter. |
+| 12F-VIII | Scale out through the process model, with different process types for different work. | Our rule covers only scheduled work being declared the same in every environment; it does not check that behaviour is the same. |
+| 12F-IX | Processes start fast and shut down gracefully, and work is safe to interrupt. | Deviation: our rule is about rolling back a release. Startup time, graceful shutdown and safe interruption are not checked; startup is measured by a script that no workflow runs. |
+| 12F-X | Keep development, staging and production as similar as possible: small gaps in time, people and tools. | Our rule measures only the time and migration gap between staging and production. |
+| 12F-XI | Treat logs as event streams written to stdout; the app does not route or store them. | We add redaction and JSON lines. Only redaction is checked. |
+| 12F-XII | Run admin and management tasks as one-off processes, in the same environment and from the same code as the app. | We add a read-only dry run first, but the dry run is opt-in for each migration. |
 
 ## Build once, promote the same bundle (12F-V)
 
@@ -36,7 +64,7 @@ A rule is enforced only when a CI check fails on a broken build, and that check 
 
 ## Dev/prod parity (12F-X)
 
-`twelve-factor-drift.yml` runs daily and on dispatch, on main only. It reads each environment's unapplied migration count (`wrangler d1 migrations list --remote`, read only) and how far the deployed commit (from `/health`'s version) is behind main: the commits not yet shipped and the age of the oldest of them. It compares both with the limits. It reports in the job summary. It blocks only when the owner sets the repository variable `TWELVE_FACTOR_DRIFT_MODE` to `block`, which should follow the production catch-up (OSE-1511).
+`twelve-factor-drift.yml` runs daily and on dispatch, on main only. It reads each environment's unapplied migration count (`wrangler d1 migrations list --remote`, read only) and how far the deployed commit (from `/health`'s version) is behind main: the commits not yet shipped and the age of the oldest of them. It compares both with the limits. It reports in the job summary. When the owner sets the repository variable `TWELVE_FACTOR_DRIFT_MODE` to `block`, a drift over the limit turns the daily run red. That is an alert, not a gate: it does not stop a deploy or a merge, because nothing waits on the drift run. Setting it should follow the production catch-up (OSE-1511), and it needs the D1 read token, or the migration level reads unknown and the run is red every day.
 
 ## Tests, by pyramid layer
 
@@ -44,12 +72,11 @@ A rule is enforced only when a CI check fails on a broken build, and that check 
 | --- | --- | --- |
 | Unit | `tests/unit/ci/twelve-factor-gates.test.js` | Each check's logic, including each one failing on a planted fault (tampered file, wrong commit, stale link, new literal, one migration behind). |
 | Contract | `tests/contract/twelve-factor-rules.contract.test.js` | The rules file and this page agree; every named check exists and a workflow runs it; every rule not enforced lists its gaps. |
-| Integration | `tests/integration/twelve-factor-wiring.test.js` | The pipeline wiring: R0 cannot be skipped or swallowed, both deploys need it, verify sits between download and Deploy, nothing deploys a fresh build. Eight planted loosenings are each caught. |
+| Integration | `tests/integration/twelve-factor-wiring.test.js` | The pipeline wiring: R0 cannot be skipped or swallowed, both deploys need it, verify sits between download and Deploy, nothing deploys a fresh build. Each planted loosening of the wiring is caught. |
 | End to end (smoke) | `scripts/ci/release-smoke.sh` in R0 | The built artifact boots and answers `/health`. |
 
 ## What needs the owner
 
-- Merging this change.
 - Adding `R0 Build release (build once)` to the required status checks on main (a branch protection change). Until then a red R0 still stops every deploy, because both deploy jobs need it.
 - Creating a Cloudflare API token with D1 read only, saved as the repository secret `CLOUDFLARE_API_TOKEN_D1_READ`, for the drift check. Without it the drift check reads "unknown".
 - Setting `CCR_GATE_MODE` and, after the production catch-up, `TWELVE_FACTOR_DRIFT_MODE` to `block`.
