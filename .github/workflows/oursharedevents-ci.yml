@@ -2377,6 +2377,24 @@ jobs:
             --min "${{ matrix.min_cases }}" --max-skipped "${{ matrix.max_skipped }}" \
             --label "${{ matrix.label }}"
 
+      # OSE-2360: the landing's own time budget, judged warm (owner 2026-11-18; the
+      # numbers 2026-12-11). The Pages run above records the landing's times in the
+      # minute after the deploy without gating them; this step reads the landing again
+      # after a readiness wait and fails on a warm p90 at or over 2500 ms or any warm
+      # read at or over 6000 ms. Over the 1500 ms goal is a warning. The numbers go to
+      # the job summary and .test-results/landing-timing.json (uploaded below).
+      # Pinned by tests/unit/ci/landing-warm-budget.test.js.
+      - name: Landing time, warm (OSE-2360)
+        if: matrix.section == 'pages'
+        timeout-minutes: 4
+        env:
+          OCR_CI_EDGE_TOKEN: ${{ secrets.OCR_CI_EDGE_TOKEN }}
+          PAGES_EDGE_STRICT: ${{ vars.PAGES_EDGE_STRICT }}
+        run: |
+          node scripts/ci/landing-warm-budget.mjs \
+            --junit ".test-results/${{ matrix.junit }}" \
+            --out .test-results/landing-timing.json
+
       # OSE-1470: Bruno ran with the admin key + CF Access token; refuse to
       # upload a report that recorded one. Upload runs only if this passes.
       - name: Scan artifacts for credentials

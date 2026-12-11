@@ -91,8 +91,13 @@ request:
         // One slow sample is retried or allowed, never the gate on its own; a slow
         // retry, a sample at 2x budget or a third slow sample in the run fails.
         // Rules: lib/latency-budget.js.
+        // The landing (GET /, any query) has its own budget, judged warm after this
+        // run by scripts/ci/landing-warm-budget.mjs (OSE-2360, owner 2026-11-18 and
+        // 2026-12-11). Here, in the minute after the deploy, its time is recorded
+        // by name and not gated.
         const elapsed = Date.now() - bru.getVar('requestStartTime');
-        await require('./lib/latency-budget.js').enforce({ bru: bru, req: req, res: res, test: test, expect: expect, elapsed: elapsed, budget: 3000 });
+        const __isLanding = String(req.getMethod() || '').toUpperCase() === 'GET' && require('./lib/latency-budget.js').pathOf(req.getUrl()) === '/';
+        await require('./lib/latency-budget.js').enforce({ bru: bru, req: req, res: res, test: test, expect: expect, elapsed: elapsed, budget: 3000, observe: __isLanding });
 
 
         // Invariant #6 — Inert Monetization Hooks: every Worker response (including HTML

@@ -25,11 +25,20 @@
 //
 // Counted GETs are never re-sent: a second /q/ scan or /e/ share open would
 // change the counts later requests assert on.
+//
+// Recorded, not gated (OSE-2360). A caller may pass `observe: true` for a
+// request whose time is judged somewhere else. The landing is one: its own
+// budget is judged warm, by scripts/ci/landing-warm-budget.mjs after the Pages
+// run, because almost every landing request here runs in the minute after the
+// staging deploy (OSE-2094: 268 of 270). An observed request is never re-sent,
+// never uses the run's allowance and always passes; its time is still named in
+// a test (OBSERVED_PREFIX), so the warm step can read it from the JUnit report.
 
 const HARD_CEILING_FACTOR = 2;
 const SLOW_SAMPLES_PER_RUN = 2;
 const SLOW_SAMPLES_VAR = 'latencySlowSamples';
 const COUNTED_GET = /^\/(?:q|e|p|r|c|s|es\/e)\//;
+const OBSERVED_PREFIX = 'Response time recorded, not gated here';
 
 function pathOf(url) {
   const s = String(url || '');
@@ -51,6 +60,14 @@ function canResend(method, url) {
 //   returns { pass, slow, label }
 function judge(sample) {
   const budget = sample.budget;
+  if (sample.observe) {
+    return {
+      pass: true,
+      slow: false,
+      label:
+        OBSERVED_PREFIX + ' (actual: ' + sample.elapsed + 'ms; the warm pass judges it, OSE-2360)',
+    };
+  }
   const hard = budget * HARD_CEILING_FACTOR;
   const base = 'Response time < ' + budget + 'ms (actual: ' + sample.elapsed + 'ms';
   if (sample.elapsed < budget) return { pass: true, slow: false, label: base + ')' };
@@ -107,9 +124,10 @@ async function enforce(ctx) {
   const method = req.getMethod();
   const url = req.getUrl();
   const status = res.getStatus();
+  const observe = ctx.observe === true;
   const resendable = canResend(method, url);
   let retry = null;
-  if (elapsed >= budget && elapsed < budget * HARD_CEILING_FACTOR && resendable) {
+  if (!observe && elapsed >= budget && elapsed < budget * HARD_CEILING_FACTOR && resendable) {
     const started = Date.now();
     let retryStatus = null;
     try {
@@ -141,6 +159,7 @@ async function enforce(ctx) {
     slowSoFar: slowSoFar,
     resendable: resendable,
     retry: retry,
+    observe: observe,
   });
   if (verdict.slow) bru.setVar(SLOW_SAMPLES_VAR, slowSoFar + 1);
   ctx.test(verdict.label, function () {
@@ -153,6 +172,7 @@ module.exports = {
   HARD_CEILING_FACTOR: HARD_CEILING_FACTOR,
   SLOW_SAMPLES_PER_RUN: SLOW_SAMPLES_PER_RUN,
   SLOW_SAMPLES_VAR: SLOW_SAMPLES_VAR,
+  OBSERVED_PREFIX: OBSERVED_PREFIX,
   canResend: canResend,
   pathOf: pathOf,
   judge: judge,
