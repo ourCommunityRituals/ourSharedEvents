@@ -17,6 +17,7 @@ beforeAll(async () => {
 const BASE = `
 [env.staging]
 name = "w-stg"
+routes = [{ pattern = "stg.example.com/*", zone_name = "example.com" }]
 [[env.staging.d1_databases]]
 binding = "DB"
 database_id = "stg-id"
@@ -50,6 +51,7 @@ CF_ACCESS_AUD = ""
 
 [env.production]
 name = "w-prod"
+routes = [{ pattern = "example.com/*", zone_name = "example.com" }]
 [[env.production.d1_databases]]
 binding = "DB"
 database_id = "prod-id"
@@ -1273,6 +1275,56 @@ describe('the street-map names the owner types are the names the Worker binds', 
     expect(nameProblems(noKey, runbook(), workerRule())).toEqual([
       'staging has no MAP_TILES_ARCHIVE',
     ]);
+  });
+});
+
+describe('top-level environment settings (12F-X parity)', () => {
+  const PROD_HEAD = '[env.production]\nname = "w-prod"\n';
+  const intoProd = (line) => BASE.replace(PROD_HEAD, `${PROD_HEAD}${line}\n`);
+
+  test.each([
+    ['a different compatibility date', 'compatibility_date = "2020-01-01"', 'scalar:compatibility_date'],
+    ['compatibility flags on one side', 'compatibility_flags = ["nodejs_compat"]', 'scalar:compatibility_flags'],
+    ['another entry file', 'main = "src/other.ts"', 'scalar:main'],
+    ['logpush on one side', 'logpush = true', 'scalar:logpush'],
+  ])('%s in production only is unlisted', (_name, line, key) => {
+    const r = parity.compareEnvironments(intoProd(line));
+    expect(keys(r, 'unlisted')).toContain(key);
+    expect(r.ok).toBe(false);
+  });
+
+  test('production on workers.dev fails, even when staging matches', () => {
+    const both = intoProd('workers_dev = true').replace(
+      '[env.staging]\nname = "w-stg"\n',
+      '[env.staging]\nname = "w-stg"\nworkers_dev = true\n'
+    );
+    const r = parity.compareEnvironments(both);
+    expect(keys(r, 'unlisted')).toEqual(['production:reachable-outside-routes']);
+  });
+
+  test('production with no routes and workers_dev unset counts as on workers.dev', () => {
+    const noRoutes = BASE.replace(/(\[env\.production\]\nname = "w-prod"\n)routes = .*\n/, '$1');
+    expect(keys(parity.compareEnvironments(noRoutes), 'unlisted')).toContain('production:reachable-outside-routes');
+  });
+
+  test('preview URLs on production fail', () => {
+    expect(parity.reachableOutsideRoutes({ routes: '[x]', preview_urls: true })).toMatch(/preview_urls/);
+  });
+
+  test('workers_dev false with routes is fine, and the same settings on both sides pass', () => {
+    expect(parity.reachableOutsideRoutes({ routes: '[x]', workers_dev: false })).toBeNull();
+    const same = intoProd('compatibility_date = "2020-01-01"').replace(
+      '[env.staging]\nname = "w-stg"\n',
+      '[env.staging]\nname = "w-stg"\ncompatibility_date = "2020-01-01"\n'
+    );
+    expect(keys(parity.compareEnvironments(same), 'unlisted')).toEqual([]);
+  });
+
+  test('the real wrangler.toml has no unlisted top-level difference and production stays on its routes', () => {
+    const r = parity.compareEnvironments(
+      fs.readFileSync(path.join(__dirname, '../../..', parity.WRANGLER_PATH), 'utf8')
+    );
+    expect(keys(r, 'unlisted')).toEqual([]);
   });
 });
 

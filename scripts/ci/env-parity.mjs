@@ -49,6 +49,13 @@ export const INTENTIONAL_VALUE_DIFFERENCES = {
     'the voting kill switch (lib/voting-switch.ts, OSE-2135, OSE ADR-040). On for staging since 2026-11-24 (owner, OSE-2227), off on production. Staging first: production may be "on" only once staging is (tests/unit/ci/env-parity.test.js), so production stays inert for voting until the owner says otherwise',
 };
 
+/** Top-level [env.X] settings whose value must differ, and why. Everything else must match. */
+export const INTENTIONAL_SCALAR_DIFFERENCES = {
+  name: 'each environment is its own Worker',
+  routes: 'each environment answers on its own hosts',
+  route: 'each environment answers on its own hosts',
+};
+
 /** Settings only one environment may carry, and why. */
 export const INTENTIONAL_ONLY_IN = {
   staging: {
@@ -104,7 +111,25 @@ function bindingsOf(sections, env) {
     }));
 }
 
-const scalar = (sections, env, key) => sections.find((s) => s.header === `env.${env}`)?.values[key];
+const envScalars = (sections, env) => sections.find((s) => s.header === `env.${env}`)?.values ?? {};
+const isTrue = (v) => v === true || String(v).trim() === 'true';
+const hasRoutes = (v) => {
+  const r = v.routes ?? v.route;
+  if (r === undefined || r === null) return false;
+  return String(r).replace(/[\s[\]]/g, '') !== '';
+};
+
+/**
+ * Whether an environment's top-level settings leave it reachable on workers.dev or on preview
+ * URLs, outside the hosts the Access app guards. Unset workers_dev counts as on when the
+ * environment has no routes, which is how wrangler treats it.
+ */
+export function reachableOutsideRoutes(values) {
+  if (values.workers_dev !== undefined && isTrue(values.workers_dev)) return 'workers_dev is true';
+  if (values.workers_dev === undefined && !hasRoutes(values)) return 'workers_dev is unset and there are no routes';
+  if (values.preview_urls !== undefined && isTrue(values.preview_urls)) return 'preview_urls is true';
+  return null;
+}
 const crons = (sections, env) =>
   sections.find((s) => s.header === `env.${env}.triggers`)?.values.crons ?? null;
 
@@ -229,7 +254,28 @@ export function compareEnvironments(tomlText) {
         `${key} is listed as undecided and is no longer a difference: remove it from UNDECIDED`
       );
   }
-  void scalar;
+  // Top-level [env.X] settings: the same on both sides unless named as intentional.
+  const sTop = envScalars(sections, 'staging');
+  const pTop = envScalars(sections, 'production');
+  for (const key of new Set([...Object.keys(sTop), ...Object.keys(pTop)])) {
+    const same = String(sTop[key]) === String(pTop[key]) && (key in sTop) === (key in pTop);
+    const why = INTENTIONAL_SCALAR_DIFFERENCES[key];
+    if (why) {
+      if (!same) add('intentional', `scalar:${key}`, why);
+      continue;
+    }
+    if (same) continue;
+    add(
+      'unlisted',
+      `scalar:${key}`,
+      `${key} is ${key in sTop ? `"${sTop[key]}"` : '(unset)'} in [env.staging] and ${key in pTop ? `"${pTop[key]}"` : '(unset)'} in [env.production]`
+    );
+  }
+
+  // Production answers only on its own routes.
+  const outside = reachableOutsideRoutes(pTop);
+  if (outside) add('unlisted', 'production:reachable-outside-routes', `[env.production] ${outside}`);
+
   return summarize(findings);
 }
 
