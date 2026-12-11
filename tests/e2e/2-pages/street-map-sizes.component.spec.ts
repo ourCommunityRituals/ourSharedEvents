@@ -475,12 +475,10 @@ for (const screen of TEN_AREA_SCREENS) {
     expect(round(m.map.width / m.map.height), 'the shape of the map').toBe(
       screen.tall ? 1 : round(600 / 360)
     );
-    // The list under the map keeps a 44 px link to every area.
-    const zooms = await page
-      .getByTestId('amap-zoom')
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-    expect(zooms.length, 'a "Zoom in" link for every area').toBe(10);
-    for (const h of zooms) expect(round(h), '"Zoom in" height').toBeGreaterThanOrEqual(TARGET_PX);
+    // No list under the map (owner, 2026-12-11): clipped to a pixel and inert.
+    const legend = page.getByTestId('amap-legend');
+    expect((await legend.boundingBox())!.width).toBeLessThanOrEqual(1);
+    await expect(legend).toHaveAttribute('inert', '');
     const numbers = m.texts.filter((t) => t.kind === 'area number');
     expect(numbers.length, 'ten numbered areas').toBe(10);
     for (const t of numbers) {
@@ -491,12 +489,11 @@ for (const screen of TEN_AREA_SCREENS) {
 
 /**
  * Staging while its map fixture is loaded: the ten areas and the fixture's own
- * (bruno/fixtures/map-zoom-area-seed.sql). Eleven areas are drawn 45 by 44
- * units: 21 px on a 320 px phone and 52 px on the widest map. A hexagon is a
- * link only where it is 44 px, so here from 760 px (map-link-style.ts, step 3).
- * Under that the hexagons are plain and the list's "Zoom in" links are the way
- * in. tests/e2e/3-flows/map-place-panel.spec.ts taps one of these hexagons on
- * staging, on a desktop.
+ * (bruno/fixtures/map-zoom-area-seed.sql). Eleven areas drawn as themselves are
+ * 45 by 44 units: 21 px on a 320 px phone. The landing has no list (owner,
+ * 2026-12-11: "1 please to match" the 44 px rule), so nothing is drawn smaller
+ * than a touch target: the areas are grouped into regions until every hexagon is
+ * a link of 44 px at every width, from the narrowest phone to a desktop.
  */
 function elevenAreas(): Row[] {
   return [...STAGING_AREAS, '872664405ffffff'].map((cell, i) => {
@@ -505,16 +502,17 @@ function elevenAreas(): Row[] {
   });
 }
 const ELEVEN_AREA_SCREENS = [
-  { name: '320 px', width: 320, height: 568, links: false },
-  { name: "375 px, the phone audit's screen", width: 375, height: 812, links: false },
-  { name: '759 px, the last width without links', width: 759, height: 900, links: false },
-  { name: '760 px, the first width with links', width: 760, height: 900, links: true },
-  { name: 'desktop, 1280 px', width: 1280, height: 800, links: true },
+  { name: '320 px', width: 320, height: 568 },
+  { name: "375 px, the phone audit's screen", width: 375, height: 812 },
+  { name: '759 px', width: 759, height: 900 },
+  { name: '760 px', width: 760, height: 900 },
+  { name: 'desktop, 1280 px', width: 1280, height: 800 },
 ];
 
 for (const screen of ELEVEN_AREA_SCREENS) {
-  const what = screen.links ? 'every hexagon is a 44 px link' : 'no hexagon is a link';
-  test(`landing map, eleven areas, ${screen.name}: ${what}`, async ({ page }) => {
+  test(`landing map, eleven areas, ${screen.name}: every hexagon is a 44 px link and there is no list`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: screen.width, height: screen.height });
     await open(page, '/', elevenAreas());
     await page.getByTestId('amap-svg').scrollIntoViewIfNeeded();
@@ -522,11 +520,19 @@ for (const screen of ELEVEN_AREA_SCREENS) {
     record(`landing map, eleven areas, ${screen.width} px`, m);
 
     expect(m.sideways, 'the page does not scroll sideways').toBe(false);
-    // Each hexagon is in the page twice, as a link and plain: one of the two shows.
-    expect(m.cells, 'eleven hexagons on show').toBe(11);
+    // Each hexagon is drawn once, as a link, at every width.
+    expect(m.cells, 'at least one hexagon on show').toBeGreaterThan(0);
+    expect(m.areas.length, 'every hexagon is a link').toBe(m.cells);
+    for (const a of m.areas) {
+      expect(round(a.width), `area ${a.n}: link width`).toBeGreaterThanOrEqual(TARGET_PX);
+      expect(round(a.height), `area ${a.n}: link height`).toBeGreaterThanOrEqual(TARGET_PX);
+      expect(a.inside, `area ${a.n}: its whole hexagon is on the map`).toBe(true);
+      expect(a.tappable, `area ${a.n}: a tap at its centre or 15 px from it opens this area`).toBe(
+        true
+      );
+    }
     // The map shows the part of the frame its areas fill (owner, 2026-11-28,
-    // viewFor): the box takes the shape of that view, never squashed, square at
-    // most and twice as wide as high at least.
+    // viewFor): never squashed, square at most and twice as wide as high at least.
     const view = await page
       .getByTestId('amap-svg')
       .evaluate(
@@ -537,16 +543,7 @@ for (const screen of ELEVEN_AREA_SCREENS) {
     expect(round(m.map.width / m.map.height), 'the map box has its view’s shape').toBe(round(view));
     expect(view, 'the view is no taller than square').toBeGreaterThanOrEqual(1);
     expect(view, 'the view is at most twice as wide as high').toBeLessThanOrEqual(2);
-    expect(m.areas.length, 'hexagon links on show').toBe(screen.links ? 11 : 0);
-    for (const a of m.areas) {
-      expect(round(a.width), `area ${a.n}: link width`).toBeGreaterThanOrEqual(TARGET_PX);
-      expect(round(a.height), `area ${a.n}: link height`).toBeGreaterThanOrEqual(TARGET_PX);
-      expect(a.inside, `area ${a.n}: its whole hexagon is on the map`).toBe(true);
-      expect(a.tappable, `area ${a.n}: a tap at its centre or 15 px from it opens this area`).toBe(
-        true
-      );
-    }
-    // A link that is not on show takes no tap: the hexagon's middle is not a link.
+    // A tap on a hexagon opens an area.
     const linkAtMiddle = await page.evaluate(() => {
       const cell = [...document.querySelectorAll('.amap-cell')].find(
         (el) => el.getBoundingClientRect().width > 0
@@ -554,17 +551,14 @@ for (const screen of ELEVEN_AREA_SCREENS) {
       const r = cell.getBoundingClientRect();
       return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('a');
     });
-    expect(linkAtMiddle, 'a tap on a hexagon opens an area').toBe(screen.links);
-    // "Tap a hexagon" is said only where a hexagon is a link.
-    await expect(page.getByTestId('amap-tap')).toBeVisible({ visible: screen.links });
-    // The list under the map keeps a 44 px link to every area, on every screen.
-    const zooms = await page
-      .getByTestId('amap-zoom')
-      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-    expect(zooms.length, 'a "Zoom in" link for every area').toBe(11);
-    for (const h of zooms) expect(round(h), '"Zoom in" height').toBeGreaterThanOrEqual(TARGET_PX);
+    expect(linkAtMiddle, 'a tap on a hexagon opens an area').toBe(true);
+    await expect(page.getByTestId('amap-tap')).toBeVisible();
+    // No numbered list: in the page for the distance, clipped to a pixel, inert.
+    const legend = page.getByTestId('amap-legend');
+    expect((await legend.boundingBox())!.width).toBeLessThanOrEqual(1);
+    await expect(legend).toHaveAttribute('inert', '');
     const numbers = m.texts.filter((t) => t.kind === 'area number' && t.shown);
-    expect(numbers.length, 'eleven numbered areas on show').toBe(11);
+    expect(numbers.length, 'a number on every hexagon on show').toBe(m.cells);
     for (const t of numbers) {
       expect(round(t.px), `area number "${t.text}"`).toBeGreaterThanOrEqual(TEXT_PX);
     }

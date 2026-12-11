@@ -246,10 +246,18 @@ const GLOBE: string[] = Array.from({ length: 30 }, (_, i) =>
 describe('groupForTaps picks what can be tapped', () => {
   const disk = gridDisk(latLngToCell(41.66, -87.68, 7), 4); // 61 areas side by side
 
-  test('60 areas side by side, each large enough, are drawn as themselves', () => {
-    const shown = groupForTaps(asAreas(disk.slice(0, MAX_MAP_AREAS)), 'en', regionHref);
-    expect(shown).toHaveLength(MAX_MAP_AREAS);
+  test('areas each large enough for the narrowest phone are drawn as themselves', () => {
+    const shown = groupForTaps(asAreas(disk.slice(0, 3)), 'en', regionHref);
+    expect(shown).toHaveLength(3);
     expect(shown.every((a) => getResolution(a.cell) === 7)).toBe(true);
+  });
+
+  // Owner, 2026-12-11: a hexagon is a link at every width, so one that is 44 px
+  // only on a wide screen is grouped into a region instead.
+  test('60 areas side by side, 44 px only on a wide screen, are grouped', () => {
+    const shown = groupForTaps(asAreas(disk.slice(0, MAX_MAP_AREAS)), 'en', regionHref);
+    expect(shown.length).toBeLessThan(MAX_MAP_AREAS);
+    expect(shown.every((a) => getResolution(a.cell) < 7)).toBe(true);
   });
 
   test('61 areas side by side, one over the limit, are grouped', () => {
@@ -387,6 +395,18 @@ describe('groupForTaps picks what can be tapped', () => {
     expect(html).not.toMatch(/class="amap-w[123]"/);
     expect(html).not.toMatch(/amap-n\d/);
     expect(count(html, 'amap-area-link')).toBeGreaterThan(0);
+    // Owner, 2026-12-11 ("1 please to match" the 44 px rule): areas are grouped
+    // into regions sooner, until every hexagon is 44 px on the narrowest phone.
+    const map = landing(items);
+    expect(map.areas.every((a) => getResolution(a.cell) < 7)).toBe(true);
+    const unfiltered = renderAttendeeMap(map.areas.length ? items : [], {
+      now: NOW,
+      area: { count: items.length, min: 1 },
+      zoomHref: areaHref,
+      regionHref,
+    }).html;
+    expect(unfiltered).not.toMatch(/class="amap-w[123]"/);
+    expect(count(unfiltered, 'amap-area-link')).toBeGreaterThan(0);
     expect(html).not.toMatch(/amap-q[123]/);
     expect(html).not.toContain('min-width:480px');
     expect(html).toMatch(/class="amap-legend amap-quiet"[^>]* inert>/);
@@ -394,7 +414,7 @@ describe('groupForTaps picks what can be tapped', () => {
     expect(count(html, 'amap-legend-area')).toBeGreaterThan(0);
   });
 
-  test('the same map without the landing filters keeps its list shown and its stepped links', () => {
+  test('the same map without the landing filters keeps its list shown, at every width', () => {
     const disk60 = gridDisk(latLngToCell(41.66, -87.68, 7), 4).slice(0, MAX_MAP_AREAS);
     const items = disk60.map((c, i) => ({ ...eventAt(300 + i, 0, 0), h3_res7: c }));
     const withPills = landing(items).html;
@@ -405,8 +425,8 @@ describe('groupForTaps picks what can be tapped', () => {
       zoomHref: areaHref,
       regionHref,
     }).html;
-    expect(plain).toMatch(/class="amap-w[123]"/);
-    expect(plain).not.toMatch(/amap-q[123]/);
+    expect(plain).toMatch(/class="amap-legend" data-testid="amap-legend">/);
+    expect(plain).not.toMatch(/amap-q[123]|amap-quiet/);
   });
 
   test('a map that is not the landing never hides its list', () => {

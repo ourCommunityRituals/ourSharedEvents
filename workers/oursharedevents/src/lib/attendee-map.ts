@@ -1125,7 +1125,7 @@ export function inRegion(areas: readonly AttendeeMapArea[], region: string): Att
  * themselves when they are few enough and each is a touch target; otherwise
  * the finest grouping whose regions are (a region is the parent cell of its
  * areas, so the grid stays H3 and coarser than an area, never finer). When no
- * grouping gets there, the coarsest one, and the list under the map shows.
+ * grouping gets there, the coarsest one (its hexagons are still links).
  * Res 3 is the usual floor; below it (REGION_ROLLUP_MIN_RES) only when res 3
  * itself holds more regions than the map can.
  */
@@ -1137,7 +1137,10 @@ export function groupForTaps(
   regionRes?: number
 ): AttendeeMapArea[] {
   const tappable = (list: AttendeeMapArea[]) =>
-    list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links !== null;
+    // A link at every width (links 0, 44 px on the narrowest phone): the landing
+    // has no list to fall back on (owner, 2026-12-11), so a shape too small to
+    // tap is grouped into a larger region instead.
+    list.length <= MAX_MAP_AREAS && svgFor(list, lang, undefined, href).links === 0;
   if (tappable(areas)) return areas;
   let coarsest: AttendeeMapArea[] | null = null;
   for (let res = REGION_MAX_RES; res > (regionRes ?? REGION_MIN_RES - 1); res--) {
