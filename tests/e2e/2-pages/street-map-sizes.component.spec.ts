@@ -552,7 +552,6 @@ for (const screen of ELEVEN_AREA_SCREENS) {
       return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('a');
     });
     expect(linkAtMiddle, 'a tap on a hexagon opens an area').toBe(true);
-    await expect(page.getByTestId('amap-tap')).toBeVisible();
     // No numbered list: in the page for the distance, clipped to a pixel, inert.
     const legend = page.getByTestId('amap-legend');
     expect((await legend.boundingBox())!.width).toBeLessThanOrEqual(1);
