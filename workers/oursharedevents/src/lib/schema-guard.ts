@@ -27,8 +27,8 @@
 /** Highest migration in migrations/ — currently 0135_rate_limit_buckets.sql */
 export const REQUIRED_DB_MIGRATION = 135;
 
-/** Highest migration in migrations-forms/ — currently 0018_registration_email_encrypted.sql */
-export const REQUIRED_FORMS_MIGRATION = 18;
+/** Highest migration in migrations-forms/ — currently 0019_event_final_registrations.sql */
+export const REQUIRED_FORMS_MIGRATION = 19;
 
 export interface SchemaGuardEnv {
   DB?: D1Database;

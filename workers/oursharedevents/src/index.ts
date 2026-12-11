@@ -25,6 +25,7 @@ import {
   REGISTRATION_TTL_DAYS,
   SUBSCRIBER_RETENTION_DAYS,
 } from './lib/retention-windows';
+import { COUNTED_REGISTRATION_SQL } from './lib/registration-count';
 import { handleScanBatch, type ScanMessage } from './lib/scan-buffer';
 import {
   createCostAccumulator,
@@ -129,6 +130,9 @@ export default {
     // runRegistrationContactClear (owner 2026-10-11) clears a registrant's name
     //   and email the day after the event's last date: it reads event dates
     //   from DB and writes only FORMS_DB; only event ids pass between them.
+    // runRegistrationsAfterEvent (owner ruling 2026-12-11) freezes an ended
+    //   event's registration counts and deletes its registration rows in one
+    //   FORMS_DB transaction, the same way: only event ids cross.
     // runBigQueryBackup reads from the main DB and is kept separate for isolation.
     //   Its Phase 4 deletes email-list rows (subscribers, FORMS_DB since
     //   OSE-1661) older than subscriberRetentionDays(): 1 to 90 days, default
@@ -190,6 +194,7 @@ export default {
     const jobs = [
       runFormDataLifecycle(env),
       runRegistrationContactClear(env),
+      runRegistrationsAfterEvent(env),
       runBigQueryBackup(env),
       runSharedReportPipeline(env),
       runSecurityMetricsCron(env),
@@ -383,6 +388,86 @@ async function runRegistrationContactClear(env: RouterEnv): Promise<void> {
 }
 
 /**
+ * Delete after the event (owner ruling 2026-12-11).
+ *
+ * Once an event's last date is at least one full UTC day past (so a late night
+ * in any US time zone is never cut off), its registrations are counted per
+ * placement into `event_final_registrations` and then deleted, in ONE batch:
+ * the rows counted are exactly the rows deleted, and a failed batch leaves both
+ * as they were. The record is written once per event (a second night never adds
+ * to it) and holds counts only. An event the main database does not know, or
+ * one with no date, is not judged here: its rows go at the 90-day backstop in
+ * runFormDataLifecycle. The event's CURRENT date decides, so a moved event is
+ * never deleted early. Bounded per night like the contact clear; the rest is
+ * caught the next night. Audited to pii_audit_log as 'registrations_freeze'
+ * and 'registrations_after_event_delete', numbers only.
+ */
+async function runRegistrationsAfterEvent(env: RouterEnv): Promise<void> {
+  let frozen = 0;
+  let deleted = 0;
+  let errors = 0;
+  try {
+    let after = '';
+    for (let page = 0; page < CONTACT_CLEAR_MAX_PAGES; page++) {
+      const held = await env.FORMS_DB.prepare(
+        `SELECT DISTINCT event_id FROM form_registrations
+          WHERE event_id > ? ORDER BY event_id LIMIT ?`
+      )
+        .bind(after, CONTACT_CLEAR_PAGE)
+        .all<{ event_id: string }>();
+      const ids = (held.results ?? []).map((r) => r.event_id).filter(Boolean);
+      if (!ids.length) break;
+      after = ids[ids.length - 1];
+      const marks = ids.map(() => '?').join(', ');
+      // Ended: the event exists, has a real last date, and it is 2 or more UTC days ago.
+      const ended = await env.DB.prepare(
+        `SELECT id FROM events
+          WHERE id IN (${marks})
+            AND length(COALESCE(end_date, start_date, '')) >= 10
+            AND substr(COALESCE(end_date, start_date), 1, 10) < date('now', '-1 day')`
+      )
+        .bind(...ids)
+        .all<{ id: string }>();
+      const done = (ended.results ?? []).map((r) => r.id);
+      if (done.length) {
+        const statements: D1PreparedStatement[] = [];
+        for (const id of done) {
+          statements.push(
+            env.FORMS_DB.prepare(
+              `INSERT INTO event_final_registrations (event_id, source_placement_id, n, frozen_day)
+               SELECT event_id, COALESCE(source_placement_id, ''), COUNT(*), date('now')
+                 FROM form_registrations
+                WHERE event_id = ? AND ${COUNTED_REGISTRATION_SQL}
+                  AND NOT EXISTS (SELECT 1 FROM event_final_registrations WHERE event_id = ?)
+                GROUP BY event_id, COALESCE(source_placement_id, '')`
+            ).bind(id, id),
+            env.FORMS_DB.prepare('DELETE FROM form_registrations WHERE event_id = ?').bind(id)
+          );
+        }
+        const results = await env.FORMS_DB.batch(statements);
+        for (let i = 0; i < results.length; i += 2) {
+          frozen += results[i].meta?.changes ?? 0;
+          deleted += results[i + 1].meta?.changes ?? 0;
+        }
+      }
+      if (ids.length < CONTACT_CLEAR_PAGE) break;
+    }
+  } catch (err) {
+    errors = 1;
+    console.error(
+      JSON.stringify({
+        type: 'LIFECYCLE_PHASE_ERROR',
+        phase: 'registrations_after_event',
+        error: errorLabel(err),
+        timestamp: new Date().toISOString(),
+      })
+    );
+  }
+  await logPiiAudit(env.FORMS_DB, 'registrations_freeze', frozen, errors);
+  await logPiiAudit(env.FORMS_DB, 'registrations_after_event_delete', deleted, errors);
+}
+
+/**
  * How many days an email-list row is kept (OSE-207). SUBSCRIBERS_RETENTION_DAYS
  * may shorten the window; anything that is not a whole number from 1 to the
  * forms ceiling (90, owner 2026-10-11) falls back to SUBSCRIBER_RETENTION_DAYS,
@@ -399,9 +484,11 @@ async function runFormDataLifecycle(env: RouterEnv): Promise<void> {
   const now = new Date().toISOString();
   const results: Record<string, unknown> = { timestamp: now };
 
-  // ── Phase 1: Delete expired registrations ──────────────────────────────
-  // A row with no expires_at ages out REGISTRATION_TTL_DAYS after it was made,
-  // so no registration is kept for ever (OSE-1685, owner 2026-10-11).
+  // ── Phase 1: Delete expired registrations (the backstop) ───────────────
+  // The normal path is runRegistrationsAfterEvent (the night after the event).
+  // This catches what that missed, by the stored expires_at (later of 90 days
+  // from registering and the day after the event, OSE-826, unchanged). A row
+  // with no expires_at ages out REGISTRATION_TTL_DAYS after it was made.
   try {
     const del = await env.FORMS_DB.prepare(
       `DELETE FROM form_registrations

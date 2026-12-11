@@ -32,4 +32,16 @@ export const COUNTED_REGISTRATION_ROWS_WHERE = `event_id = ? AND ${COUNTED_REGIS
  * (the forms handler may not interpolate into a statement:
  * `tests/red-team/api-authz.spec.ts`, `form-security-deep.spec.ts`).
  */
-export const COUNT_EVENT_REGISTRATIONS_SQL = `SELECT COUNT(*) AS cnt FROM form_registrations WHERE event_id = ? AND ${COUNTED_REGISTRATION_SQL}`;
+export const COUNT_EVENT_REGISTRATIONS_SQL = `SELECT COALESCE(
+  (SELECT SUM(n) FROM event_final_registrations WHERE event_id = ?1),
+  (SELECT COUNT(*) FROM form_registrations WHERE event_id = ?1 AND ${COUNTED_REGISTRATION_SQL})
+) AS cnt`;
+
+/**
+ * Once an event's registrations are frozen and deleted (the night after the
+ * event, lib/retention-windows.ts), the frozen figure is its count. A grouped
+ * reader counts live rows only for events that have no frozen record, and adds
+ * the frozen figures from `event_final_registrations`: never both for one event.
+ */
+export const EVENT_NOT_FROZEN_SQL =
+  'event_id NOT IN (SELECT event_id FROM event_final_registrations)';

@@ -494,7 +494,7 @@ describe('Wrangler Configuration (Story 1.1)', () => {
 
   it('should configure cron trigger for lifecycle job', () => {
     expect(wranglerTomlSource).toContain('[triggers]');
-    expect(wranglerTomlSource).toContain('crons = ["0 3 * * *"]');
+    expect(wranglerTomlSource).toContain('crons = ["0 8 * * *"]');
   });
 
   it('should set WORKER_ENV per environment', () => {

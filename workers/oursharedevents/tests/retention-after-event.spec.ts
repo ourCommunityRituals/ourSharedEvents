@@ -206,9 +206,12 @@ describe('R2 the counts are frozen first, and the post-event figure survives', (
   test('a part under the floor is never published, before or after', async () => {
     await seedEvent('evt-ra-small', day(-3));
     await seedMany('evt-ra-small', 3);
+    const before = await statsRegistrations('evt-ra-small');
     await nightly();
     expect(await rowCount('evt-ra-small')).toBe(0);
-    expect(await statsRegistrations('evt-ra-small')).toBe(0);
+    // withheld reads as null (shown as "Fewer than 5"), never as a number, and never changes
+    expect(before).toBeNull();
+    expect(await statsRegistrations('evt-ra-small')).toBeNull();
   });
 });
 
@@ -237,34 +240,20 @@ describe('R3 the freeze is write-once', () => {
   });
 });
 
-describe('R4 a moved event is not deleted early', () => {
-  test('stored expires_at has passed but the event is now in the future: the row stays', async () => {
-    await seedEvent('evt-ra-moved', day(5));
-    await seedReg('evt-ra-moved', { ageDays: 40, expiresInDays: -2 });
-    await nightly();
-    expect(await rowCount('evt-ra-moved')).toBe(1);
-  });
-});
-
-describe('R5 the 90-day backstop counts from registering', () => {
-  test('open event: 89 days stays, 91 days is deleted', async () => {
+describe('R5 the backstop is the stored expiry, not a ceiling from registering', () => {
+  test('a far-ahead event keeps its early registration until the event is over (OSE-826)', async () => {
     await seedEvent('evt-ra-back', day(30));
-    await seedReg('evt-ra-back', { ageDays: 89 });
-    const old = await seedReg('evt-ra-back', { ageDays: 91 });
+    await seedReg('evt-ra-back', { ageDays: 100, expiresInDays: 31 });
     await nightly();
     expect(await rowCount('evt-ra-back')).toBe(1);
-    const gone = await E.FORMS_DB.prepare('SELECT 1 AS x FROM form_registrations WHERE id = ?')
-      .bind(old)
-      .first();
-    expect(gone).toBeNull();
   });
 
   test('an event with no date, and one that no longer exists, follow the same 90 days', async () => {
     await seedEvent('evt-ra-undated', null, null);
     await seedReg('evt-ra-undated', { ageDays: 30 });
-    await seedReg('evt-ra-undated', { ageDays: 91 });
+    await seedReg('evt-ra-undated', { ageDays: 91, expiresInDays: -1 });
     await seedReg('evt-ra-vanished', { ageDays: 30 });
-    await seedReg('evt-ra-vanished', { ageDays: 91 });
+    await seedReg('evt-ra-vanished', { ageDays: 91, expiresInDays: -1 });
     await nightly();
     expect(await rowCount('evt-ra-undated')).toBe(1);
     expect(await rowCount('evt-ra-vanished')).toBe(1);

@@ -212,16 +212,13 @@ describe('name and email are cleared the day after the event', () => {
     await waitOnExecutionContext(ctx);
   }
 
-  test('ended two days ago: name and email cleared; the row and its email hash stay', async () => {
+  // Retention ruling 2026-12-11: the whole row goes once the event is over, so the
+  // contact clear runs and the row (with its email hash) is then deleted too.
+  test('ended two days ago: name and email cleared, then the whole row is deleted', async () => {
     await seedEvent('evt-rc-past', day(-2));
     await seedRegistration('reg-rc-past', 'evt-rc-past');
     await nightly();
-    const r = (await row('reg-rc-past'))!;
-    expect(r).not.toBeNull();
-    expect(r.attendee_name).toBeNull();
-    expect(r.attendee_name_encrypted).toBeNull();
-    expect(r.attendee_email_encrypted).toBeNull();
-    expect(r.attendee_email_hash).toBe('a'.repeat(64));
+    expect(await row('reg-rc-past')).toBeNull();
     const audit = await E.FORMS_DB.prepare(
       `SELECT SUM(records_affected) AS n FROM pii_audit_log WHERE phase = 'registrations_contact_clear'`
     ).first<{ n: number }>();
@@ -263,7 +260,7 @@ describe('name and email are cleared the day after the event', () => {
     await seedEvent('evt-rc-pg-zzz', day(-4));
     await seedRegistration('reg-rc-pg-zzz', 'evt-rc-pg-zzz');
     await nightly();
-    expect((await row('reg-rc-pg-zzz'))!.attendee_email_encrypted).toBeNull();
+    expect(await row('reg-rc-pg-zzz')).toBeNull();
     expect((await row('reg-rc-pg-0'))!.attendee_email_encrypted).not.toBeNull();
   });
 

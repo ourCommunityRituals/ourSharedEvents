@@ -286,11 +286,9 @@ function splitMigrationSQL(sql: string): string[] {
 
 const migrationStatements = splitMigrationSQL(migrationSQL);
 
-const formsMigrationStatements = formsMigrationSQL
-  .split(';')
-  .map((s) => s.trim())
-  .filter((s) => s.length > 0)
-  .map((s) => s + ';');
+// The forms migrations may carry a trigger (0019: a write-once guard), so they
+// split the same way as the main ones.
+const formsMigrationStatements = splitMigrationSQL(formsMigrationSQL);
 
 export default defineConfig({
   plugins: [
