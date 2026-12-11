@@ -4265,6 +4265,13 @@
       "testCount": 7
     },
     {
+      "file": "workers/oursharedevents/tests/tap-targets.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 3
+    },
+    {
       "file": "workers/oursharedevents/tests/tdd-red-fe-wave.spec.ts",
       "bucket": "workerd",
       "needsReview": false,

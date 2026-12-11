@@ -316,7 +316,7 @@ ${EVENT_CARD_CORE_CSS}      .sr-only { position: absolute; width: 1px; height: 1
       .disc-q { flex: 1 1 8rem; min-width: 0; min-height: 48px; font: inherit; padding: 0.5rem 0.9rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); }
       .disc-go { min-height: 48px; padding: 0 1.1rem; border: none; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; }
       .disc-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; padding: 0; border: 0; min-inline-size: 0; }
-      .disc-chip, .disc-clear { flex: 0 1 auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.95rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); font-size: 0.95rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+      .disc-chip, .disc-clear { flex: 0 1 auto; display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 0.95rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); font-size: 0.95rem; font-weight: 600; text-decoration: none; cursor: pointer; }
       .disc-chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
       .disc-chip.active::before { content: '\\2713'; margin-inline-end: 0.35rem; }
       .disc-clear { color: var(--text); text-decoration: underline; }
@@ -363,7 +363,7 @@ ${EVENT_CARD_ACTIONS_CSS}      /* The place panels themselves (lib/map-place-pan
       .amap-pm { font-size: 0.95rem; color: var(--text-muted); margin: 0; }
       .amap-pn { display: grid; grid-template-columns: 1fr 1fr; gap: var(--tap-gap, 12px); }
       .amap-pn .disc-chip { justify-content: center; color: var(--text); }
-      .amap-all { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-text, var(--accent)); }
+      .amap-all { display: inline-flex; align-items: center; min-height: var(--tap-min); color: var(--accent-text, var(--accent)); }
       .amap svg a:focus-visible .amap-dot { stroke: var(--focus-ring, var(--text)); stroke-width: 6; }`;
 
 /**
