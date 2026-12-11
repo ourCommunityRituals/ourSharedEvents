@@ -143,6 +143,7 @@ describe('Bruno glue (enforce) with a fake bru', () => {
     retryMs = 0,
     retryStatus = 200,
     vars = {},
+    observe,
   }) {
     const sent = [];
     const tests = [];
@@ -169,7 +170,12 @@ describe('Bruno glue (enforce) with a fake bru', () => {
       tests.push({ name, ok });
     };
     const ex = (v) => ({ to: { equal: (w) => expect(v).toBe(w) } });
-    return { ctx: { bru, req, res, test: t, expect: ex, elapsed, budget }, sent, tests, vars };
+    return {
+      ctx: { bru, req, res, test: t, expect: ex, elapsed, budget, observe },
+      sent,
+      tests,
+      vars,
+    };
   }
 
   test('a fast sample sends nothing and records one passing test', async () => {
@@ -218,6 +224,29 @@ describe('Bruno glue (enforce) with a fake bru', () => {
     }
     expect(oks).toEqual([true, true, false]);
   });
+
+  // OSE-2360: the landing's time is judged warm, after the run. Here it is named, not gated.
+  test('an observed request is never re-sent, never counted, passes, and names its time', async () => {
+    const vars = {};
+    for (const elapsed of [10, 1200, 2000, 9500]) {
+      const f = fakeCtx({ elapsed, observe: true, vars });
+      await lib.enforce(f.ctx);
+      expect(f.sent).toHaveLength(0);
+      expect(f.tests).toEqual([
+        {
+          name: `${lib.OBSERVED_PREFIX} (actual: ${elapsed}ms; the warm pass judges it, OSE-2360)`,
+          ok: true,
+        },
+      ]);
+    }
+    expect(vars[lib.SLOW_SAMPLES_VAR]).toBeUndefined();
+  });
+
+  test('observe must be exactly true: anything else is judged as before', async () => {
+    const f = fakeCtx({ elapsed: 2000, observe: 'yes' });
+    await lib.enforce(f.ctx);
+    expect(f.tests[0].ok).toBe(false);
+  });
 });
 
 describe('collection wiring', () => {
@@ -244,6 +273,24 @@ describe('collection wiring', () => {
     expect(code).toContain("await require('./lib/latency-budget.js').enforce(");
     expect(code).toContain('budget: 3000');
     expect(code).not.toMatch(/to\.be\.below\(/);
+  });
+
+  test('the Pages collection records the landing (GET /) and gates every other page (OSE-2360)', () => {
+    const yaml = require('js-yaml');
+    const code = yaml
+      .load(readFileSync(join(ROOT, 'bruno/ose-pages/opencollection.yml'), 'utf8'))
+      .request.scripts.find((s) => s.type === 'after-response').code;
+    expect(code).toContain(
+      "const __isLanding = String(req.getMethod() || '').toUpperCase() === 'GET' && require('./lib/latency-budget.js').pathOf(req.getUrl()) === '/';"
+    );
+    expect(code).toContain('budget: 3000, observe: __isLanding });');
+    expect(lib.pathOf('https://stg.oursharedevents.com/?area=872664570ffffff')).toBe('/');
+    expect(lib.pathOf('https://stg.oursharedevents.com/events')).toBe('/events');
+  });
+
+  test('the API collection observes nothing: every API time is gated', () => {
+    const code = readFileSync(join(ROOT, 'bruno/ose-api/opencollection.yml'), 'utf8');
+    expect(code).not.toContain('observe:');
   });
 });
 

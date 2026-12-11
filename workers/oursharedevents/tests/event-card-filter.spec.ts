@@ -276,8 +276,8 @@ describe('OSE-1520 | the card and chips stylesheet (one copy, served to both pag
     expect(size('.tag-wrapped')).toBeGreaterThanOrEqual(0.8);
   });
 
-  test('the segmented wrapper no longer leaves a 10px strip around 44px labels: chips are the controls themselves', () => {
-    expect(rule('.disc-chip, .disc-clear')).toMatch(/min-height: 44px/);
+  test('the segmented wrapper no longer leaves a 10px strip around 48px labels: chips are the controls themselves', () => {
+    expect(rule('.disc-chip, .disc-clear')).toMatch(/min-height: var\(--tap-min\)/);
     expect(css).not.toContain('.toggle-group {');
   });
 

@@ -102,7 +102,9 @@ export function parseEventState(value: unknown): EventState {
   if (!value || typeof value !== 'string') return 'draft';
   const lower = value.toLowerCase().trim();
   if (isValidEventState(lower)) return lower;
-  console.warn(`[EventState] Unknown state value: "${value}", defaulting to draft`);
+  console.warn(
+    JSON.stringify({ event: 'event_state_unknown', value: value.slice(0, 40), fallback: 'draft' })
+  );
   return 'draft';
 }
 

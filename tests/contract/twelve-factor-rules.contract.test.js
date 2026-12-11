@@ -131,7 +131,7 @@ describe('a check counts as run only when a step executes it', () => {
  * carry an owner, ticket and review date, and never claim "enforced" for a part no check covers.
  */
 const ROLES = ['owner', 'platform', 'security'];
-const UNCOVERED = /\b(not checked|unchecked|never (?:run|seen)|no (?:test|check)|opt-in)\b/i;
+const UNCOVERED = /\b(not checked|unchecked|never (?:run|seen)|no (?:test|check)|opt-in|by hand|grandfathered)\b/i;
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Problems with one rule's record fields; pure so planted rules can be tested. */
