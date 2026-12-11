@@ -176,6 +176,9 @@ export function redactor(...secrets) {
   return (line) => live.reduce((s, x) => s.split(x).join('<redacted>'), String(line));
 }
 
+/** The only message text an error may add to the output. Anything else prints as not shown. */
+const THROW_PHRASES = ['invalid header value', 'fetch failed', 'timeout', 'terminated'];
+
 async function cf(fetchFn, token, path, init = {}) {
   const res = await fetchFn(`https://api.cloudflare.com/client/v4${path}`, {
     ...init,
@@ -309,13 +312,15 @@ export async function run({ argv, env, fetchFn, log = console.log, err = console
     );
     return 0;
   } catch (e) {
-    // Say what threw, never the value: the redactor strips either secret from the text. One
-    // yes/no about the token (a character a Cloudflare token never has) tells a clipboard slip
-    // from a network fault. No length, no position, no character is printed.
-    const why = [e?.name, e?.cause?.code, e?.message].filter(Boolean).join(': ');
+    // Say what threw, never the message: the redactor only knows the whole token, so a slice of
+    // it inside an error message would pass. Print the error name, the cause code, and one phrase
+    // from a fixed list. One yes/no about the token tells a clipboard slip from a network fault.
+    const msg = String(e?.message ?? '').toLowerCase();
+    const phrase = THROW_PHRASES.find((p) => msg.includes(p)) ?? 'another error (not shown)';
+    const kind = [e?.name, e?.cause?.code].filter((x) => /^[A-Za-z0-9_ .-]{1,40}$/.test(x ?? ''));
     const odd = /^[A-Za-z0-9_-]+$/.test(token) ? 'no' : 'yes';
     fail(
-      `The Cloudflare API call failed before an answer came back (${why}). ` +
+      `The Cloudflare API call failed before an answer came back (${[...kind, phrase].join(': ')}). ` +
         `Token has a character outside A-Z a-z 0-9 _ -: ${odd}.`
     );
     return 1;
