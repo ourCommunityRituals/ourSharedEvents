@@ -108,9 +108,9 @@ function parseISO(value: string | null): Date | null {
 
 function warn(message: string): void {
   // Console-only by design — this module has zero logger dependencies so it
-  // can be lifted into `@ocr/event-phase` without auxiliary imports. The
-  // `[EventPhase]` prefix matches the convention in event-state.ts.
-  console.warn(`[EventPhase] ${message}`);
+  // can be lifted into `@ocr/event-phase` without auxiliary imports.
+  // One JSON line, like every other log line (twelve-factor XI, 12F-XI).
+  console.warn(JSON.stringify({ event: 'event_phase_warning', detail: message }));
 }
 
 // ── Core resolver ─────────────────────────────────────────────────────────────

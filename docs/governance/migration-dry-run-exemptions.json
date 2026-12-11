@@ -1,0 +1,28 @@
+{
+  "about": "12F-XII: a migration that removes or renames a table or column, or deletes rows, needs a read-only dry-run file (workers/oursharedevents/scripts/dry-run[-forms]-NNNN-*.sql) or an entry here with a reason. Checked by scripts/ci/migration-dry-run-coverage.mjs on every pull request. Migrations merged before the check are grandfathered up to the cutoff; a later one needs a reason of its own.",
+  "DB": {
+    "cutoff": "0135",
+    "exempt": {
+      "0009": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0018": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0028": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0046": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0062": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0064": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0067": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0071": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0077": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0081": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0086": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0098": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0101": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0102": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0103": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written",
+      "0119": "grandfathered: merged before the 12F-XII coverage check (2026-12-11), no dry run written"
+    }
+  },
+  "FORMS_DB": {
+    "cutoff": "0018",
+    "exempt": {}
+  }
+}

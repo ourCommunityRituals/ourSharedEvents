@@ -73,7 +73,7 @@
       ],
       "gaps": [
         "Production has no MAP_TILES binding yet (named in env-parity as intentional while the street layer is staging-first).",
-        "Production's deployed bindings are not checked against its declared ones: the deployed-bindings check runs after the staging deploy only."
+        "The deployed-bindings check now also runs after the production deploy, but that deploy has never run, so the check has never run against production."
       ],
       "owner": "owner",
       "ticket": "OSE-2275",
@@ -178,13 +178,15 @@
       "factor": "Logs",
       "twelve_factor": "Treat logs as event streams written to stdout; the app does not route or store them.",
       "rule": "Logs are JSON lines on stdout, redacted, and kept by Workers Logs in every environment.",
-      "deviation": "We add redaction and JSON lines. Only redaction is checked.",
-      "status": "partial",
-      "checks": ["tests/e2e/0-architecture/log-redaction.invariant.spec.ts"],
+      "deviation": "We add redaction and JSON lines to what 12factor.net asks, and keep Workers Logs on in every environment.",
+      "status": "enforced",
+      "checks": [
+        "tests/e2e/0-architecture/log-redaction.invariant.spec.ts",
+        "scripts/ci/log-lines.mjs"
+      ],
       "gaps": [
         "No alerting or dashboards (OSE-1603): logs are kept, nobody is told when /health fails or 5xx climbs.",
-        "ourWKRP has no [observability] block (fixed in the ourWKRP pull request).",
-        "Only redaction is checked. That logs are JSON lines and that Workers Logs keeps them are not checked by any test."
+        "ourWKRP has no [observability] block (fixed in the ourWKRP pull request)."
       ],
       "owner": "owner",
       "ticket": "OSE-2275",
@@ -195,12 +197,12 @@
       "factor": "Admin processes",
       "twelve_factor": "Run admin and management tasks as one-off processes, in the same environment and from the same code as the app.",
       "rule": "One-off admin work (migrations, backfills, purges) runs from CI against the same release, with a read-only dry run first.",
-      "deviation": "We add a read-only dry run first, but the dry run is opt-in for each migration.",
+      "deviation": "We add a read-only dry run before a migration that loses data, which 12factor.net does not ask for.",
       "status": "partial",
-      "checks": ["scripts/ci/migration-dry-run.mjs"],
+      "checks": ["scripts/ci/migration-dry-run.mjs", "scripts/ci/migration-dry-run-coverage.mjs"],
       "gaps": [
         "The OSE-1511 post-deploy steps (0088 backfill, anon_id_returns purge, BigQuery dataset creation) and scripts/set-secrets.sh still run by hand from a workstation.",
-        "The read-only dry run is opt-in: a migration with no dry-run file passes, and most migrations have none."
+        "16 data-losing migrations merged before the dry-run coverage check are grandfathered with no dry run (docs/governance/migration-dry-run-exemptions.json). The production catch-up (OSE-1511) will apply some of them with no dry run first."
       ],
       "owner": "owner",
       "ticket": "OSE-2275",
