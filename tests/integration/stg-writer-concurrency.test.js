@@ -31,7 +31,6 @@ const STG_WRITER = { group: 'stg-writer', 'cancel-in-progress': false, queue: 'm
 describe('one writer on stg at a time', () => {
   test.each([
     'staging-event-lifecycle.yml',
-    'staging-rollback-drill.yml',
     // OSE-2009: the example fair, loaded or removed by hand.
     'stg-example-fair.yml',
     // Owner 2026-11-28: the daily tier walkthrough (three flows, screenshots).
@@ -42,6 +41,14 @@ describe('one writer on stg at a time', () => {
       expect(load(file).concurrency).toEqual(STG_WRITER);
     }
   );
+
+  // CCR G6: the rollback drill holds the staging chain's lock for the whole run
+  // (staging-chain-lock.test.js), so its one job takes stg-writer, like the stock jobs.
+  test('the rollback drill job is in the stg-writer group', () => {
+    const wf = load('staging-rollback-drill.yml');
+    expect(Object.keys(wf.jobs)).toEqual(['drill']);
+    expect(wf.jobs.drill.concurrency).toEqual(STG_WRITER);
+  });
 
   // OSE-2082: the stock run holds the staging chain's lock for the whole run
   // (staging-chain-lock.test.js), so, like the chain's T2 pages leg, it takes

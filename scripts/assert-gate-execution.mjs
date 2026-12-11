@@ -10,9 +10,12 @@
  * Trigger-aware expected set (the "Detect" decision, PO-ratified 2026-09-08):
  *   - Always: security (S0), gate (T0).
  *   - Staging lane (deploy-staging + T2 + T3, and T4 when functional): a push to
- *     main, a workflow_dispatch with deploy_staging=true, or a full-pipeline/* PR.
- *   - Production tiers are NOT part of the standard guarantee (tag/dispatch only),
- *     so they are never "expected" here.
+ *     main, a workflow_dispatch with deploy_staging=true, or a full-pipeline/* PR from
+ *     a branch of this repository (a fork's full-pipeline/* branch is a plain PR).
+ *   - Release triggers (a v* tag push, or a dispatch with deploy_production=PRODUCTION):
+ *     R0 Release build, the whole staging lane with T4, T1 Deploy → Production and
+ *     T2 Smoke → Production (12F-V, CCR H4). A red R0 there used to skip everything
+ *     after it while the reconciler and board called the run complete.
  *
  * Legit-skip rule: a skip is only a violation when it is UNEXPLAINED. If some
  * expected gate FAILED, the downstream skips are an honest cascade (the failed
@@ -50,32 +53,57 @@ const EXECUTED = new Set(['success', 'failure']);
  *     else (a skipped local-vetting is still a violation).
  */
 const STAGING_CHAIN = ['deploy-staging', 'contract-staging', 'smoke-staging', 'functional-staging'];
-const UPSTREAM_SIGNALS = { 'gate-tests': null, 'build-release': STAGING_CHAIN };
+const PRODUCTION_CHAIN = ['deploy-production', 'smoke-production'];
+const UPSTREAM_SIGNALS = {
+  'gate-tests': null,
+  'build-release': [...STAGING_CHAIN, ...PRODUCTION_CHAIN],
+};
 
 /** The set of job keys expected to EXECUTE for this trigger. */
-export function expectedGates({ eventName, ref, headRef, inputs, superseded } = {}) {
+export function expectedGates({
+  eventName,
+  ref,
+  headRef,
+  headRepo,
+  repository,
+  inputs,
+  superseded,
+} = {}) {
   const inp = inputs || {};
   const set = new Set(['security', 'gate']); // always
   // Local vetting (T2/T3 on the PR's own code) runs on every pull request, never on a push.
   if (eventName === 'pull_request') set.add('local-vetting');
 
   const onMain = eventName === 'push' && ref === 'refs/heads/main';
+  // Only a branch of this repository opts in to the staging lane. When either name is
+  // unknown, expect the lane (fail loud).
+  const fromFork = Boolean(headRepo) && Boolean(repository) && headRepo !== repository;
   const fullPipelinePr =
-    eventName === 'pull_request' && String(headRef || '').startsWith('full-pipeline/');
+    eventName === 'pull_request' && String(headRef || '').startsWith('full-pipeline/') && !fromFork;
   const dispatchDeploy = eventName === 'workflow_dispatch' && String(inp.deploy_staging) === 'true';
+  const release =
+    (eventName === 'push' && String(ref || '').startsWith('refs/tags/v')) ||
+    (eventName === 'workflow_dispatch' && String(inp.deploy_production) === 'PRODUCTION');
 
   // A push to main whose T1–T4 a newer waiting push to main covers (the supersede job,
   // scripts/ci/newer-main-run-waiting.mjs) expects no staging tiers of its own.
   const supersededMain = onMain && (superseded === true || String(superseded) === 'true');
-  const stagingLane = (onMain && !supersededMain) || fullPipelinePr || dispatchDeploy;
+  const stagingLane = (onMain && !supersededMain) || fullPipelinePr || dispatchDeploy || release;
   if (stagingLane) {
     set.add('deploy-staging');
     set.add('contract-staging');
     set.add('smoke-staging');
     // T4 runs on main / full-pipeline PR unconditionally; on dispatch only when asked.
     const functional =
-      onMain || fullPipelinePr || (eventName === 'workflow_dispatch' && String(inp.run_functional) === 'true');
+      onMain ||
+      fullPipelinePr ||
+      release ||
+      (eventName === 'workflow_dispatch' && String(inp.run_functional) === 'true');
     if (functional) set.add('functional-staging');
+  }
+  if (release) {
+    set.add('build-release');
+    for (const g of PRODUCTION_CHAIN) set.add(g);
   }
   return set;
 }
@@ -115,9 +143,20 @@ function runSelfTest() {
   const pr = { eventName: 'pull_request', headRef: 'ci/some-fix' };
   const fp = { eventName: 'pull_request', headRef: 'full-pipeline/x' };
   const disp = { eventName: 'workflow_dispatch', inputs: { deploy_staging: 'true', run_functional: 'true' } };
+  const tag = { eventName: 'push', ref: 'refs/tags/v1.2.3' };
+  const prodDisp = { eventName: 'workflow_dispatch', inputs: { deploy_production: 'PRODUCTION' } };
+  const forkFp = { eventName: 'pull_request', headRef: 'full-pipeline/x', headRepo: 'someone/fork', repository: 'org/repo' };
   const allRan = {
     security: 'success', gate: 'success', 'local-vetting': 'success', 'deploy-staging': 'success',
     'contract-staging': 'success', 'smoke-staging': 'success', 'functional-staging': 'success',
+  };
+  const relRan = {
+    ...allRan, 'build-release': 'success', 'deploy-production': 'success', 'smoke-production': 'success',
+  };
+  const relR0Red = {
+    security: 'success', gate: 'success', 'build-release': 'failure', 'deploy-staging': 'skipped',
+    'contract-staging': 'skipped', 'smoke-staging': 'skipped', 'functional-staging': 'skipped',
+    'deploy-production': 'skipped', 'smoke-production': 'skipped',
   };
   const cases = [
     // [name, context, results, expectViolation]
@@ -143,6 +182,12 @@ function runSelfTest() {
     ['full-pipeline/* PR, T4 silently skipped → VIOLATION', fp, { ...allRan, 'functional-staging': 'skipped' }, true],
     ['dispatch deploy+functional, everything ran → OK', disp, allRan, false],
     ['dispatch deploy only (no run_functional), T4 skipped → OK (T4 not expected)', { eventName: 'workflow_dispatch', inputs: { deploy_staging: 'true' } }, { ...allRan, 'functional-staging': 'skipped' }, false],
+    ['v* tag, everything ran → OK', tag, relRan, false],
+    ['v* tag, R0 FAILED so every later stage skipped → OK (R0 is the red signal)', tag, relR0Red, false],
+    ['v* tag, R0 SKIPPED and every later stage skipped → VIOLATION', tag, { ...relR0Red, 'build-release': 'skipped' }, true],
+    ['v* tag, staging green but production silently skipped → VIOLATION', tag, { ...relRan, 'deploy-production': 'skipped', 'smoke-production': 'skipped' }, true],
+    ['production dispatch, production smoke silently skipped → VIOLATION', prodDisp, { ...relRan, 'smoke-production': 'skipped' }, true],
+    ['fork PR on a full-pipeline/* branch, staging skipped → OK (a plain PR)', forkFp, { security: 'success', gate: 'success', 'local-vetting': 'success', 'deploy-staging': 'skipped' }, false],
   ];
   let failed = 0;
   for (const [name, ctx, results, expectViolation] of cases) {
@@ -171,9 +216,12 @@ function main() {
     eventName: process.env.EVENT_NAME,
     ref: process.env.REF,
     headRef: process.env.HEAD_REF,
+    headRepo: process.env.HEAD_REPO,
+    repository: process.env.REPOSITORY,
     inputs: {
       deploy_staging: process.env.INPUT_DEPLOY_STAGING,
       run_functional: process.env.INPUT_RUN_FUNCTIONAL,
+      deploy_production: process.env.INPUT_DEPLOY_PRODUCTION,
     },
     superseded: process.env.SUPERSEDED,
   });

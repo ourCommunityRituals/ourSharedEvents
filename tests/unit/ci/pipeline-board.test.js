@@ -38,6 +38,7 @@ describe('pipeline board', () => {
     expect(STAGES.map((s) => s.id)).toEqual([
       'S0',
       'T0',
+      'R0',
       'L',
       'T1',
       'T2',
@@ -88,6 +89,84 @@ describe('pipeline board', () => {
 
   test('production is optional on a normal push', () => {
     expect(state(MAIN, 'P1', ALL_RAN).note).toMatch(/tag or manual dispatch/);
+  });
+
+  // CCR H4: on a release trigger the board used to expect only S0 and T0, so a red R0 that
+  // skipped every later stage still read "Every stage expected for this trigger ran".
+  describe('release triggers (v* tag, production dispatch)', () => {
+    const TAG = { eventName: 'push', ref: 'refs/tags/v1.2.3' };
+    const PROD = { eventName: 'workflow_dispatch', inputs: { deploy_production: 'PRODUCTION' } };
+    const REL_RAN = {
+      ...ALL_RAN,
+      'build-release': 'success',
+      'deploy-production': 'success',
+      'smoke-production': 'success',
+    };
+    const R0_RED = {
+      security: 'success',
+      gate: 'success',
+      'build-release': 'failure',
+      'deploy-staging': 'skipped',
+      'contract-staging': 'skipped',
+      'smoke-staging': 'skipped',
+      'functional-staging': 'skipped',
+      'deploy-production': 'skipped',
+      'smoke-production': 'skipped',
+    };
+
+    test.each([
+      ['tag', TAG],
+      ['production dispatch', PROD],
+    ])('%s expects R0, the staging lane and production', (_n, ctx) => {
+      expect([...expectedGates(ctx)].sort()).toEqual(
+        [
+          'security',
+          'gate',
+          'build-release',
+          'deploy-staging',
+          'contract-staging',
+          'smoke-staging',
+          'functional-staging',
+          'deploy-production',
+          'smoke-production',
+        ].sort()
+      );
+    });
+
+    test('a tag where everything ran is green', () => {
+      expect(renderBoard(TAG, REL_RAN)).toContain('Every stage expected for this trigger ran');
+    });
+
+    test('a red R0 on a tag is the red signal, never "every stage ran"', () => {
+      const md = renderBoard(TAG, R0_RED);
+      expect(md).not.toContain('Every stage expected for this trigger ran');
+      expect(md).toContain('A stage failed');
+      expect(state(TAG, 'R0', R0_RED).glyph).toBe('❌');
+      expect(state(TAG, 'P1', R0_RED).state).toBe('not run: an earlier stage failed');
+    });
+
+    test('production silently skipped on a tag is flagged', () => {
+      const results = { ...REL_RAN, 'deploy-production': 'skipped', 'smoke-production': 'skipped' };
+      expect(state(TAG, 'P1', results).glyph).toBe('⚠️');
+      expect(renderBoard(TAG, results)).toContain('2 stage(s) that should have run did not');
+    });
+
+    test('R0 skipped on a tag is flagged', () => {
+      expect(state(TAG, 'R0', { ...R0_RED, 'build-release': 'skipped' }).glyph).toBe('⚠️');
+    });
+  });
+
+  test('a fork PR on a full-pipeline branch is a plain PR on the board', () => {
+    const FORK = {
+      eventName: 'pull_request',
+      headRef: 'full-pipeline/x',
+      headRepo: 'someone/fork',
+      repository: 'org/repo',
+    };
+    const results = { security: 'success', gate: 'success', 'local-vetting': 'success' };
+    expect(state(FORK, 'T1', results).state).toBe('not part of this run');
+    // Same branch name from this repository still expects the lane.
+    expect(expectedGates({ ...FORK, headRepo: 'org/repo' }).has('deploy-staging')).toBe(true);
   });
 
   test('a failed stage is red even when it was not expected', () => {

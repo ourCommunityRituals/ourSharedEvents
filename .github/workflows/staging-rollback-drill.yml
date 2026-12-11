@@ -37,13 +37,16 @@ on:
 permissions:
   contents: read
 
-# One writer on stg at a time (CCR 2026-11-07 R-07): this job, the stock load, the T2 pages
-# leg and the other stg writer
-# share this group. A second run waits; it is never cancelled out from under a run.
+# The drill rolls staging back and forward, so it holds the staging chain's lock for the
+# whole run (CCR G6): a CI run's T1 Deploy -> T4 Functional can never test a build the drill
+# swapped in between them, and the drill never rolls back mid-chain. Like the stock load,
+# the job also takes `stg-writer` (CCR 2026-11-07 R-07: one writer on stg at a time).
 # queue: max lines waiting runs up first in, first out (up to 100) instead of
-# GitHub's default of one waiting run, which a third arrival cancels.
+# GitHub's default of one waiting run, which a third arrival cancels. GitHub refuses
+# queue: max with cancel-in-progress: true, so nothing here is ever cancelled.
+# Gates: tests/integration/staging-chain-lock.test.js, stg-writer-concurrency.test.js.
 concurrency:
-  group: stg-writer
+  group: ose-staging-chain
   cancel-in-progress: false
   queue: max
 
@@ -54,6 +57,10 @@ env:
 jobs:
   drill:
     name: 'Staging rollback drill (look, or drill)'
+    concurrency:
+      group: stg-writer
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: staging

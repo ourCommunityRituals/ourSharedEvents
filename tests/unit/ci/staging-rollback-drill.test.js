@@ -47,8 +47,12 @@ describe('staging rollback drill workflow', () => {
 
   test('has read-only permissions and one run at a time', () => {
     expect(code).toMatch(/permissions:\s*\n\s+contents: read/);
+    // The run holds the staging chain's lock (CCR G6); the job is one stg writer at a time.
     expect(code).toMatch(
-      /concurrency:\s*\n\s+group: stg-writer\s*\n\s+cancel-in-progress: false\s*\n\s+queue: max\s*\n/
+      /^concurrency:\s*\n {2}group: ose-staging-chain\s*\n {2}cancel-in-progress: false\s*\n {2}queue: max\s*\n/m
+    );
+    expect(code).toMatch(
+      /^ {4}concurrency:\s*\n {6}group: stg-writer\s*\n {6}cancel-in-progress: false\s*\n {6}queue: max\s*\n/m
     );
   });
 });

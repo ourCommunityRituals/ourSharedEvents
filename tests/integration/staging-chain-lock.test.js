@@ -55,12 +55,17 @@ function evaluate(value, github, needs) {
   );
 }
 
-function ctx({ event, ref = 'refs/heads/main', headRef = '', pr, inputs = {} }) {
+const REPO = 'ourCommunityRituals/ourSharedEvents';
+function ctx({ event, ref = 'refs/heads/main', headRef = '', pr, headRepo = REPO, inputs = {} }) {
   return {
     event_name: event,
     ref,
+    repository: REPO,
     head_ref: headRef,
-    event: { pull_request: pr ? { number: pr } : {}, inputs },
+    event: {
+      pull_request: pr ? { number: pr, head: { repo: { full_name: headRepo } } } : {},
+      inputs,
+    },
   };
 }
 
@@ -92,6 +97,14 @@ const TRIGGERS = {
     ref: 'refs/pull/7/merge',
     headRef: 'full-pipeline/try',
     pr: 7,
+  }),
+  // Only a branch of this repository opts in to the full pipeline; any other head is a plain PR.
+  'fork PR on a full-pipeline branch': ctx({
+    event: 'pull_request',
+    ref: 'refs/pull/8/merge',
+    headRef: 'full-pipeline/try',
+    pr: 8,
+    headRepo: 'someone/ourSharedEvents',
   }),
   'plain dispatch': ctx({
     event: 'workflow_dispatch',
@@ -152,6 +165,14 @@ describe('one staging chain at a time', () => {
       expect(groupFor(TRIGGERS[name])).not.toBe(LOCK);
     }
   );
+
+  test('a fork PR on a full-pipeline branch is a plain PR: no lock, no deploy, cancels its own', () => {
+    const g = TRIGGERS['fork PR on a full-pipeline branch'];
+    expect(touchesStaging(g)).toBe(false);
+    expect(groupFor(g)).not.toBe(LOCK);
+    expect(cancelFor(g)).toBe(true);
+    expect(queueFor(g)).toBe('single');
+  });
 
   test('a PR push still supersedes its own stale run, and only its own', () => {
     expect(cancelFor(TRIGGERS['PR 11'])).toBe(true);
@@ -334,5 +355,45 @@ describe('the stock run shares the staging chain’s lock (OSE-2082)', () => {
       }
     }
     expect(groupText(stock.concurrency)).toBe(LOCK);
+  });
+});
+
+/**
+ * CCR G6: the staging rollback drill rolls stg back and forward. In the `stg-writer` group
+ * alone it could run between a CI run's T1 Deploy and its T3/T4, so those tiers tested a
+ * build the drill had swapped in. It now holds the chain's lock for the whole run.
+ *
+ * Born red: with the drill's run-level group back to `stg-writer`, these fail.
+ */
+describe('the rollback drill shares the staging chain’s lock (CCR G6)', () => {
+  const drill = yaml.load(
+    readFileSync(
+      join(__dirname, '..', '..', '.github', 'workflows', 'staging-rollback-drill.yml'),
+      'utf8'
+    )
+  );
+  const dc = drill.concurrency;
+
+  test('the drill only runs by hand, from a dispatch', () => {
+    expect(Object.keys(drill.on ?? drill[true])).toEqual(['workflow_dispatch']);
+  });
+
+  test('the drill run takes the staging lock, queues in order and is never cancelled', () => {
+    expect(dc.group).toBe(LOCK);
+    expect(dc['cancel-in-progress']).toBe(false);
+    expect(dc.queue).toBe('max');
+  });
+
+  test.each(Object.keys(TRIGGERS).filter((k) => touchesStaging(TRIGGERS[k])))(
+    '%s and a drill wait for each other',
+    (name) => {
+      expect(groupFor(TRIGGERS[name])).toBe(dc.group);
+    }
+  );
+
+  test('no job of the drill asks for the chain’s lock again (it would wait on itself)', () => {
+    for (const [id, job] of Object.entries(drill.jobs)) {
+      expect(String(job.concurrency?.group ?? ''), id).not.toBe(LOCK);
+    }
   });
 });
