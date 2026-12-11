@@ -333,6 +333,12 @@ describe('I5: the CodeQL gate covers the scripts that gate', () => {
     expect(cq.isGatePath(uri)).toBe(false);
   });
 
+  test('a finding message cannot end its table cell early', () => {
+    // A backslash before a pipe would otherwise escape the escape and let the pipe close the cell.
+    expect(cq.cell('a\\|b|c')).toBe('a\\\\\\|b\\|c');
+    expect(cq.cell('plain')).toBe('plain');
+  });
+
   test('every check the twelve-factor rules name is gate code', () => {
     const reg = JSON.parse(
       fs.readFileSync(path.join(ROOT, 'docs/governance/twelve-factor-rules.json'), 'utf8')

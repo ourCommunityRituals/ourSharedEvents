@@ -111,6 +111,11 @@ function sarifFiles(target) {
     .filter((f) => f.endsWith('.sarif'));
 }
 
+/** A Markdown table cell: backslashes first, then the pipe that would end the cell. */
+export function cell(text) {
+  return String(text).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
+}
+
 function summarize({ gated, reported }) {
   const byRule = new Map();
   for (const f of reported) {
@@ -126,7 +131,7 @@ function summarize({ gated, reported }) {
     lines.push('| Rule | Severity | Location | Message |', '| --- | --- | --- | --- |');
     for (const f of gated)
       lines.push(
-        `| \`${f.ruleId}\` | ${f.severity} | \`${f.uri}:${f.line}\` | ${f.message.replace(/\|/g, '\\|')} |`
+        `| \`${f.ruleId}\` | ${f.severity} | \`${f.uri}:${f.line}\` | ${cell(f.message)} |`
       );
     lines.push('');
   }
