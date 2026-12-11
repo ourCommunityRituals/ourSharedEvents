@@ -115,4 +115,15 @@ describe('forms database retention ceiling (90 days, owner 2026-10-11)', () => {
       expect(v).toBeLessThanOrEqual(FORMS_RETENTION_CEILING_DAYS);
     }
   });
+  test('every environment states the email-list window itself (named envs do not inherit [vars])', () => {
+    const toml = readFileSync(join(root, 'wrangler.toml'), 'utf8');
+    for (const section of ['[vars]', '[env.staging.vars]', '[env.production.vars]']) {
+      const start = toml.indexOf(`\n${section}\n`);
+      expect(start, section).toBeGreaterThan(-1);
+      const rest = toml.slice(start + section.length + 2);
+      const next = rest.search(/^\[/m);
+      const body = next === -1 ? rest : rest.slice(0, next);
+      expect(body, section).toMatch(/^SUBSCRIBERS_RETENTION_DAYS\s*=\s*"90"/m);
+    }
+  });
 });

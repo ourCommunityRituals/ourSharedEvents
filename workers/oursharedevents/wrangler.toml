@@ -333,6 +333,9 @@ WORKER_BUILD_VERSION = "stg-2026.03.22"
 # Named CF envs do NOT inherit top-level [vars] — declare launch config explicitly
 # (CCR-PR567 re-run item 9 / L2). Otherwise staging runs the invisible code defaults.
 DRAFT_EXPIRY_DAYS = "30"
+# Email-list retention, stated here because named envs do not inherit [vars] (owner 2026-10-11:
+# 90 days; the code default is the same 90, so this makes it visible, not different).
+SUBSCRIBERS_RETENTION_DAYS = "90"
 # Scan return-signal retention (lib/scan-returns-retention.ts, OSE-1351/OSE-1659):
 # the nightly sweep deletes scan_node_returns rows older than N days and
 # anon_id_returns rows not seen for N days. 365 = the ose_anon cookie lifetime,
@@ -546,6 +549,9 @@ WORKER_BUILD_VERSION = "prod-2026.03.22"
 # Named CF envs do NOT inherit top-level [vars] — declare launch config explicitly
 # (CCR-PR567 re-run item 9 / L2). Otherwise production runs the invisible code defaults.
 DRAFT_EXPIRY_DAYS = "30"
+# Email-list retention, stated here because named envs do not inherit [vars] (owner 2026-10-11:
+# 90 days; the code default is the same 90, so this makes it visible, not different).
+SUBSCRIBERS_RETENTION_DAYS = "90"
 # Scan return-signal retention (lib/scan-returns-retention.ts, OSE-1351/OSE-1659):
 # the nightly sweep deletes scan_node_returns rows older than N days and
 # anon_id_returns rows not seen for N days. 365 = the ose_anon cookie lifetime,
