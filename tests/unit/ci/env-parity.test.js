@@ -1283,8 +1283,16 @@ describe('top-level environment settings (12F-X parity)', () => {
   const intoProd = (line) => BASE.replace(PROD_HEAD, `${PROD_HEAD}${line}\n`);
 
   test.each([
-    ['a different compatibility date', 'compatibility_date = "2020-01-01"', 'scalar:compatibility_date'],
-    ['compatibility flags on one side', 'compatibility_flags = ["nodejs_compat"]', 'scalar:compatibility_flags'],
+    [
+      'a different compatibility date',
+      'compatibility_date = "2020-01-01"',
+      'scalar:compatibility_date',
+    ],
+    [
+      'compatibility flags on one side',
+      'compatibility_flags = ["nodejs_compat"]',
+      'scalar:compatibility_flags',
+    ],
     ['another entry file', 'main = "src/other.ts"', 'scalar:main'],
     ['logpush on one side', 'logpush = true', 'scalar:logpush'],
   ])('%s in production only is unlisted', (_name, line, key) => {
@@ -1304,11 +1312,15 @@ describe('top-level environment settings (12F-X parity)', () => {
 
   test('production with no routes and workers_dev unset counts as on workers.dev', () => {
     const noRoutes = BASE.replace(/(\[env\.production\]\nname = "w-prod"\n)routes = .*\n/, '$1');
-    expect(keys(parity.compareEnvironments(noRoutes), 'unlisted')).toContain('production:reachable-outside-routes');
+    expect(keys(parity.compareEnvironments(noRoutes), 'unlisted')).toContain(
+      'production:reachable-outside-routes'
+    );
   });
 
   test('preview URLs on production fail', () => {
-    expect(parity.reachableOutsideRoutes({ routes: '[x]', preview_urls: true })).toMatch(/preview_urls/);
+    expect(parity.reachableOutsideRoutes({ routes: '[x]', preview_urls: true })).toMatch(
+      /preview_urls/
+    );
   });
 
   test('workers_dev false with routes is fine, and the same settings on both sides pass', () => {

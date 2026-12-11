@@ -259,7 +259,18 @@ jobs:
         run: node scripts/ci/deps-resolved.mjs
 
       - name: '12F-III: no new hard-coded OCR domain in Worker code'
-        run: node scripts/ci/config-literals.mjs
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          ARGS=()
+          if [ -n "$BASE_REF" ]; then
+            git fetch -q --depth=1 origin "$BASE_REF"
+            if git cat-file -e FETCH_HEAD:docs/governance/twelve-factor-baseline.json 2>/dev/null; then
+              git show FETCH_HEAD:docs/governance/twelve-factor-baseline.json > "$RUNNER_TEMP/base-12f-baseline.json"
+              ARGS=(--base-baseline "$RUNNER_TEMP/base-12f-baseline.json")
+            fi
+          fi
+          node scripts/ci/config-literals.mjs "${ARGS[@]}"
 
       - name: '12F-V: build once, identical for staging and production'
         id: release

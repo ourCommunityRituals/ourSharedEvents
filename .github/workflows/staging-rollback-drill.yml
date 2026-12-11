@@ -127,7 +127,7 @@ jobs:
           [ -n "$PREV" ] || exit 0
           for DIR in workers/oursharedevents/migrations workers/oursharedevents/migrations-forms; do
             git diff --name-only "$PREV" HEAD -- "$DIR" \
-              | node scripts/ci/release-rollbackability.mjs --dir "$DIR" --label "$(basename "$DIR") since HEAD~1"
+              | node scripts/ci/release-rollbackability.mjs --dir "$DIR" --names-only --label "$(basename "$DIR") since HEAD~1"
           done
 
       - name: 'DRILL: roll back, check the site, and always roll forward again'

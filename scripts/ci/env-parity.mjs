@@ -126,8 +126,10 @@ const hasRoutes = (v) => {
  */
 export function reachableOutsideRoutes(values) {
   if (values.workers_dev !== undefined && isTrue(values.workers_dev)) return 'workers_dev is true';
-  if (values.workers_dev === undefined && !hasRoutes(values)) return 'workers_dev is unset and there are no routes';
-  if (values.preview_urls !== undefined && isTrue(values.preview_urls)) return 'preview_urls is true';
+  if (values.workers_dev === undefined && !hasRoutes(values))
+    return 'workers_dev is unset and there are no routes';
+  if (values.preview_urls !== undefined && isTrue(values.preview_urls))
+    return 'preview_urls is true';
   return null;
 }
 const crons = (sections, env) =>
@@ -258,7 +260,7 @@ export function compareEnvironments(tomlText) {
   const sTop = envScalars(sections, 'staging');
   const pTop = envScalars(sections, 'production');
   for (const key of new Set([...Object.keys(sTop), ...Object.keys(pTop)])) {
-    const same = String(sTop[key]) === String(pTop[key]) && (key in sTop) === (key in pTop);
+    const same = String(sTop[key]) === String(pTop[key]) && key in sTop === key in pTop;
     const why = INTENTIONAL_SCALAR_DIFFERENCES[key];
     if (why) {
       if (!same) add('intentional', `scalar:${key}`, why);
@@ -274,7 +276,8 @@ export function compareEnvironments(tomlText) {
 
   // Production answers only on its own routes.
   const outside = reachableOutsideRoutes(pTop);
-  if (outside) add('unlisted', 'production:reachable-outside-routes', `[env.production] ${outside}`);
+  if (outside)
+    add('unlisted', 'production:reachable-outside-routes', `[env.production] ${outside}`);
 
   return summarize(findings);
 }

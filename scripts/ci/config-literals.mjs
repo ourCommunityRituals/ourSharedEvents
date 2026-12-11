@@ -11,11 +11,15 @@
  *     the baseline (docs/governance/twelve-factor-baseline.json, "hostLiterals") allows it;
  *   - a file that is not in the baseline may hold none.
  *
- * Lowering a count is always allowed, and the run says when the baseline can come down. Raising one
- * needs the baseline edited in the same PR, where review sees it.
+ * Lowering a count is always allowed, and the run says when the baseline can come down. On a pull
+ * request CI also passes the base branch's copy of the baseline (--base-baseline): the baseline may
+ * not allow more than that copy did, so a raise in the same PR is red. A deliberate raise (owner
+ * decision) is an admin merge over this red step, as for the CI integrity ratchets.
  *
  *   node scripts/ci/config-literals.mjs
+ *   node scripts/ci/config-literals.mjs --base-baseline base.json   # also hold the baseline to the base branch
  *   node scripts/ci/config-literals.mjs --write-baseline   # after a change that lowers counts
+ *   node scripts/ci/config-literals.mjs --root <dir>       # another tree (tests)
  *   node scripts/ci/config-literals.mjs --self-test
  */
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -65,6 +69,16 @@ export function ratchet(current, allowed) {
   return { ok: over.length === 0, over, canLower };
 }
 
+/** Baseline entries that allow more than the base branch's copy did. Pure. */
+export function baselineRaises(baseline, base) {
+  const raises = [];
+  for (const [file, max] of Object.entries(baseline ?? {})) {
+    const was = base?.[file] ?? 0;
+    if (Number(max) > Number(was)) raises.push({ file, max, was });
+  }
+  return raises;
+}
+
 export function selfTest() {
   const cases = [
     ['finds a bare host', countHosts("const u = 'https://oursharedevents.com/x'") === 1],
@@ -75,6 +89,9 @@ export function selfTest() {
     ['a file over its count fails', !ratchet({ 'a.ts': 3 }, { 'a.ts': 2 }).ok],
     ['at the count passes', ratchet({ 'a.ts': 2 }, { 'a.ts': 2 }).ok],
     ['below the count passes and says so', ratchet({}, { 'a.ts': 2 }).canLower.length === 1],
+    ['a baseline raised above the base copy fails', baselineRaises({ 'a.ts': 3 }, { 'a.ts': 2 }).length === 1],
+    ['a baseline entry the base copy lacks fails', baselineRaises({ 'b.ts': 1 }, {}).length === 1],
+    ['a lowered or equal baseline passes', baselineRaises({ 'a.ts': 1 }, { 'a.ts': 2, 'c.ts': 1 }).length === 0],
   ];
   let bad = 0;
   for (const [name, ok] of cases) {
@@ -87,14 +104,29 @@ export function selfTest() {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const argv = process.argv.slice(2);
   if (argv[0] === '--self-test') process.exit(selfTest());
-  const baselinePath = join(ROOT, BASELINE);
+  const rootAt = argv.indexOf('--root');
+  const root = rootAt === -1 ? ROOT : argv[rootAt + 1];
+  const baselinePath = join(root, BASELINE);
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
-  const current = scan(ROOT);
-  if (argv[0] === '--write-baseline') {
+  const current = scan(root);
+  if (argv.includes('--write-baseline')) {
     baseline.hostLiterals = current;
     writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + '\n');
     console.log(`wrote ${Object.keys(current).length} files to ${BASELINE}`);
     process.exit(0);
+  }
+  let raised = [];
+  const baseAt = argv.indexOf('--base-baseline');
+  if (baseAt !== -1) {
+    const basePath = argv[baseAt + 1];
+    if (!basePath) {
+      console.log('::error title=12F-III baseline::--base-baseline needs a file');
+      process.exit(1);
+    }
+    raised = baselineRaises(baseline.hostLiterals, JSON.parse(readFileSync(basePath, 'utf8')).hostLiterals);
+    for (const r of raised) {
+      console.log(`::error file=${BASELINE},title=12F-III baseline raised::${r.file} is allowed ${r.max}; the base branch allowed ${r.was}. Raising the baseline is an owner decision (admin merge), not a change a PR can make on its own.`);
+    }
   }
   const res = ratchet(current, baseline.hostLiterals);
   for (const o of res.over) {
@@ -102,6 +134,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   for (const l of res.canLower) console.log(`notice: ${l.file} is down to ${l.n} (baseline ${l.max}); run with --write-baseline to lock it in.`);
   const total = Object.values(current).reduce((a, b) => a + b, 0);
-  console.log(res.ok ? `12F-III: ${total} host literal(s) in Worker code, none new.` : `12F-III: ${res.over.length} file(s) over the baseline.`);
-  process.exit(res.ok ? 0 : 1);
+  const ok = res.ok && raised.length === 0;
+  console.log(
+    ok
+      ? `12F-III: ${total} host literal(s) in Worker code, none new.`
+      : `12F-III: ${res.over.length} file(s) over the baseline, ${raised.length} baseline entr${raised.length === 1 ? 'y' : 'ies'} raised.`
+  );
+  process.exit(ok ? 0 : 1);
 }

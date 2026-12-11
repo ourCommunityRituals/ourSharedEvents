@@ -15,7 +15,11 @@
  *     | node scripts/ci/release-rollbackability.mjs --dir workers/oursharedevents/migrations --label DB
  *
  * The migration names are taken from stdin (any text; every NNNN_name.sql in it
- * counts). Comments in the SQL are ignored.
+ * counts). Comments in the SQL are ignored. Wrangler output that names no
+ * migration and does not say "No migrations to apply" (an error, a sign-in
+ * prompt) is reported as unknown, never as an all-clear. With --names-only,
+ * stdin is a plain list of file names (git diff --name-only), and an empty list
+ * means nothing to apply.
  */
 import { readFileSync, appendFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -71,8 +75,21 @@ export function assess(names, read) {
   };
 }
 
+/** Whether stdin could be read as a migration list. Pure. */
+export function listRecognised(text, namesOnly = false) {
+  if (namesOnly) return true;
+  const t = String(text ?? '');
+  return namesIn(t).length > 0 || /No migrations to apply/i.test(t);
+}
+
 export function render(label, result) {
   const lines = [`### Rollback-ability: ${label}`, ''];
+  if (result.unknown) {
+    lines.push(
+      '**UNKNOWN.** The migration list could not be read (no migration named and no "No migrations to apply"), so treat this release as not known to be roll-back-able.'
+    );
+    return lines.join('\n');
+  }
   if (result.checked === 0) {
     lines.push('No unapplied migrations: this release adds nothing the old code could not run on.');
     return lines.join('\n');
@@ -102,7 +119,7 @@ function main(argv) {
   const label = arg('--label') ?? 'migrations';
   if (!dir) {
     console.error(
-      'usage: release-rollbackability.mjs --dir <migrations dir> [--label <name>]  (names on stdin)'
+      'usage: release-rollbackability.mjs --dir <migrations dir> [--label <name>] [--names-only]  (names on stdin)'
     );
     return 2;
   }
@@ -117,11 +134,19 @@ function main(argv) {
     const f = join(dir, n);
     return existsSync(f) ? readFileSync(f, 'utf8') : null;
   });
+  if (!listRecognised(stdin, argv.includes('--names-only'))) {
+    result.unknown = true;
+    result.rollbackable = false;
+  }
   const out = render(label, result);
   console.log(out);
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${out}\n\n`);
-  if (!result.rollbackable && result.checked > 0)
+  if (result.unknown)
+    console.log(
+      '::warning::' + `${label}: the migration list could not be read; roll-back-ability unknown`
+    );
+  else if (!result.rollbackable && result.checked > 0)
     console.log('::warning::' + `${label}: this release is not roll-back-able`);
   return 0;
 }
