@@ -8,6 +8,11 @@
  * list as `?code=`, which only forwards to `/e/<code>` (handlePublicPage), so
  * the per-caller guess limit and the one 404 page apply exactly as for a
  * typed address. Nothing is stored and nothing is checked here.
+ *
+ * Owner, 2026-12-11: nobody wants to type a code; QR codes and short links are
+ * how people reach an event. So on the public /events list the box is not shown
+ * up front: it sits inside a closed Deeper Dive (lib/event-discovery). On the
+ * wrong-code page it stays in the open, for a person whose code did not work.
  */
 import { msg } from './i18n/catalog';
 import { DEFAULT_LANG, type Lang } from './i18n/languages';

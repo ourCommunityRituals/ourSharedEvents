@@ -32,6 +32,8 @@
  * Worker's UTC clock, which would make "today" wrong every evening.
  */
 
+import { renderCodeBox } from './event-code-box';
+import { deeperDiveBox } from './deeper-dive';
 import { escapeHtml } from './html-escape';
 import { injectMarker } from './inject-marker';
 import { zonedDatePart } from './event-datetime';
@@ -42,7 +44,6 @@ import { normalizeZip, type PlacedEvent } from './zip-areas';
 import { fmt, fmtCount, msg, type MessageKey } from './i18n/catalog';
 import { DEFAULT_LANG, INTL_LOCALE, type Lang } from './i18n/languages';
 import { withLangPrefix } from './i18n/path-prefix';
-import { renderCodeBox } from './event-code-box';
 import {
   EVENT_FORMATS,
   eventFormatLabel,
@@ -551,7 +552,7 @@ export function renderDiscoveryFilters(
           <input id="disc-q" class="disc-q" type="search" name="q" value="${qEsc}" maxlength="${Q_MAX_LEN}" placeholder="${msg(lang, 'disc.searchPlaceholder')}" autocomplete="off" data-testid="disc-q" />
           <button type="submit" class="disc-go" data-testid="disc-go">${msg(lang, 'disc.search')}</button>
         </form>
-        ${renderCodeBox(lang)}
+        ${deeperDiveBox(msg(lang, 'code.label'), renderCodeBox(lang), msg(lang, 'deeperDive.label'))}
         ${EVENTS_FILTERS_STYLE}${AREA_FILTERS_STYLE}
         ${filtersToggle(clear !== '')}
         ${filtersChip(msg(lang, 'area.filters'))}

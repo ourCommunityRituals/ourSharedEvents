@@ -475,10 +475,34 @@ describe('a guessed code of a draft opens nothing about it (2026-10-10)', () => 
       expect(await res.text()).toContain('action="/es/events"');
     });
 
-    test('the events list has a code box', async () => {
+    // Owner, 2026-12-11: nobody wants to type a code; QR codes and short links are
+    // how people reach an event. So the public list does not lead with a code box:
+    // it sits inside a closed Deeper Dive, one tap away for the person who has a
+    // printed code and no camera. The wrong-code page keeps its box in the open.
+    test('the events list tucks the code box inside a closed Deeper Dive', async () => {
       const res = await SELF.fetch(`${ORIGIN}/events`);
       expect(res.status).toBe(200);
-      expect(await res.text()).toContain('data-testid="code-box"');
+      const html = await res.text();
+      const dive =
+        /<details class="deeper-dive"( open)?>(?:(?!<\/details>)[\s\S])*data-testid="code-box"/.exec(
+          html
+        );
+      expect(dive, 'the code box is inside a Deeper Dive').not.toBeNull();
+      expect(dive![1], 'collapsed by default').toBeUndefined();
+      expect(html).toContain('aria-label="Deeper Dive: Event code"');
+      // The search stays the first thing, and the box is not drawn before it.
+      expect(html.indexOf('data-testid="disc-search"')).toBeLessThan(
+        html.indexOf('data-testid="code-box"')
+      );
+    });
+
+    test('the wrong-code page keeps its code box in the open', async () => {
+      const res = await SELF.fetch(`${ORIGIN}/e/ZZZZZZ`);
+      const html = await res.text();
+      expect(html).toContain('data-testid="code-box"');
+      expect(html).not.toMatch(
+        /<details class="deeper-dive"[^>]*>(?:(?!<\/details>)[\s\S])*data-testid="code-box"/
+      );
     });
 
     test('/events?code= forwards what was typed to /e/<code>, spaces and all', async () => {
