@@ -126,6 +126,50 @@ describe('12F-II deps-resolved', () => {
     fs.writeFileSync(path.join(d, 'package.json'), '{nope');
     expect(deps.checkManifest(path.join(d, 'package.json'))[0].problem).toMatch(/not JSON/);
   });
+
+  test.each([
+    ['a hub package from the registry', { dependencies: { '@ocr/ui': '^1.0.0' } }, []],
+    ['a hub package as an npm alias', { dependencies: { '@ocr/ui': 'npm:@ocr-other/ui@1' } }, []],
+    ['another name aliased into the hub scope', { devDependencies: { ui: 'npm:@ocr/ui@1' } }, []],
+    ['a hub package from git', { optionalDependencies: { '@ocr/flags': 'github:x/flags' } }, []],
+    ['an expected hub package dropped', { dependencies: {} }, ['@ocr/flags']],
+  ])('hub scope: %s is a problem', (_n, pkg, expected) => {
+    expect(deps.hubScopeProblems(pkg, expected).length).toBeGreaterThan(0);
+  });
+
+  test('hub scope: the expected packages as local folders pass', () => {
+    const pkg = { dependencies: { '@ocr/flags': 'file:../packages/flags', left: '^2.0.0' } };
+    expect(deps.hubScopeProblems(pkg, ['@ocr/flags'])).toEqual([]);
+  });
+
+  test('both repo manifests are checked, and each expects its hub packages', () => {
+    expect(deps.DEFAULT_MANIFESTS).toEqual(['package.json', 'workers/oursharedevents/package.json']);
+    for (const m of deps.DEFAULT_MANIFESTS) expect(deps.EXPECTED_LOCAL[m]?.length).toBeGreaterThan(0);
+    expect(deps.EXPECTED_LOCAL['workers/oursharedevents/package.json']).toEqual(
+      expect.arrayContaining(['@ocr/ui', '@ocr/signals', '@ocr/flags', '@ocr/data-provider'])
+    );
+  });
+
+  test('run() exits 1 on a registry hub package, a missing folder, and on no manifests', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'deps-run-'));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ dependencies: { '@ocr/ui': '^1.0.0' } }));
+      expect(deps.run([path.join(d, 'package.json')], d)).toBe(1);
+      fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ dependencies: { '@ocr/ui': 'file:./nope' } }));
+      expect(deps.run([path.join(d, 'package.json')], d)).toBe(1);
+      expect(deps.run([], d)).toBe(1);
+      // At the root path the expected list applies, so dropping @ocr/flags fails there.
+      fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ dependencies: {} }));
+      expect(deps.run([path.join(d, 'package.json')], d)).toBe(1);
+      fs.mkdirSync(path.join(d, 'app', 'ui'), { recursive: true });
+      fs.writeFileSync(path.join(d, 'app', 'ui', 'package.json'), JSON.stringify({ name: '@ocr/ui' }));
+      fs.writeFileSync(path.join(d, 'app', 'package.json'), JSON.stringify({ dependencies: { '@ocr/ui': 'file:./ui' } }));
+      expect(deps.run([path.join(d, 'app', 'package.json')], d)).toBe(0);
+    } finally {
+      log.mockRestore();
+    }
+  });
 });
 
 describe('12F-III config-literals', () => {

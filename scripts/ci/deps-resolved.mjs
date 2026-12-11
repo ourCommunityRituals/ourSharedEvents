@@ -14,7 +14,11 @@
  *   3. when node_modules exists next to the package.json, node_modules/<name> resolves to that
  *      same folder (npm linked what was declared, not a stale copy).
  *
- * Registry dependencies are npm's job (package-lock.json + `npm ci` already fail on a mismatch).
+ * It also fails unless every @ocr/* dependency (and every alias that points into @ocr/*) is a
+ * `file:` / `link:` folder, and unless each manifest in EXPECTED_LOCAL still declares the hub
+ * packages it is known to need. The hub packages only ever come from the staged hub commit.
+ *
+ * Other registry dependencies are npm's job (package-lock.json + `npm ci` fail on a mismatch).
  *
  *   node scripts/ci/deps-resolved.mjs                       # the repo's package.json files
  *   node scripts/ci/deps-resolved.mjs path/to/package.json  # named ones
@@ -28,6 +32,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DEFAULT_MANIFESTS = ['package.json', 'workers/oursharedevents/package.json'];
 const FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+export const HUB_SCOPE = '@ocr/';
+/** The hub packages each repo manifest must declare as local folders (paths from the repo root). */
+export const EXPECTED_LOCAL = Object.freeze({
+  'package.json': ['@ocr/flags'],
+  'workers/oursharedevents/package.json': ['@ocr/data-provider', '@ocr/flags', '@ocr/signals', '@ocr/ui'],
+});
+const LOCAL_SPEC = /^(file|link):(.+)$/;
 
 /** The local-path dependencies one package.json declares. Pure. */
 export function localDeps(pkg) {
@@ -39,6 +50,29 @@ export function localDeps(pkg) {
     }
   }
   return out;
+}
+
+/**
+ * Hub-scope problems in one package.json: an @ocr/* dependency (or an alias into @ocr/*) that is
+ * not a local folder, and an expected hub package that is not declared as one. Pure.
+ */
+export function hubScopeProblems(pkg, expected = []) {
+  const problems = [];
+  const local = new Set();
+  for (const field of FIELDS) {
+    for (const [name, rawSpec] of Object.entries(pkg?.[field] ?? {})) {
+      const spec = String(rawSpec);
+      const isLocal = LOCAL_SPEC.test(spec);
+      if (name.startsWith(HUB_SCOPE) && isLocal) local.add(name);
+      if ((name.startsWith(HUB_SCOPE) || spec.includes(HUB_SCOPE)) && !isLocal) {
+        problems.push({ name, problem: `${field} spec '${spec}' is not a local folder; hub packages come only from the staged hub commit` });
+      }
+    }
+  }
+  for (const name of expected) {
+    if (!local.has(name)) problems.push({ name, problem: 'expected hub package is not declared as a local folder' });
+  }
+  return problems;
 }
 
 const readJson = (p) => {
@@ -81,9 +115,24 @@ export function checkManifest(manifestPath) {
   });
 }
 
-export function run(manifests) {
+/** The EXPECTED_LOCAL list for a manifest path, by its path from the repo root. */
+export function expectedFor(manifestPath, root = ROOT) {
+  const rel = resolve(manifestPath).slice(resolve(root).length + 1).split('\\').join('/');
+  return EXPECTED_LOCAL[rel] ?? [];
+}
+
+export function run(manifests, root = ROOT) {
   let bad = 0;
+  if (!manifests.length) {
+    console.log('::error title=12F-II dependency does not resolve::no package.json was checked');
+    return 1;
+  }
   for (const m of manifests) {
+    const pkg = readJson(m);
+    for (const r of pkg ? hubScopeProblems(pkg, expectedFor(m, root)) : []) {
+      bad++;
+      console.log(`::error title=12F-II dependency does not resolve::${m}: ${r.name}: ${r.problem}`);
+    }
     for (const r of checkManifest(m)) {
       if (r.problem) {
         bad++;
@@ -118,6 +167,10 @@ export function selfTest() {
   rmSync(join(t, 'app/node_modules/@ocr/flags'));
   symlinkSync(join(t, 'packages/flags'), join(t, 'app/node_modules/@ocr/flags'));
   cases.push(['linked to the declared folder passes', problemOf() === null]);
+  cases.push(['an @ocr package from the registry fails', hubScopeProblems({ dependencies: { '@ocr/ui': '^1.0.0' } }).length === 1]);
+  cases.push(['an alias into @ocr fails', hubScopeProblems({ dependencies: { ui: 'npm:@ocr/ui@1' } }).length === 1]);
+  cases.push(['a dropped expected package fails', hubScopeProblems({ dependencies: {} }, ['@ocr/ui']).length === 1]);
+  cases.push(['the expected local packages pass', hubScopeProblems({ dependencies: { '@ocr/ui': 'file:../ui' } }, ['@ocr/ui']).length === 0]);
   rmSync(t, { recursive: true, force: true });
   let bad = 0;
   for (const [name, ok] of cases) {
