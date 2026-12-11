@@ -12,6 +12,7 @@
 import { describe, it, expect } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { renderCodeBox } from '../src/lib/event-code-box';
+import { deeperDiveBox } from '../src/lib/deeper-dive';
 import { LANGUAGES } from '../src/lib/i18n/languages';
 import { msg } from '../src/lib/i18n/catalog';
 
@@ -71,5 +72,23 @@ describe('renderCodeBox', () => {
         msg('en', 'code.label')
       );
     }
+  });
+});
+
+describe('deeperDiveBox: a Deeper Dive that holds markup', () => {
+  test('is a closed native details, names its topic, escapes it, and keeps the body as markup', () => {
+    const html = deeperDiveBox(
+      'Code <b>"x"</b>',
+      '<form data-testid="inner"></form>',
+      'Más a fondo'
+    );
+    const d = new JSDOM(html).window.document;
+    const det = d.querySelector('details.deeper-dive')!;
+    expect(det.hasAttribute('open')).toBe(false);
+    expect(d.querySelector('summary')!.getAttribute('aria-label')).toBe(
+      'Más a fondo: Code <b>"x"</b>'
+    );
+    expect(d.querySelectorAll('b')).toHaveLength(0);
+    expect(det.querySelector('[data-testid="inner"]')).not.toBeNull();
   });
 });

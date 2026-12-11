@@ -25,3 +25,13 @@ export function deeperDive(
   const id = testId ? ` data-testid="${esc(testId)}"` : '';
   return `<details class="deeper-dive"><summary class="btn btn-outline" aria-label="${esc(label)}: ${esc(topic)}">${esc(label)} ›</summary><p class="detail-card-sub"${id}>${esc(text)}</p></details>`;
 }
+
+/**
+ * A Deeper Dive that holds markup, not a paragraph: for a small control that
+ * would crowd the screen if it were always in view (the /events code box, owner
+ * 2026-12-11). Same button, same native <details>, closed by default. `bodyHtml`
+ * is trusted markup built by the caller; `topic` and `label` are escaped here.
+ */
+export function deeperDiveBox(topic: string, bodyHtml: string, label = 'Deeper Dive'): string {
+  return `<details class="deeper-dive"><summary class="btn btn-outline" aria-label="${esc(label)}: ${esc(topic)}">${esc(label)} ›</summary><div>${bodyHtml}</div></details>`;
+}

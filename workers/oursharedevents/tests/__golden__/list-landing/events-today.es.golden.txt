@@ -187,13 +187,13 @@
           <input id="disc-q" class="disc-q" type="search" name="q" value="" maxlength="60" placeholder="Nombre, lugar, ciudad o código postal" autocomplete="off" data-testid="disc-q" />
           <button type="submit" class="disc-go" data-testid="disc-go">Buscar</button>
         </form>
-        
+        <details class="deeper-dive"><summary class="btn btn-outline" aria-label="Más a fondo: Código del evento">Más a fondo ›</summary><div>
   <form class="form-field" method="get" action="/es/events" data-testid="code-box">
     <label for="code-box-input">Código del evento</label>
     <input id="code-box-input" class="input" type="text" name="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-box-hint" data-testid="code-box-input" />
     <p id="code-box-hint" class="form-hint">Seis letras y números, de un cartel o un mensaje. Sirven mayúsculas o minúsculas.</p>
     <button type="submit" class="btn btn-primary" data-testid="code-box-go">Abrir evento</button>
-  </form>
+  </form></div></details>
         <style>.toggle-radio{position:absolute;opacity:0;pointer-events:none}#filters-open:checked~.area-filters-btn label{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}#filters-open:checked~.area-filters-btn label::before{content:'\2713';margin-inline-end:.35rem}#filters-open:focus-visible~.area-filters-btn label{outline:3px solid var(--accent);outline-offset:2px}</style><style>@media(max-width:599.98px){.toggle-radio{width:1px;height:1px;margin:0}#filters-open:not(:checked)~.toggle-radio:not([name=type]),#filters-open:not(:checked)~.area-filters{display:none}}@media(min-width:600px){.area-filters-btn,#filters-open{display:none}}</style>
         <input type="checkbox" id="filters-open" class="toggle-radio" checked />
         <div class="disc-chips area-filters-btn"><label class="disc-chip" for="filters-open" data-testid="area-filters-btn">Filtros</label></div>
