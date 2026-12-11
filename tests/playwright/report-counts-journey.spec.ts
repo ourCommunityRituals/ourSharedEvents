@@ -250,7 +250,13 @@ test('displays under the floor of 5: the report still shows no number', async ({
   // each is counted as a display, so two screens are four displays.
   counted += await oneScreen(browser, nextScreen++);
   counted += await oneScreen(browser, nextScreen++);
-  expect(counted, 'displays the server counted').toBeGreaterThan(0);
+  // When this is 0 the Worker refused every beacon. It says why, in its own log
+  // only, as one line: {"type":"BEACON_NOT_COUNTED","reason":"token|bot|duplicate|flood"}.
+  // The playwright webServer pipes that to the [WebServer] lines of this job's log.
+  expect(
+    counted,
+    'displays the server counted (no 201: find BEACON_NOT_COUNTED in the [WebServer] log lines for the reason)'
+  ).toBeGreaterThan(0);
   expect(counted, 'still under the floor').toBeLessThan(FLOOR);
 
   // The page floors as well (shared-report.html), so the words below would
