@@ -249,18 +249,37 @@ describe('R5 the backstop is the stored expiry, not a ceiling from registering',
 });
 
 describe('R7 write-once is held by the code (no D1 triggers, migration 0025), and a malformed date is never read as long past', () => {
-  test('no code under src deletes or replaces rows of the frozen table', async () => {
+  // The scan, with its patterns in one place so planted cases can prove it can fail.
+  const FROZEN_WRITES = [
+    /DELETE\s+FROM\s+event_final_registrations/i,
+    /INSERT\s+OR\s+(REPLACE|IGNORE)\s+INTO\s+event_final_registrations/i,
+    /REPLACE\s+INTO\s+event_final_registrations/i,
+    /UPDATE\s+event_final_registrations/i,
+    /ON\s+CONFLICT[^;]*DO\s+UPDATE[^;]*event_final_registrations|INTO\s+event_final_registrations[^;]*ON\s+CONFLICT/i,
+  ];
+  const touches = (text: string): boolean => FROZEN_WRITES.some((re) => re.test(text));
+
+  test('the scan catches planted writes (it can fail)', () => {
+    for (const bad of [
+      'DELETE FROM event_final_registrations WHERE 1',
+      'INSERT OR REPLACE INTO event_final_registrations (a) VALUES (1)',
+      'INSERT OR IGNORE INTO event_final_registrations (a) VALUES (1)',
+      'REPLACE INTO event_final_registrations (a) VALUES (1)',
+      'UPDATE event_final_registrations SET n = 1',
+      'INSERT INTO event_final_registrations (a) VALUES (1) ON CONFLICT DO UPDATE SET n = 2',
+    ])
+      expect(touches(bad), bad).toBe(true);
+    expect(touches('SELECT SUM(n) FROM event_final_registrations WHERE event_id = ?1')).toBe(false);
+  });
+
+  test('no code under src deletes, replaces or updates rows of the frozen table', async () => {
     const files = import.meta.glob('../src/**/*.ts', {
       query: '?raw',
       import: 'default',
       eager: true,
     });
-    for (const [file, src] of Object.entries(files)) {
-      const text = src as string;
-      expect(text, file).not.toMatch(/DELETE\s+FROM\s+event_final_registrations/i);
-      expect(text, file).not.toMatch(/INSERT\s+OR\s+REPLACE\s+INTO\s+event_final_registrations/i);
-      expect(text, file).not.toMatch(/UPDATE\s+event_final_registrations/i);
-    }
+    for (const [file, src] of Object.entries(files))
+      expect(touches(src as string), file).toBe(false);
   });
 
   test('a date that is not YYYY-MM-DD keeps its rows and its contacts', async () => {
