@@ -187,10 +187,10 @@ function privacyNotice(formType: NoticeForm, legalTier = 1, lang: Lang = DEFAULT
 const FORM_CSS = `
   body { line-height: 1.4; }
   header { background: var(--surface); color: var(--text); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; text-align: center; }
-  header h1 { overflow-wrap: anywhere; font-size: 1.1rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
-  header h1 .ose-tagline { display: block; font-size: .875rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  header .brand-label { margin: 0; overflow-wrap: anywhere; font-size: 1.1rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+  header .brand-label .ose-tagline { display: block; font-size: .875rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
   header .event-meta { font-size: .95rem; margin: .25rem 0 0; overflow-wrap: anywhere; }
-  header .event-name { font-size: 1.4rem; font-weight: 700; margin-top: .25rem; overflow-wrap: anywhere; }
+  header .event-name { font-size: 1.4rem; font-weight: 700; letter-spacing: normal; margin: .25rem 0 0; overflow-wrap: anywhere; }
   main { max-width: 480px; margin: 0 auto; padding: 1.5rem 1rem; }
   .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
   .form-card h2 { font-size: 1.15rem; font-weight: 600; margin-bottom: 1rem; color: var(--text); }
@@ -931,8 +931,8 @@ function formPage(
     <div class="form-topbar" data-testid="form-topbar">
     ${renderLanguageMenu({ lang, path: menuPath, nonce })}
     </div>
-    <h1>OurSharedEvents<span class="ose-tagline" data-testid="brand-tagline">${msg(lang, 'brand.tagline')}</span></h1>
-    <div class="event-name" data-testid="form-event-name">${isolateTyped(lang, eventName)}</div>${metaHtml ? `\n    ${metaHtml}` : ''}
+    <p class="brand-label">OurSharedEvents<span class="ose-tagline" data-testid="brand-tagline">${msg(lang, 'brand.tagline')}</span></p>
+    <h1 class="event-name" data-testid="form-event-name">${isolateTyped(lang, eventName)}</h1>${metaHtml ? `\n    ${metaHtml}` : ''}
   </header>
   <!-- OSE-222: sponsor logo strip — hidden by default. Populated on
        page load by formJsSponsor using the surface=public bundle.

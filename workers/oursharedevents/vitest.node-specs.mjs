@@ -494,6 +494,7 @@ export const NODE_SPECS = [
   'tests/reduced-motion.spec.ts',
   'tests/calendar-one-control.spec.ts',
   'tests/tap-targets.spec.ts',
+  'tests/form-heading-order.spec.ts',
   // OSE-1850: the form pages in every language. Golden renders through
   // handleFormPage with a stub DB, and the forms' scripts in jsdom; no runtime.
   'tests/form-pages-language-golden.spec.ts',
