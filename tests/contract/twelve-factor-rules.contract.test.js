@@ -124,3 +124,146 @@ describe('a check counts as run only when a step executes it', () => {
     expect(runByWorkflow('scripts/ci/config-literals.mjs', runCommands([text]))).toBe(false);
   });
 });
+
+/**
+ * Honest records (CCR 2026-12-10, wave 4). The registry is the compliance record, so it must
+ * say what 12factor.net asks next to what this repository enforces, name every deviation,
+ * carry an owner, ticket and review date, and never claim "enforced" for a part no check covers.
+ */
+const ROLES = ['owner', 'platform', 'security'];
+const UNCOVERED = /\b(not checked|unchecked|never (?:run|seen)|no (?:test|check)|opt-in)\b/i;
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Problems with one rule's record fields; pure so planted rules can be tested. */
+function recordProblems(r, now = today()) {
+  const p = [];
+  if (typeof r.twelve_factor !== 'string' || r.twelve_factor.length < 20)
+    p.push('twelve_factor missing');
+  if (typeof r.deviation !== 'string' || !r.deviation.trim()) p.push('deviation missing');
+  if (!ROLES.includes(r.owner)) p.push(`owner '${r.owner}' is not a role`);
+  if (!/^OSE-\d+$/.test(r.ticket || '')) p.push('ticket missing');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.review_by || '') || Number.isNaN(Date.parse(r.review_by)))
+    p.push('review_by missing');
+  else if (r.review_by < now) p.push(`review_by ${r.review_by} has passed`);
+  if (r.status === 'enforced' && r.gaps.some((g) => UNCOVERED.test(g)))
+    p.push('enforced, but a gap names an uncovered part');
+  return p;
+}
+
+/** The deviations table on the human page, as id -> row text. */
+function deviationRows(doc) {
+  const start = doc.indexOf('## How these rules differ from 12factor.net');
+  if (start < 0) return new Map();
+  const end = doc.indexOf('\n## ', start + 5);
+  const section = doc.slice(start, end < 0 ? undefined : end);
+  return new Map(
+    section
+      .split('\n')
+      .filter((l) => /^\| (12F-[IVX]+|CCR) \|/.test(l))
+      .map((l) => [l.split('|')[1].trim(), l])
+  );
+}
+
+describe('twelve-factor registry is an honest record', () => {
+  test.each(REG.rules.map((r) => [r.id, r]))(
+    '%s has its record fields and an honest status',
+    (_id, r) => {
+      expect(recordProblems(r)).toEqual([]);
+    }
+  );
+
+  test('every status in use is defined, and no rule uses a status that is gone', () => {
+    expect(Object.keys(REG.statuses)).not.toContain('enforced-after-merge');
+    for (const r of REG.rules) expect(Object.keys(REG.statuses)).toContain(r.status);
+  });
+
+  test('port binding (VII) and disposability (IX) are named as deviations', () => {
+    for (const id of ['12F-VII', '12F-IX']) {
+      expect(REG.rules.find((r) => r.id === id).deviation).toMatch(/^Deviation:/);
+    }
+  });
+
+  test('every deviation is on the human page, word for word', () => {
+    const rows = deviationRows(DOC);
+    for (const r of REG.rules.filter((x) => x.deviation !== 'none')) {
+      expect(rows.get(r.id), `${r.id} in the deviations table`).toBeTruthy();
+      expect(rows.get(r.id)).toContain(r.deviation);
+    }
+  });
+
+  test('the 12F-III literal count matches the baseline file', () => {
+    const base = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'docs/governance/twelve-factor-baseline.json'), 'utf8')
+    );
+    const gap = REG.rules
+      .find((r) => r.id === '12F-III')
+      .gaps.find((g) => /twelve-factor-baseline\.json/.test(g));
+    expect(gap).toBeTruthy();
+    const counts = Object.values(base.hostLiterals);
+    const total = counts.reduce((a, b) => a + b, 0);
+    expect(gap).toContain(`(${total} in ${counts.length} files on `);
+  });
+
+  test('drift "block" mode is described as an alert, never as stopping a deploy', () => {
+    const x = REG.rules.find((r) => r.id === '12F-X');
+    const all = [x.rule, ...x.gaps].join(' ');
+    expect(all).not.toMatch(/blocks only/);
+    expect(all).toMatch(/alert, not a gate/);
+    const section = DOC.slice(DOC.indexOf('## Dev/prod parity (12F-X)'));
+    expect(section).toMatch(/does not stop a deploy or a merge/);
+    expect(section).not.toMatch(/It blocks only when/);
+  });
+
+  test('the 2026-12-02 self-review is marked superseded', () => {
+    const old = fs.readFileSync(
+      path.join(ROOT, 'docs/governance/TWELVE-FACTOR-REVIEW-2026-12-02.md'),
+      'utf8'
+    );
+    expect(old.split('\n').slice(0, 5).join('\n')).toMatch(/\*\*Superseded\.\*\*/);
+  });
+});
+
+describe('honest-record checks catch planted faults', () => {
+  const good = REG.rules.find((r) => r.id === '12F-II');
+  const plant = (over) => ({ ...good, ...over });
+
+  test.each([
+    ['no 12factor.net text', { twelve_factor: '' }, /twelve_factor/],
+    ['no deviation', { deviation: ' ' }, /deviation/],
+    ['a person as owner', { owner: 'Jane Doe' }, /not a role/],
+    ['no ticket', { ticket: 'TBD' }, /ticket/],
+    ['a review date that has passed', { review_by: '2026-01-01' }, /has passed/],
+    ['a review date that is not a date', { review_by: 'soon' }, /review_by missing/],
+    [
+      'enforced with an unchecked part',
+      { status: 'enforced', gaps: ['Retention is not checked by any test.'] },
+      /uncovered/,
+    ],
+    [
+      'enforced with an opt-in part',
+      { status: 'enforced', gaps: ['The dry run is opt-in.'] },
+      /uncovered/,
+    ],
+  ])('planted: %s', (_name, over, re) => {
+    expect(recordProblems(plant(over)).join('; ')).toMatch(re);
+  });
+
+  test.each(REG.rules.filter((r) => r.status === 'partial').map((r) => [r.id, r]))(
+    'planted: %s marked enforced again is caught',
+    (_id, r) => {
+      expect(recordProblems({ ...r, status: 'enforced' }).join('; ')).toMatch(/uncovered/);
+    }
+  );
+
+  test('planted: a partial rule may name an unchecked part', () => {
+    expect(
+      recordProblems(plant({ status: 'partial', gaps: ['Retention is not checked by any test.'] }))
+    ).toEqual([]);
+  });
+
+  test('planted: a deviation missing from the page is caught', () => {
+    const doc = DOC.replace(/^\| 12F-VII \|.*$/gm, '');
+    expect(deviationRows(doc).has('12F-VII')).toBe(false);
+    expect(deviationRows(DOC).has('12F-VII')).toBe(true);
+  });
+});

@@ -1,5 +1,7 @@
 # Twelve-factor governance gates review (OSE-2275), 2026-12-02
 
+> **Superseded.** This review is kept as a record only. It was not a gated CCR and its 92% is a self-assessment. The gated CCR of 2026-12-10 (`.claude/outputs/CCR-twelve-factor-gates-2026-12-10.md`) replaces it, and the current statuses are in `twelve-factor-rules.json` and `TWELVE-FACTOR.md`. Do not cite this score.
+
 [Claude] ran this. [Matt] asked for it on 2026-12-01: define twelve-factor governance, enforce it through CI/CD, verify with CCR and blue/red teaming. Security detail from the blue and red seats is kept in the private security repo; this file names fixes, not weaknesses.
 
 ## Method (read this first)
