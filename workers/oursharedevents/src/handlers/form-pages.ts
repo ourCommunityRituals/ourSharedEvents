@@ -234,7 +234,7 @@ const FORM_CSS = `
   .checkin-tap button { font-size: 1.35rem; line-height: 1.2; padding: 1.25rem; overflow-wrap: break-word; hyphens: auto; border-radius: 50%; width: 200px; height: 200px; margin: 1rem auto; display: block; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 0.1s, opacity 0.1s; user-select: none; }
   @media (prefers-reduced-motion: reduce) { .checkin-tap button { transition: none; } }
   .walk-in-row { color: var(--text-muted); font-size: 1rem; }
-  .checkin-tap .walk-in-btn { width: auto; height: auto; min-height: 44px; margin: .5rem auto 0; padding: .6rem 1.1rem; border-radius: 8px; font-size: 1rem; background: var(--surface); color: var(--text); border: 1.5px solid var(--border-strong); }
+  .checkin-tap .walk-in-btn { width: auto; height: auto; min-height: var(--tap-min); margin: .5rem auto 0; padding: .6rem 1.1rem; border-radius: 8px; font-size: 1rem; background: var(--surface); color: var(--text); border: 1.5px solid var(--border-strong); }
   .checkin-tap .count { font-size: 2rem; font-weight: 700; color: var(--text); margin-top: 1rem; }
   /* OSE-222: sponsor logo strip in form header. Renders hidden by
      default; gets .has-sponsors class via JS only if sponsor-bundle
