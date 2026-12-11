@@ -141,4 +141,4 @@ Before the first apply (Jon, 2026-12-10): all three edge-rule workflows (`stg ci
 
 The name alone protects nothing: GitHub creates an unprotected environment on first use if the name does not exist. The control exists only after `stg-edge` is created with required approval and branch `main` only, and the repository-level WAF token is deleted. Then prove it before any apply: dispatch a workflow in `dry-run` from a throwaway branch and expect GitHub to refuse the branch. Record the result here (date, run link, refused or not). No apply before that proof.
 
-Proof record: not done yet.
+Proof record: 2026-12-11, done. A `stg ci edge rule` dry run dispatched from branch `claude/project-thread-5nw8pp` was refused before any step ran: run 48816448505, "Branch ... is not allowed to deploy to stg-edge due to environment protection rules." The branch rule holds. Next: the same dry run from `main`, approved by the owner.
