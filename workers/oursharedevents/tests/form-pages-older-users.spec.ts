@@ -99,7 +99,7 @@ const READING = [
 ];
 // Small print that stays a label, never below 14px.
 const SMALL_PRINT = [
-  'header h1 .ose-tagline',
+  'header .brand-label .ose-tagline',
   '.form-sponsor-strip .strip-label',
   '.form-sponsor-strip .sponsor-name',
   '.form-sponsor-thanks .thanks-label',
