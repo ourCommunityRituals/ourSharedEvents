@@ -270,7 +270,8 @@ describe('a run', () => {
     expect(r.code).toBe(1);
     expect(r.out).toContain('TypeError');
     expect(r.out).toContain('invalid header value');
-    expect(r.out).toContain('some NOT valid');
+    expect(r.out).toContain('outside A-Z a-z 0-9 _ -: yes');
+    expect(r.out).not.toMatch(/\b\d+ characters\b|length/);
     expect(r.out).not.toContain('xyz-0123');
   });
 
