@@ -254,9 +254,17 @@ jobs:
           node scripts/ci/deps-resolved.mjs --self-test
           node scripts/ci/config-literals.mjs --self-test
           node scripts/ci/release-drift.mjs --self-test
+          node scripts/ci/migration-dry-run-coverage.mjs --self-test
+          node scripts/ci/log-lines.mjs --self-test
 
       - name: '12F-II: every local dependency resolves'
         run: node scripts/ci/deps-resolved.mjs
+
+      - name: '12F-XI: every log line is JSON, and Workers Logs is on'
+        run: node scripts/ci/log-lines.mjs
+
+      - name: '12F-XII: every data-losing migration has a dry run'
+        run: node scripts/ci/migration-dry-run-coverage.mjs
 
       - name: '12F-III: no new hard-coded OCR domain in Worker code'
         env:
@@ -3682,6 +3690,15 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy "$GITHUB_WORKSPACE/dist/worker-release/index.js" --no-bundle --config wrangler.toml --env production
         working-directory: ${{ env.WORKER_DIR }}
+
+      # 12F-IV on production too: the deployed script carries every binding wrangler.toml
+      # declares under [env.production]. Same check and credential as staging; prints
+      # binding names and types only, never ids or values.
+      - name: 'Gate: deployed bindings match wrangler.toml (production)'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_OSE }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ci/deployed-bindings.mjs --env production
 
       - name: Wait + Health check
         env:

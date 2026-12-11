@@ -25,15 +25,15 @@ Statuses were re-checked on 2026-12-11 against what can actually fail, after the
 | 12F-I | Codebase | One repo per deployable; production ships only a commit on main. | `assert-on-main.sh`, release manifest | enforced |
 | 12F-II | Dependencies | Every dependency declared and pinned; every local dependency resolves to the package it names; hub packages staged from the pinned merged commit or the build fails. | `deps-resolved.mjs`, `ci-stage-ocr-workspace.sh` (@ocr/flags now required) | enforced |
 | 12F-III | Config | No credential in the repo; secrets present before changes; every env difference named; no new hard-coded OCR domain in Worker code. | `env-parity.mjs`, `config-literals.mjs` | partial (the ratchet counts hosts, not which) |
-| 12F-IV | Backing services | Attached through bindings; no placeholder id; deployed bindings match declared. | `check-binding-placeholders.mjs`, `deployed-bindings.mjs` | partial (deployed bindings checked on staging only) |
+| 12F-IV | Backing services | Attached through bindings; no placeholder id; deployed bindings match declared. | `check-binding-placeholders.mjs`, `deployed-bindings.mjs` | partial (the production check has never run) |
 | 12F-V | Build, release, run | Build once; the bundle is byte-identical for staging and production; staging and production deploy that verified artifact. | `release-bundle.mjs` | partial (the production leg has never run) |
 | 12F-VI | Processes | Request state only in D1, KV, R2 or a limiter. | platform | platform |
 | 12F-VII | Port binding | Served by routes, no server of its own. | platform | platform |
 | 12F-VIII | Concurrency | Scale by request; cron triggers declared the same in every env. | `env-parity.mjs` | enforced |
 | 12F-IX | Disposability | Rollback possible, and a release that cannot roll back is named first. | `release-rollbackability.mjs` (advisory: names it, never fails) | report-only |
 | 12F-X | Dev/prod parity | Production runs a staging-proven commit, at most 0 migrations and 14 days behind. | `release-drift.mjs`, `env-parity.mjs` | report-only (not met today) |
-| 12F-XI | Logs | JSON lines, redacted, kept by Workers Logs. | `log-redaction.invariant.spec.ts` | partial (redaction only) |
-| 12F-XII | Admin processes | One-off admin work runs from CI with a read-only dry run first. | `migration-dry-run.mjs` | partial (the dry run is opt-in, and some work still runs by hand) |
+| 12F-XI | Logs | JSON lines, redacted, kept by Workers Logs. | `log-redaction.invariant.spec.ts`, `log-lines.mjs` | enforced |
+| 12F-XII | Admin processes | One-off admin work runs from CI with a read-only dry run first. | `migration-dry-run.mjs`, `migration-dry-run-coverage.mjs` | partial (some work still runs by hand; 16 older migrations have no dry run) |
 | CCR | Governance gate | Changes to these rules or checks carry a CCR at 95%+ over 5+ loops; every check born red; merge-blocking only as required checks. | `ccr-gate.mjs` | report-only |
 
 ## How these rules differ from 12factor.net
@@ -51,8 +51,8 @@ The rules above are this repository's rules. Where one asks less than, or someth
 | 12F-VIII | Scale out through the process model, with different process types for different work. | Our rule covers only scheduled work being declared the same in every environment; it does not check that behaviour is the same. |
 | 12F-IX | Processes start fast and shut down gracefully, and work is safe to interrupt. | Deviation: our rule is about rolling back a release. Startup time, graceful shutdown and safe interruption are not checked; startup is measured by a script that no workflow runs. |
 | 12F-X | Keep development, staging and production as similar as possible: small gaps in time, people and tools. | Our rule measures only the time and migration gap between staging and production. |
-| 12F-XI | Treat logs as event streams written to stdout; the app does not route or store them. | We add redaction and JSON lines. Only redaction is checked. |
-| 12F-XII | Run admin and management tasks as one-off processes, in the same environment and from the same code as the app. | We add a read-only dry run first, but the dry run is opt-in for each migration. |
+| 12F-XI | Treat logs as event streams written to stdout; the app does not route or store them. | We add redaction and JSON lines to what 12factor.net asks, and keep Workers Logs on in every environment. |
+| 12F-XII | Run admin and management tasks as one-off processes, in the same environment and from the same code as the app. | We add a read-only dry run before a migration that loses data, which 12factor.net does not ask for. |
 
 ## Build once, promote the same bundle (12F-V)
 
@@ -71,6 +71,7 @@ The rules above are this repository's rules. Where one asks less than, or someth
 | Layer | File | What it proves |
 | --- | --- | --- |
 | Unit | `tests/unit/ci/twelve-factor-gates.test.js` | Each check's logic, including each one failing on a planted fault (tampered file, wrong commit, stale link, new literal, one migration behind). |
+| Unit | `tests/unit/ci/twelve-factor-production-checks.test.js` | 12F-XI JSON log lines and Workers Logs settings, 12F-XII dry-run coverage for data-losing migrations, and the production bindings check after Deploy, each with its planted fault. |
 | Contract | `tests/contract/twelve-factor-rules.contract.test.js` | The rules file and this page agree; every named check exists and a workflow runs it; every rule not enforced lists its gaps. |
 | Integration | `tests/integration/twelve-factor-wiring.test.js` | The pipeline wiring: R0 cannot be skipped or swallowed, both deploys need it, verify sits between download and Deploy, nothing deploys a fresh build. Each planted loosening of the wiring is caught. |
 | End to end (smoke) | `scripts/ci/release-smoke.sh` in R0 | The built artifact boots and answers `/health`. |
