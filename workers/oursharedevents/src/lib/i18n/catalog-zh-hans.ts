@@ -13,6 +13,8 @@ export const zh_hans: Record<MessageKey, string> = {
   'share.label': '分享这个活动',
   'share.copied': '链接已复制！',
   'calendar.label': '添加到日历',
+  'calendar.this': '仅此活动',
+  'calendar.all': '此主办方的所有活动',
   'calendar.ics': 'Apple 或 Outlook',
   'calendar.subscribe': '订阅日历',
   'calendar.subscribe.apple': 'Apple 日历',

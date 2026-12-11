@@ -13,6 +13,8 @@ export const hi: Record<MessageKey, string> = {
   'share.label': 'यह कार्यक्रम साझा करें',
   'share.copied': 'लिंक कॉपी हो गया!',
   'calendar.label': 'कैलेंडर में जोड़ें',
+  'calendar.this': 'सिर्फ़ यह कार्यक्रम',
+  'calendar.all': 'इस आयोजक के सभी कार्यक्रम',
   'calendar.ics': 'Apple या Outlook',
   'calendar.subscribe': 'कैलेंडर की सदस्यता लें',
   'calendar.subscribe.apple': 'Apple कैलेंडर',

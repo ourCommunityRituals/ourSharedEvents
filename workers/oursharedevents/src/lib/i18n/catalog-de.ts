@@ -13,6 +13,8 @@ export const de: Record<MessageKey, string> = {
   'share.label': 'Veranstaltung teilen',
   'share.copied': 'Link kopiert!',
   'calendar.label': 'Zum Kalender hinzufügen',
+  'calendar.this': 'Nur diese Veranstaltung',
+  'calendar.all': 'Alle Veranstaltungen dieses Gastgebers',
   'calendar.ics': 'Apple oder Outlook',
   'calendar.subscribe': 'Kalender abonnieren',
   'calendar.subscribe.apple': 'Apple Kalender',

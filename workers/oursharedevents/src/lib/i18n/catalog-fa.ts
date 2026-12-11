@@ -13,6 +13,8 @@ export const fa: Record<MessageKey, string> = {
   'share.label': 'این رویداد را هم‌رسانی کنید',
   'share.copied': 'پیوند کپی شد!',
   'calendar.label': 'افزودن به تقویم',
+  'calendar.this': 'فقط این رویداد',
+  'calendar.all': 'همه رویدادهای این میزبان',
   'calendar.ics': 'Apple یا Outlook',
   'calendar.subscribe': 'اشتراک تقویم',
   'calendar.subscribe.apple': 'تقویم Apple',

@@ -13,6 +13,8 @@ export const ur: Record<MessageKey, string> = {
   'share.label': 'یہ تقریب شیئر کریں',
   'share.copied': 'لنک کاپی ہو گیا!',
   'calendar.label': 'کیلنڈر میں شامل کریں',
+  'calendar.this': 'صرف یہ تقریب',
+  'calendar.all': 'اس میزبان کی تمام تقریبات',
   'calendar.ics': 'Apple یا Outlook',
   'calendar.subscribe': 'کیلنڈر کو سبسکرائب کریں',
   'calendar.subscribe.apple': 'Apple کیلنڈر',

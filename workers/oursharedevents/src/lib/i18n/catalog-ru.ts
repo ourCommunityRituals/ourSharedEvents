@@ -13,6 +13,8 @@ export const ru: Record<MessageKey, string> = {
   'share.label': 'Поделиться событием',
   'share.copied': 'Ссылка скопирована!',
   'calendar.label': 'Добавить в календарь',
+  'calendar.this': 'Только это событие',
+  'calendar.all': 'Все события этого организатора',
   'calendar.ics': 'Apple или Outlook',
   'calendar.subscribe': 'Подписаться на календарь',
   'calendar.subscribe.apple': 'Календарь Apple',

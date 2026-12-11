@@ -1038,14 +1038,15 @@ function renderShareBlock(
 /**
  * OSE-2045 — subscribe to every public event of this event's brand (the feed at
  * /brands/<brand>/calendar.ics, OSE-2013). Owner, 2026-11-14: the online
- * calendars come first, then the .ics address. Same CSP-safe <details> menu and
- * classes as "Add to calendar"; no script, no new style.
+ * calendars come first, then the .ics address. OSE-2359 (owner, 2026-12-10): these
+ * links are the second group of the one "Add to calendar" menu, not a button of
+ * their own. Same classes as "Add to calendar"; no script, no new style.
  *
  * Shown only when this event is itself in the feed (published, active and past
  * the publish grace). An event that opens by link only is not in its brand's
  * feed, and its brand may have no feed at all, so it does not offer one.
  */
-export function renderSubscribeMenu(
+export function renderSubscribeOptions(
   row: PublicEventRow,
   origin: string,
   lang: Lang,
@@ -1055,17 +1056,11 @@ export function renderSubscribeMenu(
   if (!isRoutable(row, { now })) return '';
   const links = buildBrandSubscribeLinks(origin, row.brand_id);
   if (!links) return '';
-  const label = msg(lang, 'calendar.subscribe');
   const external = 'target="_blank" rel="noopener noreferrer"';
-  return `<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="subscribe-calendar">
-    <summary class="ose-calendar-link ose-calendar-summary" data-testid="subscribe-calendar-summary">${label}</summary>
-    <div class="ose-calendar-options" role="group" aria-label="${label}">
-      <a class="ose-calendar-option" data-testid="subscribe-calendar-google" href="${esc(links.google)}" ${external}>Google Calendar</a>
+  return `<a class="ose-calendar-option" data-testid="subscribe-calendar-google" href="${esc(links.google)}" ${external}>Google Calendar</a>
       <a class="ose-calendar-option" data-testid="subscribe-calendar-outlook" href="${esc(links.outlook)}" ${external}>Outlook.com</a>
       <a class="ose-calendar-option" data-testid="subscribe-calendar-apple" href="${esc(links.webcal)}">${msg(lang, 'calendar.subscribe.apple')}</a>
-      <a class="ose-calendar-option" data-testid="subscribe-calendar-ics" href="${esc(links.ics)}">${msg(lang, 'calendar.subscribe.ics')}</a>
-    </div>
-  </details>`;
+      <a class="ose-calendar-option" data-testid="subscribe-calendar-ics" href="${esc(links.ics)}">${msg(lang, 'calendar.subscribe.ics')}</a>`;
 }
 
 function renderEventActions(
@@ -1085,20 +1080,39 @@ function renderEventActions(
   const googleUrl = row.start_date ? buildGoogleCalendarUrl(row, shareUrl) : null;
   // OSE-1373: a wrapped event has no future to add — the recap passes
   // `calendar: false`, so only Share remains in its actions row.
-  const menu =
+  // OSE-2359: one control. "Just this event" (this event's own links) and, for
+  // an event that is in its brand's feed, "All events from this host". A heading
+  // shows only when there are two groups; a plain <strong> needs no new style.
+  const thisEvent =
     opts.calendar !== false && row.start_date
-      ? `<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="add-to-calendar">
+      ? `${
+          googleUrl
+            ? `<a class="ose-calendar-option" data-testid="add-to-calendar-google" href="${esc(googleUrl)}" target="_blank" rel="noopener noreferrer">Google Calendar</a>
+      `
+            : ''
+        }<a class="ose-calendar-option" data-testid="add-to-calendar-ics" href="${calendarHref}" download>${icsLabel}</a>`
+      : '';
+  // An admin draft preview shows what the public will see with its controls
+  // switched off; a draft is in no feed, so the host group is not drawn there.
+  const hostFeed =
+    opts.inert === true ? '' : renderSubscribeOptions(row, new URL(shareUrl).origin, lang);
+  const two = Boolean(thisEvent && hostFeed);
+  const group = (key: 'calendar.this' | 'calendar.all', id: string, links: string) =>
+    `${two || key === 'calendar.all' ? `<strong data-testid="calendar-heading-${id}">${msg(lang, key)}</strong>\n      ` : ''}${links}`;
+  const body = [
+    thisEvent ? group('calendar.this', 'this', thisEvent) : '',
+    hostFeed ? group('calendar.all', 'all', hostFeed) : '',
+  ]
+    .filter(Boolean)
+    .join('\n      ');
+  const menu = body
+    ? `<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="add-to-calendar">
     <summary class="ose-calendar-link ose-calendar-summary" data-testid="add-to-calendar-summary">${calendarLabel}</summary>
-    <div class="ose-calendar-options" role="group" aria-label="${calendarLabel}">${
-      googleUrl
-        ? `
-      <a class="ose-calendar-option" data-testid="add-to-calendar-google" href="${esc(googleUrl)}" target="_blank" rel="noopener noreferrer">Google Calendar</a>`
-        : ''
-    }
-      <a class="ose-calendar-option" data-testid="add-to-calendar-ics" href="${calendarHref}" download>${icsLabel}</a>
+    <div class="ose-calendar-options" role="group" aria-label="${calendarLabel}">
+      ${body}
     </div>
   </details>`
-      : '';
+    : '';
   // OSE-1684: Share hands out the short /e/<code> link, so each open counts as
   // a share of the event (owner 2026-10-09). The canonical address, og:url and
   // the calendar entry keep the readable /events/<id>/<name>. No code yet
@@ -1108,11 +1122,6 @@ function renderEventActions(
   const shareLink = row.share_code
     ? `${new URL(shareUrl).origin}${withLangPrefix(lang, `/e/${encodeURIComponent(row.share_code)}`)}`
     : shareUrl;
-  // An admin draft preview shows what the public will see with its controls
-  // switched off; a draft is in no feed, so the menu is not drawn there at all.
-  // When there is no menu the row is byte for byte what it was before OSE-2045.
-  const subscribe =
-    opts.inert === true ? '' : renderSubscribeMenu(row, new URL(shareUrl).origin, lang);
   // OSE-1998: a fair with a stall in use links to its stall list. The handler
   // passes the address only when that list opens; the link carries no count.
   // The row's own outlined button class, so no new style is needed.
@@ -1121,7 +1130,7 @@ function renderEventActions(
     : '';
   return `<div class="ose-event-actions" data-testid="event-actions">
   ${renderShareBlock(shareLink, row.title, nonce, lang, opts.inert === true)}
-  ${menu}${subscribe ? `\n  ${subscribe}` : ''}${stalls ? `\n  ${stalls}` : ''}
+  ${menu}${stalls ? `\n  ${stalls}` : ''}
 </div>`;
 }
 

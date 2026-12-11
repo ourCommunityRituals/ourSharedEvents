@@ -13,6 +13,8 @@ export const tl: Record<MessageKey, string> = {
   'share.label': 'Ibahagi ang kaganapan na ito',
   'share.copied': 'Nakopya ang link!',
   'calendar.label': 'Idagdag sa kalendaryo',
+  'calendar.this': 'Ang kaganapang ito lang',
+  'calendar.all': 'Lahat ng kaganapan ng host na ito',
   'calendar.ics': 'Apple o Outlook',
   'calendar.subscribe': 'Mag-subscribe sa kalendaryo',
   'calendar.subscribe.apple': 'Kalendaryo ng Apple',

@@ -744,6 +744,13 @@
       "testCount": 3
     },
     {
+      "file": "workers/oursharedevents/tests/calendar-one-control.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 5
+    },
+    {
       "file": "workers/oursharedevents/tests/campaign-events.spec.ts",
       "bucket": "workerd",
       "needsReview": false,

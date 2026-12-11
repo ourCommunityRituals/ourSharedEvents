@@ -13,6 +13,8 @@ export const bn: Record<MessageKey, string> = {
   'share.label': 'এই অনুষ্ঠানটি শেয়ার করুন',
   'share.copied': 'লিংক কপি হয়েছে!',
   'calendar.label': 'ক্যালেন্ডারে যোগ করুন',
+  'calendar.this': 'শুধু এই ইভেন্ট',
+  'calendar.all': 'এই আয়োজকের সব ইভেন্ট',
   'calendar.ics': 'Apple বা Outlook',
   'calendar.subscribe': 'ক্যালেন্ডারে সাবস্ক্রাইব করুন',
   'calendar.subscribe.apple': 'Apple ক্যালেন্ডার',

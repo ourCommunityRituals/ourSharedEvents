@@ -211,9 +211,9 @@ test.describe('Launch story smoke — PR #645 public/admin surfaces', () => {
     ).toBeVisible();
     // OSE-2045: a listed event also offers its brand's feed, online
     // calendars first, then Apple, then the .ics address.
-    await page.locator('[data-testid="subscribe-calendar-summary"]').click();
+    // OSE-2359: the host feed is the second group of the same menu, already open.
     const subscribeOptions = page.locator(
-      '[data-testid="subscribe-calendar"] a[data-testid^="subscribe-calendar-"]'
+      '[data-testid="add-to-calendar"] a[data-testid^="subscribe-calendar-"]'
     );
     await expect(subscribeOptions).toHaveCount(4);
     expect(

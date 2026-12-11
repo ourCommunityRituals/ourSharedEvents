@@ -43,8 +43,8 @@ describe('calendar menus on the event page', () => {
     (m) => m[0]
   );
 
-  it('the page has both menus', () => {
-    expect(menus.length).toBe(2);
+  it('the page has one calendar menu (OSE-2359 merged Subscribe into Add to calendar)', () => {
+    expect(menus.length).toBe(1);
   });
 
   it('every menu is in one exclusive group, so opening one closes the other', () => {

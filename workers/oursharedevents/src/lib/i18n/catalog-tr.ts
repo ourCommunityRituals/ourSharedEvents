@@ -13,6 +13,8 @@ export const tr: Record<MessageKey, string> = {
   'share.label': 'Bu etkinliği paylaş',
   'share.copied': 'Bağlantı kopyalandı!',
   'calendar.label': 'Takvime ekle',
+  'calendar.this': 'Yalnızca bu etkinlik',
+  'calendar.all': 'Bu ev sahibinin tüm etkinlikleri',
   'calendar.ics': 'Apple veya Outlook',
   'calendar.subscribe': 'Takvime abone ol',
   'calendar.subscribe.apple': 'Apple Takvim',

@@ -13,6 +13,8 @@ export const id: Record<MessageKey, string> = {
   'share.label': 'Bagikan acara ini',
   'share.copied': 'Tautan disalin!',
   'calendar.label': 'Tambahkan ke kalender',
+  'calendar.this': 'Hanya acara ini',
+  'calendar.all': 'Semua acara dari penyelenggara ini',
   'calendar.ics': 'Apple atau Outlook',
   'calendar.subscribe': 'Langganan kalender',
   'calendar.subscribe.apple': 'Kalender Apple',

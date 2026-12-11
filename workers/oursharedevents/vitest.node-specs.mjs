@@ -492,6 +492,7 @@ export const NODE_SPECS = [
   'tests/event-code-box.spec.ts',
   // Older users, 11 Dec 2026 — spoke-owned motion respects the reduced-motion setting
   'tests/reduced-motion.spec.ts',
+  'tests/calendar-one-control.spec.ts',
   // OSE-1850: the form pages in every language. Golden renders through
   // handleFormPage with a stub DB, and the forms' scripts in jsdom; no runtime.
   'tests/form-pages-language-golden.spec.ts',
