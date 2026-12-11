@@ -298,6 +298,15 @@ function arg(argv, name) {
   return i >= 0 ? argv[i + 1] : undefined;
 }
 
+/**
+ * The value after a flag that is present. A flag given with no value, or followed by another flag,
+ * reads as '' so the check it asks for fails instead of being skipped. Pure.
+ */
+export function flagValue(argv, name) {
+  const v = arg(argv, name);
+  return v === undefined || v.startsWith('--') ? '' : v;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const argv = process.argv.slice(2);
   const cmd = argv[0];
@@ -308,8 +317,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     else if (cmd === 'verify') {
       code = verify({
         dir: arg(argv, '--dir'),
-        expectSha: argv.includes('--expect-sha') ? arg(argv, '--expect-sha') : undefined,
-        expectDigest: argv.includes('--expect-digest') ? arg(argv, '--expect-digest') : undefined,
+        expectSha: argv.includes('--expect-sha') ? flagValue(argv, '--expect-sha') : undefined,
+        expectDigest: argv.includes('--expect-digest') ? flagValue(argv, '--expect-digest') : undefined,
       });
     } else if (cmd === 'promote-check') {
       code = promoteCheck({ workerDir: arg(argv, '--worker-dir'), dir: arg(argv, '--dir'), env: arg(argv, '--env') });

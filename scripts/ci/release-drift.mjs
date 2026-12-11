@@ -39,11 +39,24 @@ export const BINDINGS = ['DB', 'FORMS_DB'];
 
 /** Unapplied migration count from `wrangler d1 migrations list` output, or null if unreadable. Pure. */
 export function unappliedCount(text, exitCode = 0) {
+  if (exitCode !== 0) return null; // an error is not "in sync", whatever else it printed
   const t = String(text ?? '');
-  if (/No migrations to apply/i.test(t)) return 0;
   const names = namesIn(t);
-  if (exitCode !== 0 || names.length === 0) return null; // an error is not "in sync"
-  return names.length;
+  const none = /No migrations to apply/i.test(t);
+  if (none && names.length) return null; // says both: unreadable, not zero
+  if (none) return 0;
+  return names.length ? names.length : null;
+}
+
+/** Parse the CLI's limits and mode; throws on a value it cannot use. Pure. */
+export function parseLimits({ mode = 'report', maxMigrations = '0', maxDays = '14' }) {
+  if (!['report', 'block'].includes(mode)) throw new Error(`--mode must be report or block (got '${mode}')`);
+  const whole = (name, v) => {
+    const n = Number(v);
+    if (String(v).trim() === '' || !Number.isInteger(n) || n < 0) throw new Error(`${name} must be a whole number of 0 or more (got '${v}')`);
+    return n;
+  };
+  return { mode, maxMigrations: whole('--max-migrations', maxMigrations), maxDays: whole('--max-days', maxDays) };
 }
 
 /**
@@ -148,6 +161,10 @@ export function selfTest() {
     ['"No migrations to apply" is zero', unappliedCount('✅ No migrations to apply!') === 0],
     ['a wrangler error is unknown, not zero', unappliedCount('✘ [ERROR] Authentication error', 1) === null],
     ['listed names are counted', unappliedCount('│ 0101_a.sql │\n│ 0102_b.sql │') === 2],
+    ['"No migrations" with a failed exit is unknown', unappliedCount('No migrations to apply', 1) === null],
+    ['"No migrations" next to listed names is unknown', unappliedCount('No migrations to apply\n0101_a.sql') === null],
+    ['a mistyped mode is refused', (() => { try { parseLimits({ mode: 'Block' }); return false; } catch { return true; } })()],
+    ['a limit that is not a number is refused', (() => { try { parseLimits({ maxDays: 'x' }); return false; } catch { return true; } })()],
     ['git: the oldest unshipped commit is the lag start', sourceLag('abc1234', fakeGit(true, ['1764500000', '1763000000']))?.oldestUnshippedAt?.getTime() === 1763000000000],
     ['git: a commit off main\'s history is null', sourceLag('abc1234', fakeGit(false, [])) === null],
   ];
@@ -168,9 +185,18 @@ async function main(argv) {
   if (argv[0] === '--self-test') return selfTest();
   const env = arg(argv, '--env');
   const workerDir = resolve(arg(argv, '--worker-dir', 'workers/oursharedevents'));
-  const mode = arg(argv, '--mode', 'report') === 'block' ? 'block' : 'report';
-  const maxMigrations = Number(arg(argv, '--max-migrations', '0'));
-  const maxDays = Number(arg(argv, '--max-days', '14'));
+  let limits;
+  try {
+    limits = parseLimits({
+      mode: arg(argv, '--mode', 'report'),
+      maxMigrations: arg(argv, '--max-migrations', '0'),
+      maxDays: arg(argv, '--max-days', '14'),
+    });
+  } catch (e) {
+    console.error(`::error title=12F-X drift::${e.message}`);
+    return 2;
+  }
+  const { mode, maxMigrations, maxDays } = limits;
   if (!['staging', 'production'].includes(env)) {
     console.error('--env staging|production is required');
     return 2;
