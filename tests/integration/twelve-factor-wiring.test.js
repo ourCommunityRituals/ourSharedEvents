@@ -84,28 +84,35 @@ function wiringProblems(wf) {
         s.run ?? ''
       )
     );
-    if (
-      vf >= 0 &&
-      String(st[vf].env?.RELEASE_DIGEST ?? '').replace(/\s/g, '') !==
+    // Every verify step, not only the first: a deploy job checks the release twice.
+    const verifies = st.filter((s) => /release-bundle\.mjs verify/.test(s.run ?? ''));
+    for (const v of verifies) {
+      if (
+        String(v.env?.RELEASE_DIGEST ?? '').replace(/\s/g, '') !==
         '${{needs.build-release.outputs.digest}}'
-    ) {
-      p.push(`${job}: verify does not pin the digest R0 published`);
+      ) {
+        p.push(`${job}: verify '${v.name}' does not pin the digest R0 published`);
+      }
+      if (v['continue-on-error'] || v.if)
+        p.push(`${job}: verify '${v.name}' can be skipped or swallowed`);
+      if (
+        String(v.run)
+          .split('\n')
+          .some((l) => swallows(l.trim()))
+      )
+        p.push(`${job}: verify '${v.name}' swallows its own exit code`);
     }
+    // 12F-V (G1): the database is migrated only after the release is in hand and checked, so a
+    // missing or altered release stops the run with the database unchanged.
+    const mig = st.findIndex((s) => /\bd1\s+migrations\s+apply\b/.test(s.run ?? ''));
+    if (mig >= 0 && !(dl >= 0 && vf >= 0 && dl < mig && vf < mig))
+      p.push(`${job}: a migration runs before the release is downloaded and verified`);
     const dep =
       job === 'build-release-verify' ? st.length : st.findIndex((s) => s.name === 'Deploy');
     if (dl < 0) p.push(`${job} does not download worker-release`);
     if (vf < 0) p.push(`${job} does not verify the release against this commit`);
     if (dep < 0) p.push(`${job} has no Deploy step`);
     if (!(dl < vf && vf < dep)) p.push(`${job}: download, verify and Deploy are out of order`);
-    if (vf >= 0 && (st[vf]['continue-on-error'] || st[vf].if))
-      p.push(`${job}: verify can be skipped or swallowed`);
-    if (
-      vf >= 0 &&
-      String(st[vf].run)
-        .split('\n')
-        .some((l) => swallows(l.trim()))
-    )
-      p.push(`${job}: verify swallows its own exit code`);
     const deployRuns = st.filter((s) => /wrangler deploy\b/.test(s.run ?? ''));
     for (const s of deployRuns) {
       if (!/dist\/worker-release\/index\.js" --no-bundle/.test(s.run))
@@ -177,18 +184,18 @@ function exactWiringProblems(wf) {
   if (promote && !/for ENV in staging production; do/.test(promote.run))
     p.push('the promote check does not cover both environments');
   for (const job of ['build-release-verify', ...Object.keys(DEPLOY_JOBS)]) {
-    const v = steps(wf, job).find((s) => /release-bundle\.mjs verify/.test(s.run ?? ''));
-    if (v && String(v.run).trim() !== VERIFY)
-      p.push(`${job}: verify is not exactly the pinned command`);
+    for (const v of steps(wf, job).filter((s) => /release-bundle\.mjs verify/.test(s.run ?? '')))
+      if (String(v.run).trim() !== VERIFY)
+        p.push(`${job}: verify '${v.name}' is not exactly the pinned command`);
   }
   for (const [job, env] of Object.entries(DEPLOY_JOBS)) {
     const st = steps(wf, job);
     if (!st.length) continue;
-    const vf = st.findIndex((s) => /release-bundle\.mjs verify/.test(s.run ?? ''));
+    const vf = st.findLastIndex((s) => /release-bundle\.mjs verify/.test(s.run ?? ''));
     const dep = st.findIndex((s) => s.name === 'Deploy');
     if (dep < 0) continue;
     const d = st[dep];
-    if (vf >= 0 && dep !== vf + 1) p.push(`${job}: a step runs between verify and Deploy`);
+    if (dep !== vf + 1) p.push(`${job}: a step runs between the last verify and Deploy`);
     if (String(d.run ?? '').trim() !== DEPLOY(env))
       p.push(`${job}: Deploy is not exactly the ${env} release deploy`);
     if (d.if) p.push(`${job}: Deploy has an if:`);
@@ -392,6 +399,59 @@ describe('12F wiring in oursharedevents-ci.yml', () => {
           [
             `${job}: the job overrides the shell`,
             (w) => (w.jobs[job].defaults = { run: { shell: 'sh' } }),
+          ],
+          ...['first', 'last'].flatMap((which) => {
+            const pick = (w) => {
+              const v = w.jobs[job].steps.filter((x) =>
+                /release-bundle\.mjs verify/.test(x.run ?? '')
+              );
+              return which === 'first' ? v[0] : v[v.length - 1];
+            };
+            return [
+              [`${job}: the ${which} verify || true`, (w) => (pick(w).run += ' || true')],
+              [`${job}: the ${which} verify loses the digest`, (w) => delete pick(w).env],
+              [
+                `${job}: the ${which} verify continues on error`,
+                (w) => (pick(w)['continue-on-error'] = true),
+              ],
+              [`${job}: the ${which} verify gets an if:`, (w) => (pick(w).if = 'false')],
+              [
+                `${job}: the ${which} verify drops the commit check`,
+                (w) =>
+                  (pick(w).run =
+                    'node scripts/ci/release-bundle.mjs verify --dir dist/worker-release --expect-digest "$RELEASE_DIGEST"'),
+              ],
+            ];
+          }),
+          [
+            `${job}: (G1) download and first verify moved after the migrations`,
+            (w) => {
+              const st = w.jobs[job].steps;
+              const dl = st.findIndex((x) => x.with?.name === 'worker-release');
+              const pair = st.splice(dl, 2);
+              const mig = st.findLastIndex((x) => /d1 migrations apply/.test(x.run ?? ''));
+              st.splice(mig + 1, 0, ...pair);
+            },
+          ],
+          [
+            `${job}: (G1) the first verify dropped, so only the last one checks`,
+            (w) => {
+              const st = w.jobs[job].steps;
+              st.splice(
+                st.findIndex((x) => /release-bundle\.mjs verify/.test(x.run ?? '')),
+                1
+              );
+            },
+          ],
+          [
+            `${job}: (G1) the last verify dropped`,
+            (w) => {
+              const st = w.jobs[job].steps;
+              st.splice(
+                st.findLastIndex((x) => /release-bundle\.mjs verify/.test(x.run ?? '')),
+                1
+              );
+            },
           ],
           [
             `${job}: the release downloaded elsewhere`,
