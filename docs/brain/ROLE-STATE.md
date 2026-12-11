@@ -83,13 +83,13 @@ Every story is implemented from all six POVs simultaneously. CC reads all six an
 
 - CI/CD gates, observability, form submission monitoring, destruction job monitoring
 
-**Latest** (newest 5 of 27 by the date in each title; full text in [role-state/sdet-sre.md](role-state/sdet-sre.md)):
+**Latest** (newest 5 of 28 by the date in each title; full text in [role-state/sdet-sre.md](role-state/sdet-sre.md)):
 
+- 2026-12-11: The landing's own time budget, judged warm (OSE-2360; owner 2026-11-18 and 2026-12-11; PR #1790, merged 2026-12-11 13:36 UTC as `523e53e`; first staging run 48793772255 on `8c23a13`: T1 to T3 green, T4 red on the sh…
 - 2026-12-02: Dependency audit: one named exception, ending 2026-12-02 (part of OSE-2121; owner chose option B on 2026-11-18; PR #1419, merged by the owner 2026-11-18 07:28 UTC as `a36f141`; staging chain T1–T4 green on that SHA, r…
 - 2026-11-23: Room burst on staging (OSE-2122; PRs #1415 and #1416, merged 2026-11-18)
 - 2026-11-18: Staging T2 race between its two legs (OSE-2137; fix in PR #1430, merged by the owner 2026-11-18 13:46 UTC; staging proof pending)
 - 2026-11-18: T4k "the When pills filter the places" timed out on every staging run since 2026-11-18 (OSE-2138; fix in PR #1431, merged by the owner 2026-11-18 13:46 UTC; staging proof pending)
-- 2026-11-18: Two gates that each passed alone went red together on `main` (read 2026-11-18; part of OSE-1475)
 
 ### DevOps
 
