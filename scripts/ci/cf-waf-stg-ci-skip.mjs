@@ -308,8 +308,16 @@ export async function run({ argv, env, fetchFn, log = console.log, err = console
         : 'Applied. Check it: gh workflow run stg-watch.yml (the edge job must be green), then gh workflow run stock-data-full.yml.'
     );
     return 0;
-  } catch {
-    fail('The Cloudflare API call failed before an answer came back. Check the token value.');
+  } catch (e) {
+    // Say what threw, never the value: the redactor strips either secret from the text, and
+    // the token's shape (length, and whether every character is one a Cloudflare token uses)
+    // tells a clipboard slip from a network fault.
+    const why = [e?.name, e?.cause?.code, e?.message].filter(Boolean).join(': ');
+    const shape = `${token.length} characters, ${/^[A-Za-z0-9_-]+$/.test(token) ? 'all valid' : 'some NOT valid'}`;
+    fail(
+      `The Cloudflare API call failed before an answer came back (${why}). ` +
+        `The token is ${shape}; a Cloudflare API token is 40 characters of A-Z a-z 0-9 _ -.`
+    );
     return 1;
   }
 }

@@ -254,6 +254,26 @@ describe('a run', () => {
     expect(r.out).not.toContain(CF_TOKEN);
   });
 
+  test('a throw says what threw and the token shape, never the value', async () => {
+    const bad = 'cf-token-xyz-0123\n';
+    const thrower = async () => {
+      throw new TypeError(`Headers.append: "Bearer ${bad}" is an invalid header value.`);
+    };
+    const r = await runWith(
+      ['--apply'],
+      { ...ENV, CLOUDFLARE_API_TOKEN: bad },
+      {
+        fetchFn: thrower,
+        calls: [],
+      }
+    );
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('TypeError');
+    expect(r.out).toContain('invalid header value');
+    expect(r.out).toContain('some NOT valid');
+    expect(r.out).not.toContain('xyz-0123');
+  });
+
   test('any host but stg is refused before Cloudflare is called', async () => {
     for (const host of ['oursharedevents.com', 'www.oursharedevents.com', 'stg.evil.example', '']) {
       const r = await runWith(['--host', host, '--apply']);
