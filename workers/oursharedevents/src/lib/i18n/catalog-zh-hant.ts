@@ -13,6 +13,8 @@ export const zh_hant: Record<MessageKey, string> = {
   'share.label': '分享這個活動',
   'share.copied': '連結已複製！',
   'calendar.label': '加入行事曆',
+  'calendar.this': '僅此活動',
+  'calendar.all': '此主辦方的所有活動',
   'calendar.ics': 'Apple 或 Outlook',
   'calendar.subscribe': '訂閱行事曆',
   'calendar.subscribe.apple': 'Apple 行事曆',

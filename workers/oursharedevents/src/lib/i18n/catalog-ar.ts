@@ -33,6 +33,8 @@ export const ar: Record<MessageKey, string> = {
   'share.label': 'شارك هذه الفعالية',
   'share.copied': 'تم نسخ الرابط!',
   'calendar.label': 'أضف إلى التقويم',
+  'calendar.this': 'هذا الحدث فقط',
+  'calendar.all': 'جميع أحداث هذا المضيف',
   'calendar.ics': 'Apple أو Outlook',
   'calendar.subscribe': 'اشترك في التقويم',
   'calendar.subscribe.apple': 'تقويم Apple',

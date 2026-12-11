@@ -13,6 +13,8 @@ export const ja: Record<MessageKey, string> = {
   'share.label': 'このイベントを共有',
   'share.copied': 'リンクをコピーしました！',
   'calendar.label': 'カレンダーに追加',
+  'calendar.this': 'このイベントだけ',
+  'calendar.all': 'この主催者のすべてのイベント',
   'calendar.ics': 'Apple または Outlook',
   'calendar.subscribe': 'カレンダーを購読',
   'calendar.subscribe.apple': 'Apple カレンダー',

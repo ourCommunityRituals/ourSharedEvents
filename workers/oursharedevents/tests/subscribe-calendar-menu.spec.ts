@@ -19,7 +19,7 @@ import {
   renderPreEventHtml,
   renderEventLiveHtml,
   renderPostEventHtml,
-  renderSubscribeMenu,
+  renderSubscribeOptions,
   type PublicEventRow,
 } from '../src/handlers/pages';
 import { buildBrandSubscribeLinks } from '../src/lib/calendar-links';
@@ -65,14 +65,9 @@ const FEED = `${ORIGIN}/brands/riverside-arts/calendar.ics`;
 const WEBCAL = 'webcal://oursharedevents.com/brands/riverside-arts/calendar.ics';
 const NOW = new Date('2026-10-01T12:00:00Z');
 
-/** The hrefs of the menu's options, in the order they are written. */
+/** The hrefs of the host-feed options, in the order they are written. */
 function optionHrefs(html: string): { testid: string; href: string }[] {
-  const menu =
-    /<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="subscribe-calendar">[\s\S]*?<\/details>/.exec(
-      html
-    )?.[0];
-  if (!menu) return [];
-  return [...menu.matchAll(/data-testid="(subscribe-calendar-[a-z]+)" href="([^"]*)"/g)].map(
+  return [...html.matchAll(/data-testid="(subscribe-calendar-[a-z]+)" href="([^"]*)"/g)].map(
     (m) => ({
       testid: m[1],
       href: m[2].replace(/&amp;/g, '&'),
@@ -126,7 +121,7 @@ describe('OSE-2045 subscribe links', () => {
 
 describe('OSE-2045 subscribe menu: order and content', () => {
   it('BORN RED 1: online calendars first, then Apple, then the .ics address', () => {
-    const options = optionHrefs(renderSubscribeMenu(row(), ORIGIN, 'en', NOW));
+    const options = optionHrefs(renderSubscribeOptions(row(), ORIGIN, 'en', NOW));
     expect(options.map((o) => o.testid)).toEqual([
       'subscribe-calendar-google',
       'subscribe-calendar-outlook',
@@ -139,12 +134,9 @@ describe('OSE-2045 subscribe menu: order and content', () => {
     expect(options[3].href).toBe(FEED);
   });
 
-  it('is the same CSP-safe disclosure as Add to calendar: no script, no inline handler', () => {
-    const html = renderSubscribeMenu(row(), ORIGIN, 'en', NOW);
-    expect(html).toContain('<details class="ose-calendar-menu" name="ose-calendar-menus" data-testid="subscribe-calendar">');
-    expect(html).toContain('data-testid="subscribe-calendar-summary"');
-    expect(html).toContain('role="group" aria-label="Subscribe to calendar"');
-    expect(html).not.toMatch(/<script|onclick=|style=/i);
+  it('is plain links: no script, no inline handler, no style', () => {
+    const html = renderSubscribeOptions(row(), ORIGIN, 'en', NOW);
+    expect(html).not.toMatch(/<script|onclick=|style=|<details/i);
     // The two links that leave the site open in a new tab without handing over this page.
     for (const testid of ['subscribe-calendar-google', 'subscribe-calendar-outlook']) {
       expect(html).toMatch(
@@ -154,7 +146,7 @@ describe('OSE-2045 subscribe menu: order and content', () => {
   });
 
   it('nothing an organizer typed reaches the menu', () => {
-    const html = renderSubscribeMenu(
+    const html = renderSubscribeOptions(
       row({
         title: 'TITLE-MARKER "><script>',
         description: 'DESCRIPTION-MARKER',
@@ -169,19 +161,18 @@ describe('OSE-2045 subscribe menu: order and content', () => {
     expect(html).not.toMatch(/MARKER|slug-marker|<script/);
   });
 
-  for (const [lang, label, apple, ics] of [
-    ['en', 'Subscribe to calendar', 'Apple Calendar', 'Calendar address (.ics)'],
-    ['es', 'Suscribirse al calendario', 'Calendario de Apple', 'Dirección del calendario (.ics)'],
-    ['pl', 'Subskrybuj kalendarz', 'Kalendarz Apple', 'Adres kalendarza (.ics)'],
-    ['ar', 'اشترك في التقويم', 'تقويم Apple', 'عنوان التقويم'],
+  for (const [lang, apple, ics] of [
+    ['en', 'Apple Calendar', 'Calendar address (.ics)'],
+    ['es', 'Calendario de Apple', 'Dirección del calendario (.ics)'],
+    ['pl', 'Kalendarz Apple', 'Adres kalendarza (.ics)'],
+    ['ar', 'تقويم Apple', 'عنوان التقويم'],
   ] as const) {
     it(`renders in ${lang}, with the same four links`, () => {
-      const html = renderSubscribeMenu(row(), ORIGIN, lang as Lang, NOW);
-      expect(html).toContain(`>${label}</summary>`);
+      const html = renderSubscribeOptions(row(), ORIGIN, lang as Lang, NOW);
       expect(html).toContain(`>${apple}</a>`);
       expect(html).toContain(`>${ics}</a>`);
       expect(optionHrefs(html).map((o) => o.href)).toEqual(
-        optionHrefs(renderSubscribeMenu(row(), ORIGIN, 'en', NOW)).map((o) => o.href)
+        optionHrefs(renderSubscribeOptions(row(), ORIGIN, 'en', NOW)).map((o) => o.href)
       );
     });
   }
@@ -200,15 +191,15 @@ describe('OSE-2045 subscribe menu: only for an event that is in the feed', () =>
       ['a brand id the feed would refuse', { brand_id: 'Not A Brand' }],
     ];
     for (const [name, overrides] of notInFeed) {
-      expect(renderSubscribeMenu(row(overrides), ORIGIN, 'en', NOW), name).toBe('');
+      expect(renderSubscribeOptions(row(overrides), ORIGIN, 'en', NOW), name).toBe('');
     }
   });
 
   it('present once the publish grace is over, and when there was none', () => {
     expect(
-      renderSubscribeMenu(row({ listed_from: '2026-10-01T11:59:00.000Z' }), ORIGIN, 'en', NOW)
+      renderSubscribeOptions(row({ listed_from: '2026-10-01T11:59:00.000Z' }), ORIGIN, 'en', NOW)
     ).not.toBe('');
-    expect(renderSubscribeMenu(row({ listed_from: null }), ORIGIN, 'en', NOW)).not.toBe('');
+    expect(renderSubscribeOptions(row({ listed_from: null }), ORIGIN, 'en', NOW)).not.toBe('');
   });
 });
 
@@ -220,9 +211,9 @@ describe('OSE-2045 subscribe menu on the page, every phase', () => {
   ] as const) {
     it(`${phase}: a listed event offers it once, inside the actions row`, () => {
       const html = render(row());
-      expect(html.match(/data-testid="subscribe-calendar"/g)).toHaveLength(1);
+      expect(html.match(/data-testid="calendar-heading-all"/g)).toHaveLength(1);
       const actions = html.slice(html.indexOf('data-testid="event-actions"'));
-      expect(actions.indexOf('data-testid="subscribe-calendar"')).toBeGreaterThan(0);
+      expect(actions.indexOf('data-testid="calendar-heading-all"')).toBeGreaterThan(0);
       expect(optionHrefs(html).map((o) => o.href)[3]).toBe(FEED);
     });
 

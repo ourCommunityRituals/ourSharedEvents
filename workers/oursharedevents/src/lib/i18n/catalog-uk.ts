@@ -13,6 +13,8 @@ export const uk: Record<MessageKey, string> = {
   'share.label': 'Поділитися подією',
   'share.copied': 'Посилання скопійовано!',
   'calendar.label': 'Додати до календаря',
+  'calendar.this': 'Лише ця подія',
+  'calendar.all': 'Усі події цього організатора',
   'calendar.ics': 'Apple або Outlook',
   'calendar.subscribe': 'Підписатися на календар',
   'calendar.subscribe.apple': 'Календар Apple',

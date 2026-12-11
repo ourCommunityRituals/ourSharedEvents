@@ -13,6 +13,8 @@ export const vi: Record<MessageKey, string> = {
   'share.label': 'Chia sẻ sự kiện này',
   'share.copied': 'Đã sao chép liên kết!',
   'calendar.label': 'Thêm vào lịch',
+  'calendar.this': 'Chỉ sự kiện này',
+  'calendar.all': 'Tất cả sự kiện của người tổ chức này',
   'calendar.ics': 'Apple hoặc Outlook',
   'calendar.subscribe': 'Đăng ký theo dõi lịch',
   'calendar.subscribe.apple': 'Lịch Apple',

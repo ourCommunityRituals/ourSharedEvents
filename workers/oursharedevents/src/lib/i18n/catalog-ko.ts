@@ -13,6 +13,8 @@ export const ko: Record<MessageKey, string> = {
   'share.label': '이 행사 공유하기',
   'share.copied': '링크를 복사했어요!',
   'calendar.label': '캘린더에 추가',
+  'calendar.this': '이 행사만',
+  'calendar.all': '이 주최자의 모든 행사',
   'calendar.ics': 'Apple 또는 Outlook',
   'calendar.subscribe': '캘린더 구독',
   'calendar.subscribe.apple': 'Apple 캘린더',
