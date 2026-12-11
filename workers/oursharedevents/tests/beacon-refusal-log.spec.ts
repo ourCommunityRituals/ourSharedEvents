@@ -11,11 +11,14 @@
  * by a fixed string. A key with no shape cannot be written. Nothing here reads
  * the request: no address, user agent, id, token or path can reach the line.
  */
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   BEACON_REFUSAL_REASONS,
   BEACON_REFUSAL_KEY_SHAPES,
+  BEACON_REFUSAL_LOG_CAP,
   beaconRefusalLine,
+  logBeaconRefusal,
+  resetBeaconRefusalLogForTest,
 } from '../src/lib/beacon-refusal';
 
 const NOT_SHAPED = '[not the expected shape]';
@@ -65,5 +68,42 @@ describe('beacon refusal line (lib)', () => {
       const kindOut = beaconRefusalLine('bot', canary as never);
       expect(parse(kindOut).kind, `kind ${JSON.stringify(canary)}`).toBe(NOT_SHAPED);
     }
+  });
+});
+
+// A flood of refused beacons must not become a flood of log lines: Workers Logs
+// has a daily allowance, and one line per refusal could bury every other line.
+describe('beacon refusal line (volume cap)', () => {
+  beforeEach(() => resetBeaconRefusalLogForTest());
+  afterEach(() => vi.restoreAllMocks());
+
+  const lines = (spy: ReturnType<typeof vi.spyOn>) => spy.mock.calls.map((c) => String(c[0]));
+
+  test('1000 refusals in one minute write at most the cap plus one "more not shown" line', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (let i = 0; i < 1000; i++) logBeaconRefusal('flood', 'impression', 1_000_000 + i);
+    const out = lines(spy);
+    expect(BEACON_REFUSAL_LOG_CAP).toBe(5);
+    expect(out.length).toBe(BEACON_REFUSAL_LOG_CAP + 1);
+    expect(out.slice(0, BEACON_REFUSAL_LOG_CAP).every((l) => l.includes('"reason":"flood"'))).toBe(
+      true
+    );
+    expect(parse(out[BEACON_REFUSAL_LOG_CAP])).toEqual({ type: 'BEACON_NOT_COUNTED_MORE' });
+  });
+
+  test('a new minute starts a new allowance', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (let i = 0; i < 20; i++) logBeaconRefusal('bot', 'click', 5_000_000);
+    const first = lines(spy).length;
+    for (let i = 0; i < 20; i++) logBeaconRefusal('bot', 'click', 5_000_000 + 60_000);
+    expect(first).toBe(BEACON_REFUSAL_LOG_CAP + 1);
+    expect(lines(spy).length).toBe(2 * (BEACON_REFUSAL_LOG_CAP + 1));
+  });
+
+  test('under the cap nothing is held back and no "more" line appears', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (let i = 0; i < BEACON_REFUSAL_LOG_CAP; i++) logBeaconRefusal('token', 'click', 9_000_000);
+    expect(lines(spy).length).toBe(BEACON_REFUSAL_LOG_CAP);
+    expect(lines(spy).some((l) => l.includes('_MORE'))).toBe(false);
   });
 });

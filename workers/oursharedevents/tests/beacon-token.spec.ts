@@ -10,7 +10,7 @@
  */
 
 import { env, SELF } from 'cloudflare:test';
-import { describe, test, expect, beforeAll, vi, afterEach } from 'vitest';
+import { describe, test, expect, beforeAll, beforeEach, vi, afterEach } from 'vitest';
 import {
   mintBeaconToken,
   verifyBeaconToken,
@@ -19,6 +19,7 @@ import {
 import { mintSponsorHomeToken } from '../src/lib/sponsor-home-auth';
 import { seedSplitSponsor } from './helpers/seed-sponsor';
 import { IMPRESSION_WRITE_MAX } from '../src/lib/invalid-traffic';
+import { resetBeaconRefusalLogForTest } from '../src/lib/beacon-refusal';
 
 interface TestEnv {
   DB: D1Database;
@@ -247,6 +248,7 @@ describe('a refused beacon says why, in the Worker log only', () => {
   const HUMAN_UA =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
   const spy = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  beforeEach(() => resetBeaconRefusalLogForTest());
   afterEach(() => vi.restoreAllMocks());
 
   const refusalLines = (s: ReturnType<typeof spy>): Array<Record<string, unknown>> =>
