@@ -350,11 +350,16 @@ async function runRegistrationContactClear(env: RouterEnv): Promise<void> {
       if (!ids.length) break;
       after = ids[ids.length - 1];
       const marks = ids.map(() => '?').join(', ');
-      // An event still open, or that ended yesterday or later, keeps its contacts.
+      // An event still open, or that ended yesterday or later, keeps its contacts. A date
+      // that is not YYYY-MM-DD is never read as long past: it keeps them (no early clear).
       const open = await env.DB.prepare(
         `SELECT id FROM events
           WHERE id IN (${marks})
-            AND substr(COALESCE(end_date, start_date, ''), 1, 10) >= date('now', '-1 day')`
+            AND (
+              (COALESCE(end_date, start_date, '') GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
+                AND substr(COALESCE(end_date, start_date), 1, 10) >= date('now', '-1 day'))
+              OR (COALESCE(end_date, start_date, '') <> ''
+                AND NOT COALESCE(end_date, start_date) GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'))`
       )
         .bind(...ids)
         .all<{ id: string }>();
@@ -423,7 +428,7 @@ async function runRegistrationsAfterEvent(env: RouterEnv): Promise<void> {
       const ended = await env.DB.prepare(
         `SELECT id FROM events
           WHERE id IN (${marks})
-            AND length(COALESCE(end_date, start_date, '')) >= 10
+            AND COALESCE(end_date, start_date, '') GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
             AND substr(COALESCE(end_date, start_date), 1, 10) < date('now', '-1 day')`
       )
         .bind(...ids)

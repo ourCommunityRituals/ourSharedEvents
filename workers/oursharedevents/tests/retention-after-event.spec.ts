@@ -260,6 +260,49 @@ describe('R5 the backstop is the stored expiry, not a ceiling from registering',
   });
 });
 
+describe('R7 write-once cannot be bypassed, and a malformed date is never read as long past', () => {
+  test('DELETE and INSERT OR REPLACE on the frozen table are refused', async () => {
+    await seedEvent('evt-ra-wo', day(-3));
+    await seedMany('evt-ra-wo', 6);
+    await nightly();
+    expect(await frozenTotal('evt-ra-wo')).toBe(6);
+    await expect(
+      E.FORMS_DB.prepare('DELETE FROM event_final_registrations WHERE event_id = ?')
+        .bind('evt-ra-wo')
+        .run()
+    ).rejects.toThrow();
+    await expect(
+      E.FORMS_DB.prepare(
+        `INSERT OR REPLACE INTO event_final_registrations (event_id, source_placement_id, n, frozen_day)
+         VALUES ('evt-ra-wo', 'pl-main', 99, '2026-12-11')`
+      ).run()
+    ).rejects.toThrow();
+    expect(await frozenTotal('evt-ra-wo')).toBe(6);
+  });
+
+  test('no code under src deletes or replaces rows of the frozen table', async () => {
+    const files = import.meta.glob('../src/**/*.ts', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    for (const [file, src] of Object.entries(files)) {
+      const text = src as string;
+      expect(text, file).not.toMatch(/DELETE\s+FROM\s+event_final_registrations/i);
+      expect(text, file).not.toMatch(/INSERT\s+OR\s+REPLACE\s+INTO\s+event_final_registrations/i);
+      expect(text, file).not.toMatch(/UPDATE\s+event_final_registrations/i);
+    }
+  });
+
+  test('a date that is not YYYY-MM-DD keeps its rows and its contacts', async () => {
+    await seedEvent('evt-ra-junk', '12/09/2026');
+    await seedReg('evt-ra-junk', { ageDays: 5 });
+    await nightly();
+    expect(await rowCount('evt-ra-junk')).toBe(1);
+    expect(await frozenTotal('evt-ra-junk')).toBe(0);
+  });
+});
+
 describe('R6 the nightly says what it did, in counts only', () => {
   test('one audit row for the delete and one for the freeze, with numbers and no identifiers', async () => {
     await seedEvent('evt-ra-audit', day(-3));

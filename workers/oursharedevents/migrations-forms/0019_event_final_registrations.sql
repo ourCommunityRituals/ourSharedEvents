@@ -18,3 +18,21 @@ BEFORE UPDATE ON event_final_registrations
 BEGIN
   SELECT RAISE(ABORT, 'event_final_registrations is write-once');
 END;
+
+-- Write-once also means no delete and no replace. INSERT OR REPLACE skips the delete trigger,
+-- so an insert onto an existing key is refused before the conflict is resolved.
+CREATE TRIGGER IF NOT EXISTS event_final_registrations_no_delete
+BEFORE DELETE ON event_final_registrations
+BEGIN
+  SELECT RAISE(ABORT, 'event_final_registrations is write-once');
+END;
+
+CREATE TRIGGER IF NOT EXISTS event_final_registrations_no_replace
+BEFORE INSERT ON event_final_registrations
+WHEN EXISTS (
+  SELECT 1 FROM event_final_registrations
+   WHERE event_id = NEW.event_id AND source_placement_id = NEW.source_placement_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'event_final_registrations is write-once');
+END;
