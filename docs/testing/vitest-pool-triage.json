@@ -2053,6 +2053,13 @@
       "testCount": 30
     },
     {
+      "file": "workers/oursharedevents/tests/landing-map-no-list.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 7
+    },
+    {
       "file": "workers/oursharedevents/tests/landing-read-limit.spec.ts",
       "bucket": "workerd",
       "needsReview": false,

@@ -109,13 +109,14 @@ describe('the landing groups areas it cannot draw large enough to tap', () => {
     expect(new Set(events).size).toBe(WIDE.length);
   });
 
-  test('the list under the map links each region too, and shows while a phone cannot tap them', () => {
+  test('the list under the map still holds each region, never shown; each region is a link at every width', () => {
     const map = landing(WIDE);
     expect(count(map.html, 'amap-legend-area')).toBe(map.areas.length);
-    // These regions are links only on a wider screen, so the list is a phone's way in.
-    expect(map.html).toMatch(/class="amap-w[123]"/);
-    expect(map.html).toMatch(/class="amap-legend amap-q[123]"/);
-    expect(map.html).not.toContain('amap-quiet');
+    // Owner, 2026-12-11: no list under the landing map. The regions are the way in.
+    expect(count(map.html, 'amap-area-link')).toBe(map.areas.length);
+    expect(map.html).not.toMatch(/class="amap-w[123]"/);
+    expect(map.html).not.toMatch(/amap-q[123]/);
+    expect(map.html).toMatch(/class="amap-legend amap-quiet"[^>]* inert>/);
   });
 
   test('a few areas close together are drawn as themselves, as before', () => {
@@ -245,10 +246,18 @@ const GLOBE: string[] = Array.from({ length: 30 }, (_, i) =>
 describe('groupForTaps picks what can be tapped', () => {
   const disk = gridDisk(latLngToCell(41.66, -87.68, 7), 4); // 61 areas side by side
 
-  test('60 areas side by side, each large enough, are drawn as themselves', () => {
-    const shown = groupForTaps(asAreas(disk.slice(0, MAX_MAP_AREAS)), 'en', regionHref);
-    expect(shown).toHaveLength(MAX_MAP_AREAS);
+  test('areas each large enough for the narrowest phone are drawn as themselves', () => {
+    const shown = groupForTaps(asAreas(disk.slice(0, 3)), 'en', regionHref);
+    expect(shown).toHaveLength(3);
     expect(shown.every((a) => getResolution(a.cell) === 7)).toBe(true);
+  });
+
+  // Owner, 2026-12-11: a hexagon is a link at every width, so one that is 44 px
+  // only on a wide screen is grouped into a region instead.
+  test('60 areas side by side, 44 px only on a wide screen, are grouped', () => {
+    const shown = groupForTaps(asAreas(disk.slice(0, MAX_MAP_AREAS)), 'en', regionHref);
+    expect(shown.length).toBeLessThan(MAX_MAP_AREAS);
+    expect(shown.every((a) => getResolution(a.cell) < 7)).toBe(true);
   });
 
   test('61 areas side by side, one over the limit, are grouped', () => {
@@ -366,43 +375,42 @@ describe('groupForTaps picks what can be tapped', () => {
     expect(shown.map((a) => a.cell)).toEqual(many.slice(0, MAX_MAP_AREAS));
   });
 
-  test('a map nothing on which can be tapped shows its list', () => {
+  // Owner, 2026-12-11: "I really am asking for this whole list to be removed".
+  // This map used to show its list because nothing on it could be tapped; now
+  // each hexagon is a link, and the list is in the page but never shown.
+  test('a map nothing on which could be tapped now links every hexagon and hides its list', () => {
     const items = GLOBE.map((c, i) => ({ ...eventAt(100 + i, 0, 0), h3_res7: c }));
     const map = landing(items);
-    expect(count(map.html, 'amap-area-link')).toBe(0);
-    expect(map.html).toContain('amap-legend');
-    expect(map.html).not.toContain('amap-quiet');
+    expect(count(map.html, 'amap-area-link')).toBe(map.areas.length);
+    expect(map.html).toMatch(/class="amap-legend amap-quiet"[^>]* inert>/);
   });
 
   // Staging, 30 Nov: 17 regions drawn, each a link only from 640 px wide, and
-  // the list hidden, so a phone had nothing to tap. The list shows until the
-  // hexagons are links on a phone too.
-  test('a map whose hexagons are links only on a wide screen shows its list', () => {
-    const disk60 = gridDisk(latLngToCell(41.66, -87.68, 7), 4).slice(0, MAX_MAP_AREAS);
-    const items = disk60.map((c, i) => ({ ...eventAt(300 + i, 0, 0), h3_res7: c }));
-    const map = landing(items);
-    expect(map.html).toMatch(/class="amap-w[123]"/);
-    expect(map.html).not.toMatch(/class="amap-w0"/);
-    expect(map.html).toContain('amap-legend');
-    expect(map.html).not.toContain('amap-quiet');
-  });
-
-  // Owner, 2026-12-07 (staging home page): "the list should not be listed on the
-  // home page". A phone that cannot tap the hexagons keeps it; a screen wide
-  // enough for them to be links does not show it.
-  test('a map whose hexagons are links from a width hides its list from that width up', () => {
+  // the list hidden, so a phone had nothing to tap. Then (7 Dec) the list showed
+  // on the phone. Now (11 Dec) each hexagon is a link at every width instead.
+  test('a map whose hexagons used to be links from a width is links at every width, with no list', () => {
     const disk60 = gridDisk(latLngToCell(41.66, -87.68, 7), 4).slice(0, MAX_MAP_AREAS);
     const items = disk60.map((c, i) => ({ ...eventAt(300 + i, 0, 0), h3_res7: c }));
     const html = landing(items).html;
-    // The step comes from the hexagon links, and the list must carry the same one.
-    const step = /class="amap-w([123])"/.exec(html)?.[1];
-    expect(step, 'the hexagons are links from a width').toBeDefined();
-    expect(html).toContain(`class="amap-legend amap-q${step}"`);
-    const from = [480, 640, 760][Number(step) - 1];
-    expect(html).toContain(
-      `@media(min-width:${from}px){.amap-q${step}:not(:focus-within){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}`
-    );
-    // Still in the page for the distance script and a screen reader.
+    expect(html).not.toMatch(/class="amap-w[123]"/);
+    expect(html).not.toMatch(/amap-n\d/);
+    expect(count(html, 'amap-area-link')).toBeGreaterThan(0);
+    // Owner, 2026-12-11 ("1 please to match" the 44 px rule): areas are grouped
+    // into regions sooner, until every hexagon is 44 px on the narrowest phone.
+    const map = landing(items);
+    expect(map.areas.every((a) => getResolution(a.cell) < 7)).toBe(true);
+    const unfiltered = renderAttendeeMap(map.areas.length ? items : [], {
+      now: NOW,
+      area: { count: items.length, min: 1 },
+      zoomHref: areaHref,
+      regionHref,
+    }).html;
+    expect(unfiltered).not.toMatch(/class="amap-w[123]"/);
+    expect(count(unfiltered, 'amap-area-link')).toBeGreaterThan(0);
+    expect(html).not.toMatch(/amap-q[123]/);
+    expect(html).not.toContain('min-width:480px');
+    expect(html).toMatch(/class="amap-legend amap-quiet"[^>]* inert>/);
+    // Still in the page for the distance script and the card pager.
     expect(count(html, 'amap-legend-area')).toBeGreaterThan(0);
   });
 
@@ -410,15 +418,15 @@ describe('groupForTaps picks what can be tapped', () => {
     const disk60 = gridDisk(latLngToCell(41.66, -87.68, 7), 4).slice(0, MAX_MAP_AREAS);
     const items = disk60.map((c, i) => ({ ...eventAt(300 + i, 0, 0), h3_res7: c }));
     const withPills = landing(items).html;
-    expect(withPills).toMatch(/class="amap-legend amap-q[123]"/);
+    expect(withPills).toMatch(/class="amap-legend amap-quiet"[^>]* inert>/);
     const plain = renderAttendeeMap(items, {
       now: NOW,
       area: { count: items.length, min: 1 },
       zoomHref: areaHref,
       regionHref,
     }).html;
-    expect(plain).toMatch(/class="amap-w[123]"/);
-    expect(plain).not.toMatch(/amap-q[123]/);
+    expect(plain).toMatch(/class="amap-legend" data-testid="amap-legend">/);
+    expect(plain).not.toMatch(/amap-q[123]|amap-quiet/);
   });
 
   test('a map that is not the landing never hides its list', () => {
