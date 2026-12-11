@@ -117,6 +117,13 @@ const ALLOWLIST: Record<string, AllowEntry> = {
       'The 0062 default is still live but never fires: every INSERT binds hourStamp, which the hourStamp test below enforces. The coarse write is the 0100 clear-out, an hour format.',
   },
 
+  // The frozen count of an ended event (retention after the event, OSE-1687).
+  'event_final_registrations.frozen_day': {
+    kinds: ['coarse-clock'],
+    reason:
+      'A date (YYYY-MM-DD), not a time, written once by the nightly batch for the whole event. The row holds an event id, a placement and a count, never a person.',
+  },
+
   // Rollups the scheduled materialize job writes. The clock is the job's, not the scan's.
   'anon_id_returns.computed_at': {
     kinds: ['default'],
