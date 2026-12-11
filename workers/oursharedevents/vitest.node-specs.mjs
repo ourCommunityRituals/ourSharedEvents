@@ -237,6 +237,7 @@ export const NODE_SPECS = [
   // The map's rules at the exact sizes where they change (hexagon links, the
   // taller box, the dot merge): stands in for the projection only (vi.mock of
   // lib/street-map's `project`).
+  'tests/landing-map-no-list.spec.ts',
   'tests/map-limits.spec.ts',
   'tests/map-place-links.spec.ts',
   // WHAT external link — event-page render fns emit the optional outbound link

@@ -607,21 +607,15 @@ test.describe('the landing cleanup (owner, 2026-11-21)', () => {
         expect(b.y + b.height, `${d} on the first screen`).toBeLessThan(812);
       }
 
-      // The numbered list. On this phone the hexagons are too small to be links,
-      // so the list shows and its "Zoom in" links are the way in (owner,
-      // 2026-11-30: show the list on phones when the hexagons cannot be tapped).
-      // It hides only where the hexagons are links at every width (map-regions.spec.ts).
+      // No numbered list (owner, 2026-12-11: "this is the purpose of the cards").
+      // It is in the page for the distance and the card pager, but never shown,
+      // and the hexagons are the way in: each one a link, named, at every width.
       const legend = page.getByTestId('amap-legend');
       await expect(legend.locator('li[data-area]')).toHaveCount(2);
-      await expect(page.locator('[data-testid="amap-area-link"]:visible')).toHaveCount(0);
-      expect((await legend.boundingBox())!.width).toBeGreaterThan(200);
-      for (const h of await legend
-        .getByTestId('amap-zoom')
-        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height)))
-        expect(Math.round(h), '"Zoom in" height').toBeGreaterThanOrEqual(TARGET_PX);
-      await expect(
-        page.getByRole('list').filter({ has: page.getByTestId('amap-legend-area') })
-      ).toHaveCount(1);
+      // Clipped to one pixel, and out of the tab order.
+      expect((await legend.boundingBox())!.width).toBeLessThanOrEqual(1);
+      await expect(legend).toHaveAttribute('inert', '');
+      await expect(page.locator('[data-testid="amap-area-link"]:visible')).toHaveCount(2);
 
       // Five, in the order the server sent (soonest first), then five more a tap.
       const more = page.getByTestId('area-more');

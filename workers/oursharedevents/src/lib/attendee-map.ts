@@ -191,12 +191,7 @@ import { ZOOM_STYLE } from './map-zoom-style.js';
 // What a narrow screen changes: its own module, for the same budget.
 import { NARROW_MAP_STYLE } from './map-narrow-style.js';
 // From which screen width a hexagon is a link: its own module, for the same budget.
-import {
-  MAP_LIST_HIDDEN_CLASS,
-  MAP_LIST_STYLE,
-  MAP_LIST_WIDE_CLASS,
-  mapListWideStyle,
-} from './map-list-style.js';
+import { MAP_LIST_HIDDEN_CLASS, MAP_LIST_STYLE } from './map-list-style.js';
 import { LINK_FROM_PX, LINK_STYLE, MAP_GUTTER_PX, MAP_MAX_PX } from './map-link-style.js';
 import {
   renderPlacePanels,
@@ -468,7 +463,8 @@ function eventCount(n: number, lang: Lang): string {
  *   1 2 3 from a wider screen only (map-link-style.ts): each hexagon is drawn
  *         as a link and plain, and the width decides which shows.
  *   null  never: no `zoomHref`, or hexagons under 36.7 units.
- * The list under the map keeps a 44 px link to every area in every case.
+ * Other maps keep the list under them as a 44 px link to every area. The landing
+ * has no shown list (owner, 2026-12-11): there every hexagon is a link (`links` 0).
  */
 function svgFor(
   areas: AttendeeMapArea[],
@@ -545,7 +541,16 @@ function svgFor(
   // larger on screen, so they still hold. The taller box keeps the whole frame:
   // it cuts the middle square out of it, which a narrower view would not hold.
   const view = tall ? { x: 0, y: 0, w: W, h: H } : viewFor(boxes);
-  const links = !zoomHref ? null : large || tall ? 0 : step >= 0 ? ((step + 1) as 1 | 2 | 3) : null;
+  // The landing has no list to fall back on (owner, 2026-12-11), so each hexagon
+  // is a link at every width, named by its title; the map's + and - make a small
+  // one larger. Every other map keeps the 44 px rule above.
+  const links = !zoomHref
+    ? null
+    : filterClasses || large || tall
+      ? 0
+      : step >= 0
+        ? ((step + 1) as 1 | 2 | 3)
+        : null;
 
   const max = Math.max(...areas.map((a) => a.events.length), 1);
   const shapes = rings
@@ -813,9 +818,7 @@ function legendFor(
   /** The map's script is on: each row says which area it is, for its distance. */
   pan?: boolean,
   /** The landing: the list stays in the page, unseen (lib/map-list-style.ts). */
-  quiet?: boolean,
-  /** The landing, hexagons that are links from a width: the list hides from it. */
-  wideStep?: 1 | 2 | 3
+  quiet?: boolean
 ): string {
   const rows = areas
     .map((a) => {
@@ -851,12 +854,10 @@ function legendFor(
       return `<li value="${a.n}"${areaClassAttr(a, filterClasses)} data-testid="amap-legend-area"${pan ? ` data-area="${a.cell}"` : ''}><strong>${place}${eventCount(k, lang)}:</strong> ${links}${zoom}</li>`;
     })
     .join('');
-  const cls = quiet
-    ? `amap-legend ${MAP_LIST_HIDDEN_CLASS}`
-    : wideStep
-      ? `amap-legend ${MAP_LIST_WIDE_CLASS}${wideStep}`
-      : 'amap-legend';
-  return `<ol class="${cls}" data-testid="amap-legend">${rows}</ol>`;
+  // `inert`: unseen and out of the tab order, so it never shows itself on focus.
+  return quiet
+    ? `<ol class="amap-legend ${MAP_LIST_HIDDEN_CLASS}" data-testid="amap-legend" inert>${rows}</ol>`
+    : `<ol class="amap-legend" data-testid="amap-legend">${rows}</ol>`;
 }
 
 // ── zoomed in on one area ────────────────────────────────────────────────────
@@ -1300,13 +1301,10 @@ export function renderAttendeeMap(
         })
       )
     : '';
-  // The landing (its pills give filter classes) keeps the list but does not
-  // show it, while the map can be tapped. When it cannot, the list is the way in.
-  // Only a map whose hexagons are links on a phone too may hide it.
-  const quiet = !!opts?.filterClasses && map.links === 0;
-  // Hexagons that are links from a width: the list is a phone's way in below it
-  // and is not shown from it up (owner, 2026-12-07).
-  const wideStep = opts?.filterClasses && map.links ? map.links : undefined;
+  // The landing (its pills give filter classes) keeps the list in the page and
+  // never shows it (owner, 2026-12-11): the cards are the list, and the map's
+  // hexagons are the way into an area.
+  const quiet = !!opts?.filterClasses;
   const back = region
     ? `<p><a class="amap-back" href="${escapeHtml(region.backHref)}" data-testid="amap-region-back">${msg(lang, 'map.allAreas')}</a></p>`
     : '';
@@ -1318,9 +1316,9 @@ export function renderAttendeeMap(
         ? ` ${msg(lang, 'map.tapToZoom')}`
         : ` <span class="amap-w${map.links}" data-testid="amap-tap">${msg(lang, 'map.tapToZoom')}</span>`;
   const html = `${back}<figure class="amap" data-testid="amap"${region ? ` data-region="${region.cell}"` : ''}${map.tall ? ' data-tall' : ''}${streets ? ' data-pan' : ''}>
-              ${MAP_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${opts?.zoomHref ? ZOOM_STYLE : ''}${NARROW_MAP_STYLE}${map.links ? LINK_STYLE : ''}${quiet ? MAP_LIST_STYLE : ''}${wideStep ? mapListWideStyle(wideStep) : ''}${TIP_STYLE}${filterStyle}
+              ${MAP_STYLE}${streets ? STREET_STYLE + LABEL_STYLE + PAN_STYLE : ''}${opts?.zoomHref ? ZOOM_STYLE : ''}${NARROW_MAP_STYLE}${map.links ? LINK_STYLE : ''}${quiet ? MAP_LIST_STYLE : ''}${TIP_STYLE}${filterStyle}
               ${map.svg}${streets ? panControls(lang) : ''}
-              ${legendFor(shapes, lang, opts?.sponsorTitles, linkTo, opts?.filterClasses, !!streets, quiet, wideStep)}
+              ${legendFor(shapes, lang, opts?.sponsorTitles, linkTo, opts?.filterClasses, !!streets, quiet)}
               <figcaption id="amap-caption" data-testid="amap-caption">${caption}${tap}</figcaption>${credit}
             </figure>${streets ? PAN_SCRIPT : ''}${TIP_SCRIPT}`;
   return { html, state: 'map', count, areas: shapes };
