@@ -33,6 +33,15 @@ const X_OCR_INTERNAL = process.env.X_OCR_INTERNAL ?? '';
  * src/lib/edge-rate-limit.ts: PUBLIC_READ_EDGE_MAX, FORM_EDGE_MAX). The PO bar:
  * a flood is refused within 3 s, while one person at ~5 requests a second
  * (50 per window) never is.
+ *
+ * The layer that meets the bar is the Cloudflare WAF rule written by
+ * scripts/ci/cf-waf-rate-limit.mjs (60 per 10 s on /api/v2/events*), applied
+ * from the "stg rate limit rule" workflow. Without it RL-001 and RL-002 fail,
+ * correctly: the Worker's binding syncs in the background and let ~500 reads
+ * through on staging (edge-rate-limit.ts). The per-minute page limits
+ * (lib/public-read-limit.ts: PUBLIC_READ_MAX 360, PUBLIC_PAGE_MAX 600 a minute)
+ * are a different, slower layer; a 180-request burst is below them by design,
+ * so they are not what these tests measure.
  */
 const RATE_LIMIT_THRESHOLD = 60;
 const PUBLIC_READ_RATE_LIMIT_THRESHOLD = 60;

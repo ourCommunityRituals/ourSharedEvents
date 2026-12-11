@@ -27,6 +27,19 @@
 //   (b) apply without it, run T2-T4 once, and watch for 429s before leaving it on.
 // The red-team RL tests send no such header, so they are still limited, which is the point.
 // The token is secret: it is never printed, and --ci-exempt is for staging only.
+//
+// PLAN LIMITS (checked 2026-12-11 with the Rulesets API's dry_run=true on the zone, which
+// validates entitlements and writes nothing): the zone is on Pro. Pro allows 2 rate-limiting
+// rules and one is already used ("Leaked credential check"), so this rule takes the last slot.
+// Pro accepts http.host, starts_with on the path and the custom 429 response. Pro REFUSES
+// http.request.headers in a rate-limiting rule ("not entitled ... a higher Advanced Rate
+// Limiting plan is required"), so --ci-exempt cannot be applied on this zone today; apply with
+// --accept-ci-risk and watch the next T2-T4 run (option b above). The dry run below now asks
+// Cloudflare to validate the exact rule set, so a refused field shows up before any apply.
+//
+// HOST SCOPE (2026-12-11): the rule matches --host only. Before this, the expression had no
+// host clause, so an apply "for stg" would also have limited oursharedevents.com, which is in
+// the same zone.
 
 export const RULE_REF = 'ose-1509-public-api-flood';
 export const LIMIT_REQUESTS = 60;
@@ -34,22 +47,33 @@ export const PERIOD_SECONDS = 10;
 export const MITIGATION_SECONDS = 10;
 
 /** Public reads and form POSTs live under this prefix. Admin has its own auth. */
-export const RULE_EXPRESSION = '(starts_with(http.request.uri.path, "/api/v2/events"))';
+export const RULE_PATH_PREFIX = '/api/v2/events';
 
-/** A secret CI header lets the pipeline's own traffic skip the limit. Never use on production. */
-export function expressionFor(ciToken) {
-  if (!ciToken) return RULE_EXPRESSION;
+/** A hostname that can go in a rule expression as it is: letters, digits, dots and hyphens. */
+const HOST_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+
+/**
+ * The rule matches one host only: the zone also serves production, and a rule applied for
+ * staging must not limit it. A secret CI header can let the pipeline's own traffic skip the
+ * limit (staging only; the zone's Pro plan refuses that field today, see PLAN LIMITS).
+ */
+export function expressionFor(host, ciToken) {
+  if (typeof host !== 'string' || !HOST_RE.test(host)) {
+    throw new Error('--host must be a plain hostname, such as stg.oursharedevents.com');
+  }
+  const base = `(http.host eq "${host}" and starts_with(http.request.uri.path, "${RULE_PATH_PREFIX}"))`;
+  if (!ciToken) return base;
   if (!/^[A-Za-z0-9._~+/=-]{16,}$/.test(ciToken)) {
     throw new Error('OCR_CI_EDGE_TOKEN has characters that cannot go in a rule expression');
   }
-  return `${RULE_EXPRESSION} and not any(http.request.headers["x-ocr-ci"][*] eq "${ciToken}")`;
+  return `${base} and not any(http.request.headers["x-ocr-ci"][*] eq "${ciToken}")`;
 }
 
-export function buildRule(ciToken) {
+export function buildRule(host, ciToken) {
   return {
     ref: RULE_REF,
-    description: 'OSE-1509: 60 requests / 10 s per IP on /api/v2/events*',
-    expression: expressionFor(ciToken),
+    description: `OSE-1509: 60 requests / 10 s per IP on ${host}${RULE_PATH_PREFIX}*`,
+    expression: expressionFor(host, ciToken),
     action: 'block',
     action_parameters: {
       response: {
@@ -81,7 +105,7 @@ export function redactRule(rule, ciToken) {
     : rule;
 }
 
-export function mergeRules(existing, ours = buildRule()) {
+export function mergeRules(existing, ours) {
   const others = (existing ?? []).filter((r) => r.ref !== ours.ref);
   return [...others, ours];
 }
@@ -140,7 +164,7 @@ async function main() {
     process.exit(1);
   }
 
-  const ours = buildRule(ciToken);
+  const ours = buildRule(host, ciToken);
   const remove = args.includes('--remove');
   const rules = remove ? removeRule(existing) : mergeRules(existing, ours);
   console.log(
@@ -156,12 +180,26 @@ async function main() {
     );
     process.exit(2);
   }
+  const entrypoint = `/zones/${zone.id}/rulesets/phases/http_ratelimit/entrypoint`;
   if (!apply) {
-    console.log('Dry run. Re-run with --apply to write.');
+    // Cloudflare checks syntax, fields, plan entitlement and rule quota, and writes nothing.
+    const check = await cf(token, `${entrypoint}?dry_run=true`, {
+      method: 'PUT',
+      body: JSON.stringify({ rules }),
+    });
+    if (check.status !== 200 || !check.body.success) {
+      let errors = JSON.stringify((check.body.errors ?? []).map((e) => e.message));
+      if (ciToken) errors = errors.split(ciToken).join('<OCR_CI_EDGE_TOKEN>');
+      console.error(`Cloudflare would refuse this rule set (HTTP ${check.status}): ${errors}`);
+      process.exit(1);
+    }
+    console.log(
+      'Dry run: Cloudflare validated the rule set and nothing was written. Re-run with --apply to write.'
+    );
     return;
   }
 
-  const put = await cf(token, `/zones/${zone.id}/rulesets/phases/http_ratelimit/entrypoint`, {
+  const put = await cf(token, entrypoint, {
     method: 'PUT',
     body: JSON.stringify({ rules }),
   });
@@ -169,7 +207,7 @@ async function main() {
     console.error(`Write failed (HTTP ${put.status}): ${JSON.stringify(put.body.errors ?? [])}`);
     process.exit(1);
   }
-  console.log('Applied. Verify with the T5 red-team run (RL-001/RL-002).');
+  console.log('Applied. Verify with the "Red Team — Rate Limit (nightly)" run (RL-001/RL-002).');
 }
 
 import { fileURLToPath } from 'node:url';

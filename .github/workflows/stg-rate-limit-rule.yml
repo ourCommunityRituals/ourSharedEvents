@@ -1,0 +1,109 @@
+# Rate-limit rule (stg): write, check or remove the Cloudflare WAF rate-limiting rule that
+# answers a flood on stg /api/v2/events* with a 429 inside 3 s (OSE-1509). The rule is written
+# by scripts/ci/cf-waf-rate-limit.mjs. This workflow runs it from GitHub, so the owner applies
+# the rule without a terminal of their own (CLAUDE.md, "Environment: staging, not the owner's
+# computer"). It is the sibling of stg-ci-edge-rule.yml and shares its WAF token.
+#
+# Why it exists: "Red Team — Rate Limit (nightly)" has been red on every run since it started
+# (runs #1-#69, 2026-10-04 to 2026-12-11) because the rule it tests was never applied. The
+# Worker's own limiters stay as backstops but cannot meet the 3 s bar (src/lib/edge-rate-limit.ts).
+#
+# Dispatch by hand only. Three actions:
+#   dry-run  reads the zone, prints the rule, and asks Cloudflare to validate the rule set
+#            (dry_run=true: syntax, plan entitlement, rule quota). Writes nothing.
+#   apply    writes the rule. Needs the confirm box to read APPLY. Then dispatch
+#            "Red Team — Rate Limit (nightly)", and watch the next T2-T4 run for 429s.
+#   remove   deletes the rule (rollback). Needs the confirm box to read APPLY.
+#
+# stg only: the host is fixed below and the rule matches that host only, so production on the
+# same zone is untouched. No CI exemption: the zone's Pro plan refuses a header match in a
+# rate-limiting rule, so the apply passes --accept-ci-risk (see the script's PLAN LIMITS).
+# Secret: CLOUDFLARE_WAF_EDIT_TOKEN (Zone > Zone WAF > Edit and Zone > Zone > Read on the
+# oursharedevents.com zone), only in the step that uses it. The script never prints it.
+
+name: stg rate limit rule
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'dry-run validates and writes nothing; apply writes the rule; remove deletes it'
+        type: choice
+        options:
+          - dry-run
+          - apply
+          - remove
+        default: dry-run
+      confirm:
+        description: 'Type APPLY to apply or remove. Leave empty for a dry run.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stg-rate-limit-rule
+  cancel-in-progress: false
+
+jobs:
+  rule:
+    name: 'Rate-limit rule on stg'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The secret lives in this environment, which needs Matt's approval and only the main
+    # branch: a dispatch of a modified copy from another branch cannot read it.
+    environment: stg-edge
+    steps:
+      # The inputs reach the shell through env, never by being written into a
+      # script, so nothing typed in the form can run as a command.
+      - name: Check the request
+        env:
+          ACTION: ${{ inputs.action }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          case "$ACTION" in
+            dry-run) ;;
+            apply|remove)
+              if [ "$CONFIRM" != "APPLY" ]; then
+                echo "::error::To $ACTION the rule, type APPLY in the confirm box. Nothing was written."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::Unknown action. Nothing was written."
+              exit 2
+              ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - name: Rule
+        timeout-minutes: 2
+        env:
+          ACTION: ${{ inputs.action }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WAF_EDIT_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::The secret CLOUDFLARE_WAF_EDIT_TOKEN is not set in the stg-edge environment. Nothing was written."
+            exit 1
+          fi
+          case "$ACTION" in
+            dry-run) set -- ;;
+            apply) set -- --apply --accept-ci-risk ;;
+            remove) set -- --remove --apply ;;
+            *) exit 2 ;;
+          esac
+          {
+            echo "## Rate-limit rule: $ACTION"
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          node scripts/ci/cf-waf-rate-limit.mjs --host stg.oursharedevents.com "$@" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
