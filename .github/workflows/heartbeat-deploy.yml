@@ -59,8 +59,16 @@ jobs:
         with:
           node-version: '22'
 
+      # Installs only wrangler, from workers/heartbeat's own lockfile (pinned to the version the
+      # Worker uses). No hub, no other package, no install scripts.
+      - name: Install wrangler
+        timeout-minutes: 3
+        working-directory: workers/heartbeat
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Deploy
         timeout-minutes: 3
+        working-directory: workers/heartbeat
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -69,13 +77,13 @@ jobs:
             echo "::error::The deploy token or account id is not set in the environment. Nothing was changed."
             exit 1
           fi
-          # The same wrangler the Worker uses, pinned; nothing else is installed or built.
-          npx --yes wrangler@4.169.1 deploy --config workers/heartbeat/wrangler.toml
+          npx --no-install wrangler deploy
 
       # The address goes in through stdin as a Worker secret: never an argument, never a plain
       # variable, never printed. Unset means the Worker only writes its log line.
       - name: Set the alert address
         timeout-minutes: 2
+        working-directory: workers/heartbeat
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -85,5 +93,5 @@ jobs:
             echo "No alert address set: the Worker will write its log line only."
             exit 0
           fi
-          printf '%s' "$ALERT_WEBHOOK_URL" | npx --yes wrangler@4.169.1 secret put ALERT_WEBHOOK_URL --config workers/heartbeat/wrangler.toml >/dev/null
+          printf '%s' "$ALERT_WEBHOOK_URL" | npx --no-install wrangler secret put ALERT_WEBHOOK_URL >/dev/null
           echo "Alert address stored (value not shown)."
