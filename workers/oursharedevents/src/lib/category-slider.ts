@@ -192,7 +192,8 @@ const SCRIPT = String.raw`(function () {
     }
     function step(dir) {
       var by = Math.max(track.clientWidth * 0.8, 100) * dir * (rtl ? -1 : 1);
-      track.scrollBy({ left: by, behavior: 'smooth' });
+      var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      track.scrollBy({ left: by, behavior: calm ? 'auto' : 'smooth' });
     }
     prev.addEventListener('click', function () { step(-1); });
     next.addEventListener('click', function () { step(1); });

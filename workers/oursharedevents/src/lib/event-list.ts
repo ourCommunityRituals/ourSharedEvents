@@ -286,6 +286,7 @@ export const EVENT_CARD_CSS_MARKER = '/*OCR_EVENT_CARD_CSS*/';
  */
 export const EVENT_CARD_CORE_CSS = `      .event-card { min-height: var(--tap-min); position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 1.25rem 1.5rem; transition: background 0.15s; }
       .event-card:hover { background: var(--surface-hover); }
+      @media (prefers-reduced-motion: reduce) { .event-card { transition: none; } }
       .event-card-link { position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-sm); }
       .event-card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
       .event-card .event-thumb-box { position: relative; z-index: 2; pointer-events: none; flex: 0 0 64px; width: 64px; height: 64px; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-hover) url('${EVENT_DEFAULT_THUMB_PATH}') center / cover no-repeat; }
