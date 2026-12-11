@@ -211,7 +211,7 @@ describe('12F-III config-literals CLI', () => {
     );
     return d;
   }
-  const two = "const a = 'https://oursharedevents.com'; const b = 'stg.oursharedevents.com';";
+  const two = "const a = 'www.oursharedevents.com'; const b = 'stg.oursharedevents.com';";
   const key = (f) => `${SRC}/${f}`;
 
   test('a file at its count passes; over its count or new fails', () => {
