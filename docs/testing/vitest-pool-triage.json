@@ -2025,6 +2025,13 @@
       "testCount": 3
     },
     {
+      "file": "workers/oursharedevents/tests/invalid-traffic-bot-score.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 5
+    },
+    {
       "file": "workers/oursharedevents/tests/key-rotation-age.spec.ts",
       "bucket": "node",
       "needsReview": true,
