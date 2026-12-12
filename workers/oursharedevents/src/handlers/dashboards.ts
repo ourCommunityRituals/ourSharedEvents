@@ -36,7 +36,6 @@
 import { hasPaidReport, paidEventsSql, planNote, type ReportPlan } from '../lib/report-plan';
 import { corsHeaders } from '../lib/cors';
 import { applyCountFloor, floorTotalOfParts, type FlooredCount } from '../lib/count-floor';
-import { COUNTED_REGISTRATION_SQL } from '../lib/registration-count';
 import { extractAdminActor, type AdminEnv } from '../auth/admin';
 import { resolveAdminBrandScopeAsync, type AdminBrandScopeEnv } from '../lib/admin-brand-scope';
 import { resolveOwnerRule, wholeBrandIds } from '../lib/admin-owner-scope';
@@ -54,7 +53,7 @@ import {
 import { daysToGo } from './pre-event-activity';
 import { scanHourSql } from '../lib/scan-cells';
 import { PLACEMENT_ON_SHOW_SQL } from '../lib/sponsor-card';
-import { perEventCounts } from './portfolio-rollup';
+import { perEventCounts, registrationCountsByEvent } from './portfolio-rollup';
 
 import { errorLabel } from '../lib/error-label';
 export interface DashboardsEnv extends AdminEnv, AdminBrandScopeEnv {
@@ -401,13 +400,7 @@ async function explicitChoices(
   // Events exist but their counts cannot be read: an outage, not a zero.
   if (!formsDb) throw new Error('FORMS_DB binding missing');
   const [reg, chk, mail] = await Promise.all([
-    perEventCounts(
-      formsDb,
-      eventIds,
-      (ph) => `SELECT event_id, COUNT(*) AS cnt FROM form_registrations
-       WHERE event_id IN (${ph}) AND ${COUNTED_REGISTRATION_SQL}
-       GROUP BY event_id`
-    ),
+    registrationCountsByEvent(formsDb, eventIds),
     perEventCounts(
       formsDb,
       eventIds,

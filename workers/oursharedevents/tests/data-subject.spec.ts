@@ -186,6 +186,33 @@ describe('POST /api/v2/admin/data-subject/erase — erasure', () => {
     expect(typeof body.erasedAt).toBe('string');
   });
 
+  test('erasure answers the same whether the person had rows or they were already deleted', async () => {
+    const email = 'afterevent@example.com';
+    const h = await handlerEmailHash(email);
+    const ask = async (): Promise<Record<string, unknown>> => {
+      const res = await SELF.fetch(eraseUrl(), {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ email }),
+      });
+      expect(res.status).toBe(200);
+      return (await res.json()) as Record<string, unknown>;
+    };
+    const none = await ask(); // rows already deleted after the event
+    await formsDb()
+      .prepare(
+        `INSERT INTO form_registrations (id, event_id, attendee_email_hash, registration_bucket, status)
+         VALUES (?, 'evt-ds-ae', ?, '2026-12', 'confirmed')`
+      )
+      .bind(`ds-ae-${crypto.randomUUID()}`, h)
+      .run();
+    const some = await ask();
+    expect(Object.keys(some).sort()).toEqual(Object.keys(none).sort());
+    expect(some.ok).toBe(none.ok);
+    expect(some).not.toHaveProperty('emailHash');
+    expect(none).not.toHaveProperty('emailHash');
+  });
+
   test('response never contains the raw email address', async () => {
     const email = 'sensitive@example.com';
     const res = await SELF.fetch(eraseUrl(), {

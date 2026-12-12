@@ -2,7 +2,7 @@
 
 Written 2026-10-07 for the first production deploy (launch 2026-10-24).
 
-Covers: main 0078–0135, forms 0015–0018.
+Covers: main 0078–0135, forms 0015–0019.
 
 This is a plan to read, not a script to run. **You do not apply these by hand.** The
 `T1 Deploy → Production` job applies them, in order, before it deploys the Worker.
@@ -193,14 +193,15 @@ replaced by one count on 2026-11-15 so the file fits the strict rule.
 | `0134_referee_seats.sql`                                  | Adds referee seats (Part of OSE-2239): the tables `referee_seats` and `brand_addon_grants`, one index and `fixture_results.entered_seat`. Every existing result reads NULL in the new column.                                                                                                                                                                                                                                                                                                                      | No   |
 | `0135_rate_limit_buckets.sql`                             | Adds the table `rate_limit_buckets` and one index (Part of OSE-2239): one atomic counter for the referee guess limit. Writes no row.                                                                                                                                                                                                                                                                                                                                                                               | No   |
 
-## Forms database, 0015 to 0018
+## Forms database, 0015 to 0019
 
-| File                                    | What it does                                                                                                  | Rows |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---- |
-| `0015_checkin_walk_in_count.sql`        | Adds `checkin_counts.walk_in_count`, a count of walk-in check-ins. Default 0.                                 | No   |
-| `0016_scrub_raw_anonymous_id.sql`       | Clears the raw anonymous id from the four form tables. Rows and other columns stay.                           | Yes  |
-| `0017_subscribers.sql`                  | Creates `subscribers`, the landing-page email list, in the forms database.                                    | No   |
-| `0018_registration_email_encrypted.sql` | Adds `form_registrations.attendee_email_encrypted`, so an organizer can reach a registrant who left an email. | No   |
+| File                                    | What it does                                                                                                                       | Rows |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `0015_checkin_walk_in_count.sql`        | Adds `checkin_counts.walk_in_count`, a count of walk-in check-ins. Default 0.                                                      | No   |
+| `0016_scrub_raw_anonymous_id.sql`       | Clears the raw anonymous id from the four form tables. Rows and other columns stay.                                                | Yes  |
+| `0017_subscribers.sql`                  | Creates `subscribers`, the landing-page email list, in the forms database.                                                         | No   |
+| `0018_registration_email_encrypted.sql` | Adds `form_registrations.attendee_email_encrypted`, so an organizer can reach a registrant who left an email.                      | No   |
+| `0019_event_final_registrations.sql`    | Creates `event_final_registrations`, the write-once count of an ended event, with triggers that refuse update, delete and replace. | No   |
 
 ## The migrations that write or remove rows
 
@@ -460,7 +461,7 @@ The deploy job does the first three itself and goes red if any fails.
    Both say `No migrations to apply`.
 
 2. **The level.** Expected: `0135_rate_limit_buckets.sql` and `135`;
-   then `0018_registration_email_encrypted.sql` and `18`.
+   then `0019_event_final_registrations.sql` and `19`.
 
    ```bash
    npx wrangler d1 execute DB --env production --remote --command "SELECT (SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1) AS latest, (SELECT COUNT(*) FROM d1_migrations) AS applied;"

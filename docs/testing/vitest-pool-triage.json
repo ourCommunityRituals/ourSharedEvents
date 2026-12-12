@@ -1063,7 +1063,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 16
+      "testCount": 17
     },
     {
       "file": "workers/oursharedevents/tests/dead-link-words.spec.ts",
@@ -3303,7 +3303,7 @@
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch, createExecutionContext, waitOnExecutionContext",
-      "testCount": 11
+      "testCount": 13
     },
     {
       "file": "workers/oursharedevents/tests/registration-count-one-definition.spec.ts",
@@ -3395,6 +3395,13 @@
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
       "testCount": 12
+    },
+    {
+      "file": "workers/oursharedevents/tests/retention-after-event.spec.ts",
+      "bucket": "workerd",
+      "needsReview": false,
+      "reason": "runtime marker(s): SELF.fetch, createExecutionContext, waitOnExecutionContext",
+      "testCount": 14
     },
     {
       "file": "workers/oursharedevents/tests/return-count-rename.spec.ts",

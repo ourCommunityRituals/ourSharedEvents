@@ -32,7 +32,7 @@
 
 import { corsHeaders } from '../lib/cors';
 import { applyCountFloor, publishCount, type FlooredCount } from '../lib/count-floor';
-import { COUNTED_REGISTRATION_SQL } from '../lib/registration-count';
+import { COUNTED_REGISTRATION_SQL, EVENT_NOT_FROZEN_SQL } from '../lib/registration-count';
 import { CORRIDOR_MAP_MIN_COUNT } from '../lib/shared-report';
 import { extractAdminActor, type AdminEnv } from '../auth/admin';
 import {
@@ -135,6 +135,32 @@ export async function perEventCounts(
   }
 }
 
+/**
+ * Registration counts per event: live rows for events not yet frozen, the frozen
+ * figure for ended ones. A failed read returns null, like perEventCounts.
+ */
+export async function registrationCountsByEvent(
+  db: D1Database,
+  eventIds: string[]
+): Promise<Array<{ event_id: string; cnt: number }> | null> {
+  const [live, frozen] = await Promise.all([
+    perEventCounts(
+      db,
+      eventIds,
+      (ph) => `SELECT event_id, COUNT(*) AS cnt FROM form_registrations
+       WHERE event_id IN (${ph}) AND ${COUNTED_REGISTRATION_SQL} AND ${EVENT_NOT_FROZEN_SQL}
+       GROUP BY event_id`
+    ),
+    perEventCounts(
+      db,
+      eventIds,
+      (ph) => `SELECT event_id, SUM(n) AS cnt FROM event_final_registrations
+       WHERE event_id IN (${ph}) GROUP BY event_id`
+    ),
+  ]);
+  return live && frozen ? [...live, ...frozen] : null;
+}
+
 export async function handlePortfolioRollup(
   request: Request,
   env: PortfolioRollupEnv
@@ -222,13 +248,7 @@ export async function handlePortfolioRollup(
   // same way → #7 per-bucket floor → sum of survivors → shared OSE-665 shape.
   const formsDb = env.FORMS_DB;
   const registrationsQ = formsDb
-    ? perEventCounts(
-        formsDb,
-        eventIds,
-        (ph) => `SELECT event_id, COUNT(*) AS cnt FROM form_registrations
-         WHERE event_id IN (${ph}) AND ${COUNTED_REGISTRATION_SQL}
-         GROUP BY event_id`
-      )
+    ? registrationCountsByEvent(formsDb, eventIds)
     : Promise.resolve(null);
   const checkinsQ = formsDb
     ? perEventCounts(

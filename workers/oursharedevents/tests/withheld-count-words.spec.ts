@@ -224,8 +224,13 @@ describe('no page writes its own words for a withheld count', () => {
     expect(COUNTED_REGISTRATION_SQL).toBe(
       "status = 'confirmed' AND (expires_at IS NULL OR expires_at > datetime('now'))"
     );
-    expect(COUNT_EVENT_REGISTRATIONS_SQL).toBe(
-      `SELECT COUNT(*) AS cnt FROM form_registrations WHERE event_id = ? AND ${COUNTED_REGISTRATION_SQL}`
+    // After the event the figure comes from the frozen count (retention PR 1, OSE-1687);
+    // before it, from the live rows with the one definition. Never both.
+    expect(COUNT_EVENT_REGISTRATIONS_SQL).toContain(
+      `SELECT COUNT(*) FROM form_registrations WHERE event_id = ?1 AND ${COUNTED_REGISTRATION_SQL}`
+    );
+    expect(COUNT_EVENT_REGISTRATIONS_SQL).toContain(
+      'SELECT SUM(n) FROM event_final_registrations WHERE event_id = ?1'
     );
   });
 });

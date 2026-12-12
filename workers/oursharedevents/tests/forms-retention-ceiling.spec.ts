@@ -40,7 +40,11 @@ const RETENTION: Record<string, Rule> = {
   form_registrations: {
     kind: 'deleted-after',
     days: REGISTRATION_TTL_DAYS,
-    how: 'expires_at, or the day after the event when that is later (owner 2026-11-13, OSE-826); a row with none goes by created_at (runFormDataLifecycle phase 1)',
+    how: 'whole row deleted at the nightly batch once the event is over; 90 days from registering is the backstop (runRegistrationsAfterEvent, runFormDataLifecycle phase 1; owner 2026-12-11)',
+  },
+  event_final_registrations: {
+    kind: 'no-person-data',
+    why: 'write-once count per event and placement, a day not a time; no ids, names or emails',
   },
   email_signups: {
     kind: 'deleted-after',

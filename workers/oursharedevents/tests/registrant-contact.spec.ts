@@ -212,20 +212,42 @@ describe('name and email are cleared the day after the event', () => {
     await waitOnExecutionContext(ctx);
   }
 
-  test('ended two days ago: name and email cleared; the row and its email hash stay', async () => {
+  // Retention ruling 2026-12-11: the whole row goes once the event is over, so the
+  // contact clear runs and the row (with its email hash) is then deleted too.
+  test('ended two days ago: name and email cleared, then the whole row is deleted', async () => {
     await seedEvent('evt-rc-past', day(-2));
     await seedRegistration('reg-rc-past', 'evt-rc-past');
     await nightly();
-    const r = (await row('reg-rc-past'))!;
+    expect(await row('reg-rc-past')).toBeNull();
+    const audit = await E.FORMS_DB.prepare(
+      `SELECT SUM(records_affected) AS n FROM pii_audit_log WHERE phase = 'registrations_contact_clear'`
+    ).first<{ n: number }>();
+    expect(audit?.n ?? 0).toBeGreaterThan(0);
+  });
+
+  // Proof that name and email are cleared does not depend on the later delete: make the
+  // delete fail (a planted trigger), and the cleared columns and the kept hash are asserted.
+  async function withDeleteBlocked(fn: () => Promise<void>): Promise<void> {
+    await E.FORMS_DB.prepare(
+      `CREATE TRIGGER rc_block_delete BEFORE DELETE ON form_registrations BEGIN SELECT RAISE(ABORT, 'blocked'); END`
+    ).run();
+    try {
+      await fn();
+    } finally {
+      await E.FORMS_DB.prepare('DROP TRIGGER IF EXISTS rc_block_delete').run();
+    }
+  }
+
+  test('ended two days ago, delete failing: name and email are still cleared, the hash stays', async () => {
+    await seedEvent('evt-rc-nodel', day(-2));
+    await seedRegistration('reg-rc-nodel', 'evt-rc-nodel');
+    await withDeleteBlocked(nightly);
+    const r = (await row('reg-rc-nodel'))!;
     expect(r).not.toBeNull();
     expect(r.attendee_name).toBeNull();
     expect(r.attendee_name_encrypted).toBeNull();
     expect(r.attendee_email_encrypted).toBeNull();
     expect(r.attendee_email_hash).toBe('a'.repeat(64));
-    const audit = await E.FORMS_DB.prepare(
-      `SELECT SUM(records_affected) AS n FROM pii_audit_log WHERE phase = 'registrations_contact_clear'`
-    ).first<{ n: number }>();
-    expect(audit?.n ?? 0).toBeGreaterThan(0);
   });
 
   test('ended yesterday: kept until the next night, so the day after is still reachable', async () => {
@@ -263,8 +285,21 @@ describe('name and email are cleared the day after the event', () => {
     await seedEvent('evt-rc-pg-zzz', day(-4));
     await seedRegistration('reg-rc-pg-zzz', 'evt-rc-pg-zzz');
     await nightly();
-    expect((await row('reg-rc-pg-zzz'))!.attendee_email_encrypted).toBeNull();
+    expect(await row('reg-rc-pg-zzz')).toBeNull();
     expect((await row('reg-rc-pg-0'))!.attendee_email_encrypted).not.toBeNull();
+  });
+
+  test('more than a page of open events, delete failing: the ended one is still cleared by paging', async () => {
+    for (let i = 0; i < 95; i++) {
+      const id = `evt-rc-pn-${String(i).padStart(3, '0')}`;
+      await seedEvent(id, day(10));
+      await seedRegistration(`reg-rc-pn-${i}`, id);
+    }
+    await seedEvent('evt-rc-pn-zzz', day(-4));
+    await seedRegistration('reg-rc-pn-zzz', 'evt-rc-pn-zzz');
+    await withDeleteBlocked(nightly);
+    expect((await row('reg-rc-pn-zzz'))!.attendee_email_encrypted).toBeNull();
+    expect((await row('reg-rc-pn-0'))!.attendee_email_encrypted).not.toBeNull();
   });
 
   test('an event that no longer exists: nothing to tell anyone about, so cleared', async () => {

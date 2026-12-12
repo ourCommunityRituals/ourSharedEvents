@@ -56,8 +56,8 @@ describe('QA-F1: Forms migration idempotency', () => {
       .all();
 
     const names = tables.results.map((r: Record<string, unknown>) => r.name);
-    // 6 + subscribers (forms migration 0017, moved from the main DB, OSE-1661) = 7.
-    expect(names).toHaveLength(7);
+    // 6 + subscribers (forms migration 0017, OSE-1661) + event_final_registrations (0019, OSE-1687) = 8.
+    expect(names).toHaveLength(8);
   });
 
   test('indexes remain at exactly 12 after idempotent re-run', async () => {
