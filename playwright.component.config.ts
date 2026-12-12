@@ -116,6 +116,10 @@ const config = defineConfig({
   webServer: {
     command: 'npx wrangler dev --local --port ' + PORT,
     cwd: 'workers/oursharedevents',
+    // Use miniflare's fixed request.cf, never the one Cloudflare returns for this
+    // machine: on a CI runner that carries a bot score, and the Worker then
+    // refuses every sponsor beacon as "bot" (tests/integration/playwright-local-worker-cf.test.js).
+    env: { CLOUDFLARE_CF_FETCH_ENABLED: 'false' },
     url: BASE + '/',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000, // measured ~4s locally; CI cold-start needs real headroom
