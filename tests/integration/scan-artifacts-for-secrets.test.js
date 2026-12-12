@@ -61,6 +61,20 @@ describe('scan-artifacts-for-secrets.sh', () => {
     expect(run([], secrets).code).toBe(2);
   });
 
+  // OSE-2363: the ui-smoke browser now sends X-OCR-CI to staging, so the edge token can
+  // reach a report file. The scan must refuse it, by name and never by value.
+  test('planted OCR_CI_EDGE_TOKEN value → exit 1, names the var, never prints the value', () => {
+    const FAKE_EDGE = 'fakeedgetoken0123456789abcdef'; // pragma: allowlist secret (fake test value)
+    writeFileSync(
+      join(dir, 'test-results', 'report.json'),
+      `{"headers":{"x-ocr-ci":"${FAKE_EDGE}"}}`
+    );
+    const r = run(paths(), { ...secrets, OCR_CI_EDGE_TOKEN: FAKE_EDGE });
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('secret:OCR_CI_EDGE_TOKEN');
+    expect(r.out).not.toContain(FAKE_EDGE);
+  });
+
   test('planted secret value → exit 1, names file + var, never prints the value', () => {
     const f = join(dir, 'test-results', 'trace.network');
     writeFileSync(

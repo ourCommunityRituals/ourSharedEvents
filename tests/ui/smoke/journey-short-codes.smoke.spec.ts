@@ -15,6 +15,7 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { installCiEdgeHeader } from './support/ci-edge-header';
 
 const EVENT = process.env.SMOKE_EVENT_CODES || 'test-event-001';
 // test-event-001 has ended, so its sign-up link lands on the event page (a past
@@ -27,6 +28,11 @@ const CODE_IN_SHARE_LINK = /\/e\/([A-HJKMNP-Z2-9]{6})(?![A-Za-z0-9])/;
 test.describe('Journey: short codes reach their page on staging', () => {
   // Serial: if the first test finds no code, the rest do not run (no skips).
   test.describe.configure({ mode: 'serial' });
+
+  // OSE-2363: the edge skip rule needs X-OCR-CI; sent to the staging host only.
+  test.beforeEach(async ({ context }) => {
+    await installCiEdgeHeader(context);
+  });
 
   let code = '';
   let title = '';
