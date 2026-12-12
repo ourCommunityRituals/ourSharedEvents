@@ -13,9 +13,11 @@ From GitHub runners, the edge answers stg reads of `/s/<code>` and `/events/<id>
 - the `X-OCR-CI` header equal to the CI token;
 - a path CI reads: `/`, `/events`, `/events/…`, `/brands/…`, `/q/…`, `/s/…`, `/api/v2/uploads/…`, and the short-code addresses `/e/…`, `/p/…`, `/tv/…`, `/r/…`, `/c/…`.
 
+The rule covers curl-style reads and the browser smoke test. The browser smoke test is covered only because it sends the `X-OCR-CI` header, and it sends it to the stg host and no other host (`tests/ui/smoke/support/ci-edge-header.ts`, OSE-2363). A browser read that does not send the header is challenged like any other visitor.
+
 `/brands/…` was added on 2026-11-13 for the brand calendar feed (`/brands/<brand>/calendar.ics`, OSE-2022). A rule applied before that date does not cover it: run the script again (dry run, then `--apply`). It updates its own rule in place.
 
-The short-code addresses (`/e/`, `/p/`, `/tv/`, `/r/`, `/c/`) were added on 2026-12-10: the T4e short-code journey got `cf-mitigated=challenge` on `/r/<code>` (T4 run 48543256184). A rule applied before that date does not cover them: run the script again, then dispatch "stg edge probe". On a real GET, `/e/`, `/p/`, `/r/` and `/c/` of a public event write one share-open row (what and when, never who); `/tv/` and HEAD do not. So CI uses only the seeded synthetic fixture codes on these paths (`W8RH3K`, `U9PCMG`), never a real event's code, and uses HEAD where it only needs the status.
+The short-code addresses (`/e/`, `/p/`, `/tv/`, `/r/`, `/c/`) were added on 2026-12-10: the T4e short-code journey got `cf-mitigated=challenge` on `/r/<code>` (T4 run 48543256184). A rule applied before that date does not cover them: run the script again. The "stg edge probe" run reads `/e/`, `/p/`, `/tv/`, `/r/` and `/c/` with the synthetic fixture codes (HEAD), and it must be green before the next stock run. Before 12 Dec 2026 the edge probe did not read the short-code paths, so a green probe then did not show that they pass. On a real GET, `/e/`, `/p/`, `/r/` and `/c/` of a public event write one share-open row (what and when, never who); `/tv/` and HEAD do not. So CI uses only the seeded synthetic fixture codes on these paths (`W8RH3K`, `U9PCMG`), never a real event's code, and uses HEAD where it only needs the status.
 
 A request without the token is challenged as before. The rule sits first, so it covers the rules after it.
 

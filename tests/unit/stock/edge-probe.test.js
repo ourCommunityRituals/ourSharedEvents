@@ -29,12 +29,15 @@ const RAY = 'a5711b1a7f66a3a7-SEA';
 // The Worker's own answers, as read on stg 2026-11-08: /q/<made-up> goes home,
 // /s/<made-up> is a 404, the event page and the zip page are 200. The two
 // calendar addresses (OSE-2022) answer 200 here too.
+// The five short-code addresses (OSE-2363) answer a known code with a 302 to a page here.
 const worker = (pathname) =>
-  pathname.startsWith('/q/')
-    ? passed(302, RAY, { location: 'https://stg.oursharedevents.com/' })
-    : pathname.startsWith('/s/')
-      ? passed(404, RAY)
-      : passed(200, RAY);
+  /^\/(e|p|tv|r|c)\//.test(pathname)
+    ? passed(302, RAY, { location: 'https://stg.oursharedevents.com/events/test-event-001' })
+    : pathname.startsWith('/q/')
+      ? passed(302, RAY, { location: 'https://stg.oursharedevents.com/' })
+      : pathname.startsWith('/s/')
+        ? passed(404, RAY)
+        : passed(200, RAY);
 
 // An edge that challenges the listed shapes on /s/ and /events/ only: the short
 // link, the event page and the per-event calendar file (3 of the 6 reads).
@@ -82,7 +85,7 @@ describe('stg edge probe', () => {
     const r = await run(ENV, fetch);
     expect(r.code).toBe(1);
     expect(r.out).toContain(
-      '3 of 6 reads shaped like the stock check failed from this runner (3 challenged at the edge'
+      '3 of 11 reads shaped like the stock check failed from this runner (3 challenged at the edge'
     );
     expect(r.out).toContain(
       '| check | `/s/edge-probe` | 403 | CHALLENGED | a5711b195919fa42-SEA |'
@@ -199,7 +202,7 @@ describe('stg edge probe', () => {
       });
     const r = await run(ENV, fetch);
     expect(r.code).toBe(1);
-    expect(r.out).toContain('6 of 6 reads shaped like the stock check failed');
+    expect(r.out).toContain('11 of 11 reads shaped like the stock check failed');
     expect(r.out).toContain('| check | `/q/edge-probe` | 302 → elsewhere | no |');
     expect(r.out).not.toContain('cloudflareaccess');
   });

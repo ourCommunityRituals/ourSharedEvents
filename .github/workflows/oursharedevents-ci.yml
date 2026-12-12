@@ -3068,6 +3068,8 @@ jobs:
           # OSE-2160: the updates-form test skips when the edge challenges it. The skip is
           # now counted (a warning and a summary line), and 1 here turns it into a failure.
           CALENDAR_EDGE_STRICT: ${{ vars.CALENDAR_EDGE_STRICT }}
+          # OSE-2363: the browser sends X-OCR-CI to the staging host only (support/ci-edge-header.ts).
+          OCR_CI_EDGE_TOKEN: ${{ secrets.OCR_CI_EDGE_TOKEN }}
         run: |
           PW_LABEL='T4e: Attendee Arc Journey' scripts/pw-guarded.sh \
             --config=playwright.ui-smoke.config.ts \

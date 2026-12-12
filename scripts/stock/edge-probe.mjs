@@ -42,6 +42,18 @@ export const PROBES = [
   // here for every .ics route in the router.
   { path: '/brands/root/calendar.ics', expect: [200, 404] },
   { path: '/events/test-event-001/calendar.ics', expect: [200, 409] },
+  // The five short-code addresses (OSE-2363). The browser smoke (T4e) opens them, and
+  // the edge challenged /r/ (main runs 48855162066, 48874263259), yet before 12 Dec
+  // this probe never read them, so a green probe proved nothing about them. Fixture
+  // codes only (tests/ui/smoke/fixtures/test-event-001.sql): W8RH3K is test-event-001,
+  // U9PCMG is test-event-upcoming. HEAD, not GET: the Worker counts a share open only
+  // on a GET by a person, so this read writes nothing. The Worker answers a known
+  // code with a 302 to a page on this site.
+  ...['/e/W8RH3K', '/p/W8RH3K', '/tv/W8RH3K', '/r/U9PCMG', '/c/W8RH3K'].map((path) => ({
+    path,
+    method: 'HEAD',
+    expect: ['302-this-site'],
+  })),
 ];
 export const PROBE_PATHS = PROBES.map((p) => p.path);
 
@@ -80,14 +92,16 @@ export function shapeFetch(shape, env, fetchFn) {
   const headers = {};
   if (shape === 'edge-only') headers['X-OCR-CI'] = env.OCR_CI_EDGE_TOKEN;
   else if (shape !== 'plain') throw new Error(`unknown shape: ${shape}`);
-  return (url) => fetchFn(url, { method: 'GET', redirect: 'manual', headers: { ...headers } });
+  return (url, init = {}) =>
+    fetchFn(url, { method: init.method || 'GET', redirect: 'manual', headers: { ...headers } });
 }
 
 /** One read: status, whether the edge challenged it, and a ray-shaped Ray ID. */
 export async function probeOne(fetchShape, shape, path) {
   const url = new URL(path, STOCK_BASE_URL).href;
   try {
-    const res = await fetchShape(url);
+    const method = (PROBES.find((p) => p.path === path) || {}).method || 'GET';
+    const res = await fetchShape(url, { method });
     const h = res && res.headers;
     const ray = String((h && typeof h.get === 'function' && h.get('cf-ray')) || '').trim();
     return {
@@ -127,7 +141,9 @@ export function readOk(r) {
   const probe = PROBES.find((p) => p.path === r.path);
   if (!probe) return false;
   if (REDIRECT_STATUSES.has(r.status)) {
-    return probe.expect.includes('302-home') && r.status === 302 && r.redirect === 'home';
+    if (r.status !== 302) return false;
+    if (r.redirect === 'home') return probe.expect.includes('302-home');
+    return r.redirect === 'this-site' && probe.expect.includes('302-this-site');
   }
   return probe.expect.includes(r.status);
 }
@@ -213,7 +229,10 @@ export function report(rows) {
 // reads (the `check` shape) of the pages the check reads, and a run whose reads do
 // not get the Worker's answer stops before the seed, with nothing on stg touched.
 // The calendar addresses are left out: the stock check never reads them.
-export const PREFLIGHT_PATHS = PROBE_PATHS.filter((p) => !p.endsWith('.ics'));
+// The stock check's own pages only: not the calendar files, not the short-code reads (OSE-2363).
+export const PREFLIGHT_PATHS = PROBES.filter(
+  (p) => !p.path.endsWith('.ics') && p.method !== 'HEAD'
+).map((p) => p.path);
 
 // What to do about a challenge. The challenge is Super Bot Fight Mode, which the
 // dashboard's Security Events files under "Custom rules" (OSE-1831).
