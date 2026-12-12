@@ -66,7 +66,7 @@ describe('/privacy contact address works with no mail app', () => {
     const nonce = csp.match(/script-src 'nonce-([^']+)'/)?.[1] ?? '';
     expect(nonce, "script-src is the page's own nonce, nothing else").not.toBe('');
     expect(csp).not.toMatch(/script-src[^;]*('unsafe-inline'|'self'|\*)/);
-    const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+    const scripts = html.match(/<script\b[^>]*>/gi) ?? [];
     expect(scripts).toEqual([`<script nonce="${nonce}">`]);
     expect(html).toContain('Copy address');
     expect(html).toContain('navigator.clipboard');
