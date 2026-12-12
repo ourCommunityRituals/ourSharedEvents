@@ -11,6 +11,18 @@
  * returns or prints a header value (a report-to value carries an endpoint token).
  */
 
+import { CI_EDGE_HOST } from '../../ui/smoke/support/ci-edge-header';
+
+/** The X-OCR-CI header for a request to `baseUrl`: only for the staging host, else none. */
+export function ciTokenHeaders(baseUrl: string, token: string | undefined): Record<string, string> {
+  if (!token) return {};
+  try {
+    return new URL(baseUrl).hostname === CI_EDGE_HOST ? { 'X-OCR-CI': token } : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Response headers the edge must not send. `report-to` is NEL's reporting group. */
 export const BANNED_HEADERS = ['nel', 'report-to'] as const;
 

@@ -4,12 +4,12 @@
  * Web Analytics and Network Error Logging are off on the zone. This reads the main
  * pages the way a browser does and fails if the body names `cloudflareinsights` or
  * the response carries `nel` or `report-to` (tests/e2e/helpers/edge-header-check.ts).
- * HTTP only, GET only, no write. A Cloudflare challenge fails by name instead of
+ * HTTP only, GET only, no write. Three pages are a sample, a tripwire, not proof for the whole zone. A Cloudflare challenge fails by name instead of
  * passing on the edge's page. OW has the same test in its own repo.
  */
 
 import { test, expect } from '@playwright/test';
-import { edgeHeaderProblems } from '../helpers/edge-header-check';
+import { ciTokenHeaders, edgeHeaderProblems } from '../helpers/edge-header-check';
 
 const BASE_URL = process.env.BASE_URL || 'https://stg.oursharedevents.com';
 const EDGE_TOKEN = process.env.OCR_CI_EDGE_TOKEN || '';
@@ -22,8 +22,12 @@ const PAGES = ['/', '/events', '/events/test-event-001'];
 test.describe('edge adds no analytics beacon and no network-error reporting', () => {
   for (const path of PAGES) {
     test(`GET ${path}`, async ({ request }) => {
-      const headers: Record<string, string> = { 'User-Agent': DESKTOP_UA, Accept: PAGE };
-      if (EDGE_TOKEN) headers['X-OCR-CI'] = EDGE_TOKEN;
+      // The CI token goes to the staging host only, whatever BASE_URL is set to.
+      const headers: Record<string, string> = {
+        'User-Agent': DESKTOP_UA,
+        Accept: PAGE,
+        ...ciTokenHeaders(BASE_URL, EDGE_TOKEN),
+      };
       const res = await request.fetch(`${BASE_URL}${path}`, {
         headers,
         maxRedirects: 0,

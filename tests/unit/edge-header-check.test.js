@@ -39,6 +39,23 @@ describe('edgeHeaderProblems', () => {
   });
 });
 
+describe('ciTokenHeaders', () => {
+  const T = 'fake-token-for-test';
+  it('sends the header to the staging host only', () => {
+    expect(c.ciTokenHeaders('https://stg.oursharedevents.com', T)).toEqual({ 'X-OCR-CI': T });
+    for (const base of [
+      ['https://', 'oursharedevents', '.com'].join(''),
+      'https://stg.oursharedevents.com.evil.test',
+      'https://stg.ourwkrp.com',
+      'http://localhost:8787',
+      'not a url',
+    ]) {
+      expect(c.ciTokenHeaders(base, T), base).toEqual({});
+    }
+    expect(c.ciTokenHeaders('https://stg.oursharedevents.com', '')).toEqual({});
+  });
+});
+
 describe('wiring', () => {
   const { readFileSync } = require('node:fs');
   const { join } = require('node:path');
