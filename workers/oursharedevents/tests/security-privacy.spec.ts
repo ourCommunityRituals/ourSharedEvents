@@ -210,9 +210,10 @@ describe('BE-10 L1: /privacy page content (GDPR Art. 13 handler)', () => {
     expect(handlePrivacyPage().headers.get('Content-Type')).toContain('text/html');
   });
 
-  test('privacy page has stricter CSP (script-src none)', () => {
+  test('privacy page has stricter CSP (only its own nonce may run a script)', () => {
     const csp = handlePrivacyPage().headers.get('Content-Security-Policy') ?? '';
-    expect(csp).toContain("script-src 'none'");
+    expect(csp).toMatch(/script-src 'nonce-[^']+'(;|$)/);
+    expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
   });
 

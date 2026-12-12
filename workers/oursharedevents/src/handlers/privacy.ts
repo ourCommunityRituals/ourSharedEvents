@@ -16,6 +16,9 @@ import { HARDENING_HEADERS } from '../lib/security-headers';
 import { CANONICAL_PATH, injectCanonical, type CanonicalEnv } from '../lib/canonical';
 import { ANON_COOKIE_NAME } from '../lib/anonymous-id';
 
+const PRIVACY_ADDRESS = 'privacy@oursharedevents.com';
+const PRIVACY_LINK = `<a href="mailto:${PRIVACY_ADDRESS}" data-copy-address="${PRIVACY_ADDRESS}">${PRIVACY_ADDRESS}</a>`;
+
 const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -48,12 +51,12 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
     <p>Privacy Policy</p>
   </header>
   <main data-testid="privacy-main">
-    <a href="javascript:history.back()" class="back" data-testid="privacy-back">&larr; Back</a>
+    <a href="/" class="back" data-testid="privacy-back">&larr; Back</a>
 
     <h2>1. Who we are (GDPR Art. 13(1)(a))</h2>
     <p>
       Data controller: <strong>OurSharedEvents</strong>, a service of OurCommunityRituals LLC (ourCommunityRituals).<br />
-      Contact: <a href="mailto:privacy@oursharedevents.com">privacy@oursharedevents.com</a>
+      Contact: {{contact}}
     </p>
 
     <h2>2. What we collect and why (GDPR Art. 13(1)(c)–(d))</h2>
@@ -115,7 +118,7 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
       <li><strong>Objection</strong> — object to processing based on legitimate interest (Art. 21)</li>
       <li><strong>Withdraw consent</strong> — at any time, without affecting lawfulness of prior processing (Art. 7(3))</li>
     </ul>
-    <p>To exercise any of these rights, email <a href="mailto:privacy@oursharedevents.com">privacy@oursharedevents.com</a>. Please tell us the email you used, and which event if you know. We will respond within one month.</p>
+    <p>To exercise any of these rights, email {{contact}}. Please tell us the email you used, and which event if you know. We will respond within one month.</p>
     <p>
       Because anonymous counting never stores who you are, we cannot find those records by your name or email.
       Deleting the <strong>${ANON_COOKIE_NAME}</strong> cookie in your browser breaks the link to them.
@@ -154,7 +157,7 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
       data from them. We do not offer a parental-consent process. Family events can still use
       OurSharedEvents for event details and anonymous counts. You must be 18 or older to register,
       sign up or fill in a survey. If you think a child under 13 has given
-      us personal data, email <a href="mailto:privacy@oursharedevents.com">privacy@oursharedevents.com</a>
+      us personal data, email {{contact}}
       and we will delete it.
     </p>
     <p data-testid="privacy-link-out">
@@ -168,27 +171,63 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
 
     <p class="updated" data-testid="privacy-updated">Last updated: 2026-12-04</p>
   </main>
+  <p role="status" data-testid="copy-status"></p>
+  <script nonce="{{nonce}}">
+  (function () {
+    var live = document.querySelector('[data-testid="copy-status"]');
+    document.querySelectorAll('a[data-copy-address]').forEach(function (a) {
+      var addr = a.getAttribute('data-copy-address');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-outline';
+      b.textContent = 'Copy address';
+      b.setAttribute('data-testid', 'copy-address');
+      b.addEventListener('click', function () {
+        var done = function (ok) {
+          b.textContent = ok ? 'Copied' : 'Select the address and copy it';
+          live.textContent = ok ? 'Address copied: ' + addr : 'Could not copy. Select the address above and copy it.';
+          if (!ok) { var r = document.createRange(); r.selectNodeContents(a); var g = window.getSelection(); g.removeAllRanges(); g.addRange(r); }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(addr).then(function () { done(true); }, function () { done(false); });
+        else done(false);
+      });
+      a.insertAdjacentElement('afterend', b);
+    });
+  })();
+  </script>
 </body>
 </html>`;
 
 // Security headers — same policy as form pages (SEC-2)
 const PRIVACY_SECURITY_HEADERS: Record<string, string> = {
   ...HARDENING_HEADERS,
-  'Content-Security-Policy':
-    "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 
+/** A fresh nonce per request: the one copy-address script is the only script this page allows. */
+function newNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
 export function handlePrivacyPage(request?: Request, env?: CanonicalEnv): Response {
   // /privacy-policy serves this page too; both name /privacy as the canonical.
-  const body = injectCanonical(PRIVACY_POLICY_HTML, request, env, CANONICAL_PATH.privacy);
+  const nonce = newNonce();
+  const body = injectCanonical(PRIVACY_POLICY_HTML, request, env, CANONICAL_PATH.privacy)
+    .replace('{{nonce}}', nonce)
+    .replaceAll('{{contact}}', PRIVACY_LINK);
   return new Response(body, {
     status: 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       ...PRIVACY_SECURITY_HEADERS,
+      // Only this request's nonce may run a script: the one copy-address script.
+      'Content-Security-Policy': `default-src 'self'; script-src 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`,
     },
   });
 }
