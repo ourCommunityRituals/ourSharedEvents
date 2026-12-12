@@ -1,4 +1,6 @@
 // vitest globals: true (vitest.config.ts). The scripts are ESM, so they are loaded with import().
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 // The stg CI skip rule (OSE-1812): covers every path CI reads and nothing more, is
 // pinned to stg, never prints a secret, writes only its own rule (per-rule endpoints,
 // never the whole set), and stops on any read or write it cannot trust.
@@ -99,7 +101,60 @@ describe('the rule', () => {
         'starts_with(http.request.uri.path, "/api/v2/uploads/") or ' +
         'starts_with(http.request.uri.path, "/e/") or starts_with(http.request.uri.path, "/p/") or ' +
         'starts_with(http.request.uri.path, "/tv/") or starts_with(http.request.uri.path, "/r/") or ' +
-        'starts_with(http.request.uri.path, "/c/"))'
+        'starts_with(http.request.uri.path, "/c/") or ' +
+        'http.request.uri.path in {' +
+        [
+          'es',
+          'zh-hans',
+          'zh-hant',
+          'hi',
+          'ar',
+          'pt',
+          'bn',
+          'ru',
+          'ja',
+          'fr',
+          'de',
+          'ur',
+          'id',
+          'ko',
+          'vi',
+          'tr',
+          'it',
+          'tl',
+          'pl',
+          'uk',
+          'fa',
+        ]
+          .map((l) => `"/${l}"`)
+          .join(' ') +
+        '} or ' +
+        [
+          'es',
+          'zh-hans',
+          'zh-hant',
+          'hi',
+          'ar',
+          'pt',
+          'bn',
+          'ru',
+          'ja',
+          'fr',
+          'de',
+          'ur',
+          'id',
+          'ko',
+          'vi',
+          'tr',
+          'it',
+          'tl',
+          'pl',
+          'uk',
+          'fa',
+        ]
+          .map((l) => `starts_with(http.request.uri.path, "/${l}/")`)
+          .join(' or ') +
+        ')'
     );
     const r = S.buildRule(TOKEN);
     expect(r.action).toBe('skip');
@@ -125,6 +180,33 @@ describe('the rule', () => {
       '/c/W8RH3K',
     ];
     for (const p of read) expect(S.pathCovered(p), p).toBe(true);
+  });
+
+  // The language-prefixed pages (/es/events/<id>, /ja/map, ...): main run 48917985179
+  // T4l "Dead Links" was challenged on GET /es/events/no-such-event-2164.
+  test('covers every language-prefixed page, for every non-default language', () => {
+    const src = readFileSync(
+      join(__dirname, '..', '..', 'workers/oursharedevents/src/lib/i18n/languages.ts'),
+      'utf8'
+    );
+    const list = /export const LANGUAGES = \[([^\]]+)\]/.exec(src)[1];
+    const langs = [...list.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).filter((l) => l !== 'en');
+    expect(langs.length).toBeGreaterThan(15);
+    expect([...S.LANG_PREFIXES].sort()).toEqual([...langs].sort());
+    for (const l of langs) {
+      for (const p of [`/${l}`, `/${l}/events/no-such-event-2164`, `/${l}/map`]) {
+        expect(S.pathCovered(p), p).toBe(true);
+      }
+    }
+    expect(S.pathCovered('/en/events/x')).toBe(false); // /en is not a page
+    expect(S.pathCovered('/espanol/events/x')).toBe(false);
+    expect(S.pathCovered('/esX')).toBe(false);
+  });
+
+  test('the expression names each language prefix and stays under the 4096-character limit', () => {
+    const expr = S.expressionFor(TOKEN);
+    for (const l of S.LANG_PREFIXES) expect(expr).toContain(`"/${l}/"`);
+    expect(expr.length).toBeLessThan(3500);
   });
 
   test('covers nothing beyond those paths', () => {

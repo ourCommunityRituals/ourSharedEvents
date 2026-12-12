@@ -85,7 +85,7 @@ describe('stg edge probe', () => {
     const r = await run(ENV, fetch);
     expect(r.code).toBe(1);
     expect(r.out).toContain(
-      '3 of 11 reads shaped like the stock check failed from this runner (3 challenged at the edge'
+      '3 of 12 reads shaped like the stock check failed from this runner (3 challenged at the edge'
     );
     expect(r.out).toContain(
       '| check | `/s/edge-probe` | 403 | CHALLENGED | a5711b195919fa42-SEA |'
@@ -202,7 +202,7 @@ describe('stg edge probe', () => {
       });
     const r = await run(ENV, fetch);
     expect(r.code).toBe(1);
-    expect(r.out).toContain('11 of 11 reads shaped like the stock check failed');
+    expect(r.out).toContain('12 of 12 reads shaped like the stock check failed');
     expect(r.out).toContain('| check | `/q/edge-probe` | 302 → elsewhere | no |');
     expect(r.out).not.toContain('cloudflareaccess');
   });

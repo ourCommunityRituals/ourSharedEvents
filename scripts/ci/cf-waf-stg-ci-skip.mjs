@@ -56,6 +56,33 @@ export const PATH_PREFIXES = [
   '/r/',
   '/c/',
 ];
+// A page in another language sits under its tag: /es/events/<id>, /ja/map (lib/i18n,
+// OSE-1959). Every language but English (/en is not a page) is covered, as /xx and
+// /xx/…, because T4l reads /es/events/<no such id> and the edge challenged it (main
+// run 48917985179). A test compares this list with LANGUAGES in languages.ts.
+export const LANG_PREFIXES = [
+  'es',
+  'zh-hans',
+  'zh-hant',
+  'hi',
+  'ar',
+  'pt',
+  'bn',
+  'ru',
+  'ja',
+  'fr',
+  'de',
+  'ur',
+  'id',
+  'ko',
+  'vi',
+  'tr',
+  'it',
+  'tl',
+  'pl',
+  'uk',
+  'fa',
+];
 export const METHODS = ['GET', 'HEAD'];
 
 /**
@@ -73,13 +100,19 @@ const TOKEN_RE = /^[A-Za-z0-9._~+/=-]{16,}$/;
 /** True when a request path is one this rule covers. Built from the same lists. */
 export function pathCovered(path) {
   const p = String(path).split('?')[0];
-  return EXACT_PATHS.includes(p) || PATH_PREFIXES.some((pre) => p.startsWith(pre));
+  return (
+    EXACT_PATHS.includes(p) ||
+    PATH_PREFIXES.some((pre) => p.startsWith(pre)) ||
+    LANG_PREFIXES.some((l) => p === `/${l}` || p.startsWith(`/${l}/`))
+  );
 }
 
 export function pathClause() {
   const parts = [
     ...EXACT_PATHS.map((p) => `http.request.uri.path eq "${p}"`),
     ...PATH_PREFIXES.map((p) => `starts_with(http.request.uri.path, "${p}")`),
+    `http.request.uri.path in {${LANG_PREFIXES.map((l) => `"/${l}"`).join(' ')}}`,
+    ...LANG_PREFIXES.map((l) => `starts_with(http.request.uri.path, "/${l}/")`),
   ];
   return `(${parts.join(' or ')})`;
 }
