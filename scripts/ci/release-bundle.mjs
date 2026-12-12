@@ -41,7 +41,6 @@ import {
   readFileSync,
   writeFileSync,
   readdirSync,
-  statSync,
   mkdirSync,
   rmSync,
   copyFileSync,
@@ -73,9 +72,12 @@ export function sha256(buf) {
 export function hashDir(dir) {
   const out = {};
   const walk = (d) => {
-    for (const name of readdirSync(d).sort()) {
-      const full = join(d, name);
-      if (statSync(full).isDirectory()) walk(full);
+    // One read per directory: the entry's own type, not a second look at the path.
+    const entries = readdirSync(d, { withFileTypes: true });
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const ent of entries) {
+      const full = join(d, ent.name);
+      if (ent.isDirectory()) walk(full);
       else {
         const rel = relative(dir, full).split(sep).join('/');
         if (isDeployable(rel)) out[rel] = sha256(readFileSync(full));

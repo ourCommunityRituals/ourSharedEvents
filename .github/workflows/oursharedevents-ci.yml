@@ -218,6 +218,9 @@ jobs:
     # downloaded artifact against it.
     outputs:
       digest: ${{ steps.release.outputs.digest }}
+      # The digest of the configuration the release records (release-config.mjs record). The deploy
+      # jobs check the configuration they are about to ship against it.
+      config_digest: ${{ steps.config.outputs.config_digest }}
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
@@ -256,6 +259,7 @@ jobs:
           node scripts/ci/release-drift.mjs --self-test
           node scripts/ci/migration-dry-run-coverage.mjs --self-test
           node scripts/ci/log-lines.mjs --self-test
+          node scripts/ci/release-config.mjs --self-test
 
       - name: '12F-II: every local dependency resolves'
         run: node scripts/ci/deps-resolved.mjs
@@ -284,6 +288,22 @@ jobs:
         id: release
         run: node scripts/ci/release-bundle.mjs build --worker-dir "$WORKER_DIR" --out dist/worker-release
 
+      # The release is the build plus the configuration it ships with (12F-V). Render what
+      # wrangler would deploy for staging and production, check it, and record it in the
+      # manifest, so production's configuration is read before any deploy (CCR finding G11)
+      # and the release says what it runs with (J2).
+      - name: '12F-V: record the configuration the release ships with'
+        id: config
+        run: node scripts/ci/release-config.mjs record --worker-dir "$WORKER_DIR" --dir dist/worker-release
+
+      - name: '12F-V: the configuration check passes on what was just recorded'
+        env:
+          CONFIG_DIGEST: ${{ steps.config.outputs.config_digest }}
+        run: |
+          for ENV in staging production; do
+            node scripts/ci/release-config.mjs check --worker-dir "$WORKER_DIR" --dir dist/worker-release --env "$ENV" --expect-digest "$CONFIG_DIGEST"
+          done
+
       - name: '12F-V: the promote command uploads exactly the built files'
         run: |
           for ENV in staging production; do
@@ -293,6 +313,18 @@ jobs:
       - name: '12F-V smoke: the release artifact boots and answers /health'
         timeout-minutes: 3
         run: bash scripts/ci/release-smoke.sh dist/worker-release
+
+      # The same bytes under each deploy environment's own configuration, all local (no remote
+      # binding, no credential), and /health must name the environment. Staging tests (T2 to T4)
+      # run staging's vars, so this is the one place production's configuration runs before
+      # the production deploy (G11).
+      - name: '12F-V smoke: the release boots under the staging configuration'
+        timeout-minutes: 3
+        run: bash scripts/ci/release-smoke.sh dist/worker-release 8798 staging
+
+      - name: '12F-V smoke: the release boots under the production configuration'
+        timeout-minutes: 3
+        run: bash scripts/ci/release-smoke.sh dist/worker-release 8797 production
 
       - name: Upload the release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1606,6 +1638,13 @@ jobs:
           SHORT_SHA=$(git rev-parse --short HEAD)
           VERSION="stg-${SHORT_SHA}-$(date -u +%Y%m%d)"
           sed -i "s/WORKER_BUILD_VERSION = \"stg-.*\"/WORKER_BUILD_VERSION = \"$VERSION\"/" wrangler.toml
+
+      # The configuration this deploy is about to ship (after the version stamp, which the record
+      # leaves out by name) is the one R0 recorded with the release.
+      - name: '12F-V: the configuration is the one the release recorded (staging)'
+        env:
+          CONFIG_DIGEST: ${{ needs.build-release.outputs.config_digest }}
+        run: node scripts/ci/release-config.mjs check --worker-dir "$WORKER_DIR" --dir dist/worker-release --env staging --expect-digest "$CONFIG_DIGEST"
 
       # 12F-V: check the release again right before it ships, so nothing since the first
       # check (migrations, the version stamp) has changed the bytes that deploy.
@@ -3696,6 +3735,13 @@ jobs:
           SHORT_SHA=$(git rev-parse --short HEAD)
           VERSION="prod-${SHORT_SHA}-$(date -u +%Y%m%d)"
           sed -i "s/WORKER_BUILD_VERSION = \"prod-.*\"/WORKER_BUILD_VERSION = \"$VERSION\"/" wrangler.toml
+
+      # The configuration this deploy is about to ship (after the version stamp, which the record
+      # leaves out by name) is the one R0 recorded with the release.
+      - name: '12F-V: the configuration is the one the release recorded (production)'
+        env:
+          CONFIG_DIGEST: ${{ needs.build-release.outputs.config_digest }}
+        run: node scripts/ci/release-config.mjs check --worker-dir "$WORKER_DIR" --dir dist/worker-release --env production --expect-digest "$CONFIG_DIGEST"
 
       # 12F-V: check the release again right before it ships, so nothing since the first
       # check (migrations, the version stamp) has changed the bytes that deploy.

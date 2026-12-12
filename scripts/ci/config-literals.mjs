@@ -22,7 +22,7 @@
  *   node scripts/ci/config-literals.mjs --root <dir>       # another tree (tests)
  *   node scripts/ci/config-literals.mjs --self-test
  */
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -41,10 +41,13 @@ export function countHosts(text) {
 export function scan(root, srcDir = SRC) {
   const out = {};
   const walk = (d) => {
-    for (const name of readdirSync(d).sort()) {
-      const full = join(d, name);
-      if (statSync(full).isDirectory()) walk(full);
-      else if (EXT.test(name)) {
+    // One read per directory: the entry's own type, not a second look at the path.
+    const entries = readdirSync(d, { withFileTypes: true });
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const ent of entries) {
+      const full = join(d, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (EXT.test(ent.name)) {
         const n = countHosts(readFileSync(full, 'utf8'));
         if (n) out[relative(root, full).split(sep).join('/')] = n;
       }

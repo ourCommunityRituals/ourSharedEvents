@@ -67,7 +67,7 @@ export const RULES = [
     cls: 'lint',
     why: 'a lint or static check failed',
     next: 'Run the named check locally and fix what it reports.',
-    test: (f) => /^Lint\b|eslint|typecheck|tsc\b/i.test(f.step),
+    test: (f) => /^Lint\b/i.test(f.step) || /eslint|typecheck|tsc\b/i.test(f.step),
   },
   {
     cls: 'test',

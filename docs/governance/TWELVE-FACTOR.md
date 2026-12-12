@@ -24,9 +24,9 @@ Statuses were re-checked on 2026-12-11 against what can actually fail, after the
 | --- | --- | --- | --- | --- |
 | 12F-I | Codebase | One repo per deployable; production ships only a commit on main. | `assert-on-main.sh`, release manifest | enforced |
 | 12F-II | Dependencies | Every dependency declared and pinned; every local dependency resolves to the package it names; hub packages staged from the pinned merged commit or the build fails. | `deps-resolved.mjs`, `ci-stage-ocr-workspace.sh` (@ocr/flags now required) | enforced |
-| 12F-III | Config | No credential in the repo; secrets present before changes; every env difference named; no new hard-coded OCR domain in Worker code. | `env-parity.mjs`, `config-literals.mjs` | partial (the ratchet counts hosts, not which) |
+| 12F-III | Config | No credential in the repo; secrets present before changes; every env difference named; no new hard-coded OCR domain in Worker code. | `env-parity.mjs`, `config-literals.mjs`, `release-config.mjs` | partial (the ratchet counts hosts, not which) |
 | 12F-IV | Backing services | Attached through bindings; no placeholder id; deployed bindings match declared. | `check-binding-placeholders.mjs`, `deployed-bindings.mjs` | partial (the production check has never run) |
-| 12F-V | Build, release, run | Build once; the bundle is byte-identical for staging and production; staging and production deploy that verified artifact. | `release-bundle.mjs` | partial (the production leg has never run) |
+| 12F-V | Build, release, run | Build once; the bundle is byte-identical for staging and production; the release records the configuration it ships with and boots under it; staging and production deploy that verified artifact and check its configuration. | `release-bundle.mjs`, `release-config.mjs` | partial (the production leg has never run) |
 | 12F-VI | Processes | Request state only in D1, KV, R2 or a limiter. | platform | platform |
 | 12F-VII | Port binding | Served by routes, no server of its own. | platform | platform |
 | 12F-VIII | Concurrency | Scale by request; cron triggers declared the same in every env. | `env-parity.mjs` | enforced |
@@ -45,7 +45,7 @@ The rules above are this repository's rules. Where one asks less than, or someth
 | 12F-I | One codebase tracked in version control, with many deploys of it; a codebase is one app, and shared code is a library. | Two copies of the @ocr/flags library exist (this repository and the hub), so shared code is not yet one library. |
 | 12F-II | Declare every dependency explicitly and isolate it, so nothing relies on packages that happen to be on the machine. | Three hub packages come from file: paths outside the repository and are staged by a script, not declared in the lockfile. |
 | 12F-III | Keep config in the environment, separate from code, and do not group it into named environments. | Non-secret config is grouped as named environments in wrangler.toml, which 12factor.net advises against; Workers bind config per environment, so we keep that and name it. |
-| 12F-V | Strictly separate build, release and run; a release is a build combined with the config of one deploy. | Our release is the bundle and its manifest only; the config it ships with is not recorded in the release. |
+| 12F-V | Strictly separate build, release and run; a release is a build combined with the config of one deploy. | The release records each environment's configuration but does not carry it: the deploy still reads wrangler.toml from the commit and checks it against the record, and the version var stamped at deploy is named in the record rather than recorded. |
 | 12F-VI | Run the app as stateless, share-nothing processes; anything that must persist lives in a backing service. | No check in this repository; we rely on the Workers isolate model. |
 | 12F-VII | The app is self-contained and exports HTTP by binding to a port. | Deviation: Workers bind no port; the platform routes requests to the Worker. We follow the intent (self-contained, served as a service) but not the letter. |
 | 12F-VIII | Scale out through the process model, with different process types for different work. | Our rule covers only scheduled work being declared the same in every environment; it does not check that behaviour is the same. |
@@ -61,6 +61,9 @@ The rules above are this repository's rules. Where one asks less than, or someth
 3. Before upload, R0 boots the artifact with `wrangler dev --no-bundle` on the runner (local only, no remote bindings) and requires `/health` to answer 200 with `"ok":true` (`release-smoke.sh`).
 4. `R0 Release verify (download path)` runs the deploy jobs' download and verify steps on every pull request, so the path is exercised before it reaches a deploy.
 5. `WORKER_BUILD_VERSION` is still stamped per environment; it is a var (a binding), not part of the bundle, so the digest is the same for both.
+6. R0 records the configuration the release ships with (`release-config.mjs record`): for staging and production, wrangler's own reader renders the settings, every var and every binding, and the record goes into `release-manifest.json` with one digest, published as a job output like the bundle digest. It fails when production's `WORKER_ENV` does not say production, when an environment would answer nowhere, or when staging and production share a database, KV namespace, bucket or dataset that `SHARED_ON_PURPOSE` does not name with a reason.
+7. R0 then boots the release under the staging and the production configuration (`release-smoke.sh <dir> <port> <env>`, local bindings only, no credential), and `/health` must name that environment. Before this, production's configuration first ran in the production deploy itself, because T2 to T4 test staging's.
+8. Each deploy job, after it stamps the version and before it deploys, renders its environment again and fails unless it is the configuration the release recorded, pinned to R0's config digest (`release-config.mjs check`). The stamped version var is left out of the record by name.
 
 ## Dev/prod parity (12F-X)
 
@@ -72,6 +75,7 @@ The rules above are this repository's rules. Where one asks less than, or someth
 | --- | --- | --- |
 | Unit | `tests/unit/ci/twelve-factor-gates.test.js` | Each check's logic, including each one failing on a planted fault (tampered file, wrong commit, stale link, new literal, one migration behind). |
 | Unit | `tests/unit/ci/twelve-factor-production-checks.test.js` | 12F-XI JSON log lines and Workers Logs settings, 12F-XII dry-run coverage for data-losing migrations, and the production bindings check after Deploy, each with its planted fault. |
+| Unit | `tests/unit/ci/release-config.test.js` | 12F-V configuration record: rendering, the render problems, the deploy-time check and the CLI on a fake wrangler, each with its planted fault; the release smoke's environment argument; CodeQL gating covers gate code (I5). |
 | Contract | `tests/contract/twelve-factor-rules.contract.test.js` | The rules file and this page agree; every named check exists and a workflow runs it; every rule not enforced lists its gaps. |
 | Integration | `tests/integration/twelve-factor-wiring.test.js` | The pipeline wiring: R0 cannot be skipped or swallowed, both deploys need it, verify sits between download and Deploy, nothing deploys a fresh build. Each planted loosening of the wiring is caught. |
 | End to end (smoke) | `scripts/ci/release-smoke.sh` in R0 | The built artifact boots and answers `/health`. |

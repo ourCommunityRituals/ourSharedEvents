@@ -45,10 +45,14 @@
       "id": "12F-III",
       "factor": "Config",
       "twelve_factor": "Keep config in the environment, separate from code, and do not group it into named environments.",
-      "rule": "No credential in the repository. Required secrets are present before anything changes (fail closed). Every staging and production difference is named and reasoned. No new hard-coded OCR domain in Worker code.",
+      "rule": "No credential in the repository. Required secrets are present before anything changes (fail closed). Every staging and production difference is named and reasoned. No new hard-coded OCR domain in Worker code. Production's rendered configuration names production in WORKER_ENV and shares no database, KV namespace, bucket or dataset with staging unless the sharing is named with a reason.",
       "deviation": "Non-secret config is grouped as named environments in wrangler.toml, which 12factor.net advises against; Workers bind config per environment, so we keep that and name it.",
       "status": "partial",
-      "checks": ["scripts/ci/env-parity.mjs", "scripts/ci/config-literals.mjs"],
+      "checks": [
+        "scripts/ci/env-parity.mjs",
+        "scripts/ci/config-literals.mjs",
+        "scripts/ci/release-config.mjs"
+      ],
       "gaps": [
         "Non-secret config is grouped as named environments ([env.staging], [env.production]) in wrangler.toml, so each new environment needs a full copy.",
         "The domain literals still in Worker code are counted in docs/governance/twelve-factor-baseline.json (23 in 10 files on 2026-12-11). The ratchet stops growth; moving them to vars is separate work.",
@@ -83,14 +87,14 @@
       "id": "12F-V",
       "factor": "Build, release, run",
       "twelve_factor": "Strictly separate build, release and run; a release is a build combined with the config of one deploy.",
-      "rule": "The Worker is built once per commit. The build must be byte-identical for staging and production. The release is that bundle plus a manifest (commit and sha256 of every file). Staging and production deploy that artifact, verified against its manifest, with wrangler --no-bundle; nothing is rebuilt between environments.",
-      "deviation": "Our release is the bundle and its manifest only; the config it ships with is not recorded in the release.",
+      "rule": "The Worker is built once per commit. The build must be byte-identical for staging and production. The release is that bundle plus a manifest (commit and sha256 of every file) and the configuration it ships with for each environment (settings, vars and bindings, with one digest). The release boots under each environment's configuration before any deploy. Staging and production deploy that artifact, verified against its manifest, with wrangler --no-bundle, and each deploy checks that the configuration it ships is the one the release recorded; nothing is rebuilt between environments.",
+      "deviation": "The release records each environment's configuration but does not carry it: the deploy still reads wrangler.toml from the commit and checks it against the record, and the version var stamped at deploy is named in the record rather than recorded.",
       "status": "partial",
-      "checks": ["scripts/ci/release-bundle.mjs"],
+      "checks": ["scripts/ci/release-bundle.mjs", "scripts/ci/release-config.mjs"],
       "gaps": [
         "ourWKRP stamps a fixed WORKER_VERSION 0.1.0 in both environments (fixed in the ourWKRP pull request).",
-        "The production build-once leg has never run: the first use will be the production catch-up deploy (OSE-1511), and a production rollback has never been practised.",
-        "The release records the bundle but not the configuration it ships with."
+        "The production build-once leg has never run: the first use will be the production catch-up deploy (OSE-1511), and a production rollback has never been practised. R0 now boots the release under production configuration on the runner, with local bindings only.",
+        "Secrets are not in the configuration record: the record names vars and bindings, and secrets are checked only for presence before the deploy (12F-III)."
       ],
       "owner": "owner",
       "ticket": "OSE-2275",
