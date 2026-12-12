@@ -42,6 +42,8 @@ test.beforeEach(async ({ page }) => {
 let seeded: SeededSponsorHome;
 let reportUrl = '';
 let counted = 0;
+/** What the beacon requests said about themselves, kept so a failure can show it. */
+const beaconAgents: string[] = [];
 let nextScreen = 1;
 const run = Math.floor(Math.random() * 200) + 20;
 
@@ -55,7 +57,11 @@ async function oneScreen(browser: Browser, n: number): Promise<number> {
   const page = await context.newPage();
   const statuses: number[] = [];
   page.on('response', (r) => {
-    if (r.url().includes(`/sponsors/${seeded.sponsorId}/impression`)) statuses.push(r.status());
+    if (r.url().includes(`/sponsors/${seeded.sponsorId}/impression`)) {
+      statuses.push(r.status());
+      // Test data only: the user agent this test itself set, for the failure message.
+      beaconAgents.push(r.request().headers()['user-agent'] ?? '(none)');
+    }
   });
   await page.goto(`/display?event=${encodeURIComponent(seeded.eventId)}`);
   await expect(page.getByTestId('display-sponsor-name').first()).toHaveText(seeded.sponsorName);
@@ -250,7 +256,13 @@ test('displays under the floor of 5: the report still shows no number', async ({
   // each is counted as a display, so two screens are four displays.
   counted += await oneScreen(browser, nextScreen++);
   counted += await oneScreen(browser, nextScreen++);
-  expect(counted, 'displays the server counted').toBeGreaterThan(0);
+  // When this is 0 the Worker refused every beacon. It says why, in its own log
+  // only, as one line: {"type":"BEACON_NOT_COUNTED","reason":"token|bot|duplicate|flood"}.
+  // The playwright webServer pipes that to the [WebServer] lines of this job's log.
+  expect(
+    counted,
+    `displays the server counted (no 201: find BEACON_NOT_COUNTED in the [WebServer] log lines for the reason). Beacon user agents seen: ${JSON.stringify([...new Set(beaconAgents)])}`
+  ).toBeGreaterThan(0);
   expect(counted, 'still under the floor').toBeLessThan(FLOOR);
 
   // The page floors as well (shared-report.html), so the words below would

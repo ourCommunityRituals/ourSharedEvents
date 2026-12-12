@@ -597,11 +597,18 @@
       "testCount": 5
     },
     {
+      "file": "workers/oursharedevents/tests/beacon-refusal-log.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 8
+    },
+    {
       "file": "workers/oursharedevents/tests/beacon-token.spec.ts",
       "bucket": "workerd",
       "needsReview": false,
       "reason": "runtime marker(s): SELF.fetch",
-      "testCount": 13
+      "testCount": 19
     },
     {
       "file": "workers/oursharedevents/tests/bigquery-env-isolation.spec.ts",
@@ -2016,6 +2023,13 @@
       "needsReview": false,
       "reason": "no cloudflare:test import — pure logic / pure node",
       "testCount": 3
+    },
+    {
+      "file": "workers/oursharedevents/tests/invalid-traffic-bot-score.spec.ts",
+      "bucket": "node",
+      "needsReview": false,
+      "reason": "no cloudflare:test import — pure logic / pure node",
+      "testCount": 5
     },
     {
       "file": "workers/oursharedevents/tests/key-rotation-age.spec.ts",

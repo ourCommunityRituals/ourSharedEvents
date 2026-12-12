@@ -73,6 +73,7 @@ import { maybeTag } from '../lib/h3-tagging';
 import { MAP_FLIP_NOTE, auditMapFlip, flipFired, mapFlipStatement } from '../lib/map-default';
 import { classifyBeacon, type InvalidTrafficEnv } from '../lib/invalid-traffic';
 import { mintBeaconToken, verifyBeaconToken, type BeaconTokenEnv } from '../lib/beacon-token';
+import { logBeaconRefusal, type BeaconRefusalReason } from '../lib/beacon-refusal';
 import { readShownPlacementCampaigns, type PublicCampaign } from '../lib/campaigns';
 
 import { errorLabel } from '../lib/error-label';
@@ -1710,7 +1711,15 @@ async function resolvePlacementGeo(
  * this is testable and so a future first-party surface can self-diagnose, but it
  * carries no reason and so is not a probing oracle.
  */
-function beaconNotCounted(request: Request, rid: string): Response {
+function beaconNotCounted(
+  request: Request,
+  rid: string,
+  reason: BeaconRefusalReason | undefined,
+  kind: 'impression' | 'click'
+): Response {
+  // The reason goes to the Worker's own log as one word from a closed set
+  // (lib/beacon-refusal.ts). It is never part of the answer.
+  logBeaconRefusal(reason, kind);
   return Response.json(
     { ok: true, status: 202, counted: false },
     { status: 202, headers: { ...corsHeaders(request), 'X-Request-Id': rid } }
@@ -1762,7 +1771,7 @@ export async function handleLogImpression(
     eventId,
     sponsorId
   );
-  if (!beaconAuth) return beaconNotCounted(request, rid);
+  if (!beaconAuth) return beaconNotCounted(request, rid, 'token', 'impression');
 
   // The pair is real and the render is authenticated; is the SEEING real?
   // Bots, replays of an already-counted beacon, and flood cadence are refused
@@ -1774,7 +1783,7 @@ export async function handleLogImpression(
     placement,
     kind: 'impression',
   });
-  if (!verdict.counted) return beaconNotCounted(request, rid);
+  if (!verdict.counted) return beaconNotCounted(request, rid, verdict.reason, 'impression');
 
   try {
     const id = generateId('si');
@@ -2036,7 +2045,7 @@ export async function handleLogClick(
     eventId,
     sponsorId
   );
-  if (!beaconAuth) return beaconNotCounted(request, rid);
+  if (!beaconAuth) return beaconNotCounted(request, rid, 'token', 'click');
 
   // OSE-1310: same filter as the impression path. `kind` differs, so a genuine
   // click immediately after an impression on the same card is never swallowed
@@ -2048,7 +2057,7 @@ export async function handleLogClick(
     placement,
     kind: 'click',
   });
-  if (!verdict.counted) return beaconNotCounted(request, rid);
+  if (!verdict.counted) return beaconNotCounted(request, rid, verdict.reason, 'click');
 
   try {
     const id = generateId('sc');
