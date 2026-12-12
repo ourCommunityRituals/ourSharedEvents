@@ -42,6 +42,9 @@ export const PROBES = [
   // here for every .ics route in the router.
   { path: '/brands/root/calendar.ics', expect: [200, 404] },
   { path: '/events/test-event-001/calendar.ics', expect: [200, 409] },
+  // A page in another language (the T4l "Dead Links" read of /es/events/... was challenged,
+  // main run 48917985179). Not a stock-check read, so the stock preflight skips it.
+  { path: '/es/events/test-event-001', expect: [200], preflight: false },
   // The five short-code addresses (OSE-2363). The browser smoke (T4e) opens them, and
   // the edge challenged /r/ (main runs 48855162066, 48874263259), yet before 12 Dec
   // this probe never read them, so a green probe proved nothing about them. Fixture
@@ -231,7 +234,7 @@ export function report(rows) {
 // The calendar addresses are left out: the stock check never reads them.
 // The stock check's own pages only: not the calendar files, not the short-code reads (OSE-2363).
 export const PREFLIGHT_PATHS = PROBES.filter(
-  (p) => !p.path.endsWith('.ics') && p.method !== 'HEAD'
+  (p) => !p.path.endsWith('.ics') && p.method !== 'HEAD' && p.preflight !== false
 ).map((p) => p.path);
 
 // What to do about a challenge. The challenge is Super Bot Fight Mode, which the

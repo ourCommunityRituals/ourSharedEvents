@@ -19,6 +19,30 @@ import type { BrowserContext } from '@playwright/test';
 
 export const CI_EDGE_HOST = 'stg.oursharedevents.com';
 export const CI_EDGE_METHODS = ['GET', 'HEAD'] as const;
+// Pages in another language sit under their tag (/es/events/<id>); same list as the rule's.
+export const CI_EDGE_LANG_PREFIXES = [
+  'es',
+  'zh-hans',
+  'zh-hant',
+  'hi',
+  'ar',
+  'pt',
+  'bn',
+  'ru',
+  'ja',
+  'fr',
+  'de',
+  'ur',
+  'id',
+  'ko',
+  'vi',
+  'tr',
+  'it',
+  'tl',
+  'pl',
+  'uk',
+  'fa',
+];
 export const CI_EDGE_EXACT_PATHS = ['/', '/events'];
 export const CI_EDGE_PATH_PREFIXES = [
   '/q/',
@@ -50,7 +74,9 @@ export function ciEdgeHeaderFor(
   if (u.protocol !== 'https:' || u.hostname !== CI_EDGE_HOST) return null;
   const p = u.pathname;
   const covered =
-    CI_EDGE_EXACT_PATHS.includes(p) || CI_EDGE_PATH_PREFIXES.some((x) => p.startsWith(x));
+    CI_EDGE_EXACT_PATHS.includes(p) ||
+    CI_EDGE_PATH_PREFIXES.some((x) => p.startsWith(x)) ||
+    CI_EDGE_LANG_PREFIXES.some((l) => p === `/${l}` || p.startsWith(`/${l}/`));
   return covered ? { 'X-OCR-CI': token } : null;
 }
 

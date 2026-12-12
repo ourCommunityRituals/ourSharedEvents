@@ -54,6 +54,8 @@ describe('ciEdgeHeaderFor', () => {
     expect([...h.CI_EDGE_METHODS]).toEqual(rule.METHODS);
     expect(h.CI_EDGE_EXACT_PATHS).toEqual(rule.EXACT_PATHS);
     expect(h.CI_EDGE_PATH_PREFIXES).toEqual(rule.PATH_PREFIXES);
+    expect(h.CI_EDGE_LANG_PREFIXES).toEqual(rule.LANG_PREFIXES);
+    expect(h.ciEdgeHeaderFor(stg('/es/events/x'), 'GET', TOKEN)).toEqual({ 'X-OCR-CI': TOKEN });
   });
 });
 

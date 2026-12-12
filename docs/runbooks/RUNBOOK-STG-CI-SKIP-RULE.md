@@ -11,7 +11,9 @@ From GitHub runners, the edge answers stg reads of `/s/<code>` and `/events/<id>
 - the host `stg.oursharedevents.com`;
 - a read (`GET` or `HEAD`);
 - the `X-OCR-CI` header equal to the CI token;
-- a path CI reads: `/`, `/events`, `/events/…`, `/brands/…`, `/q/…`, `/s/…`, `/api/v2/uploads/…`, and the short-code addresses `/e/…`, `/p/…`, `/tv/…`, `/r/…`, `/c/…`.
+- a path CI reads: `/`, `/events`, `/events/…`, `/brands/…`, `/q/…`, `/s/…`, `/api/v2/uploads/…`, and the short-code addresses `/e/…`, `/p/…`, `/tv/…`, `/r/…`, `/c/…`, and each other language's pages: `/es`, `/es/…`, `/ja/…` and so on for the 21 non-English languages (not `/en`).
+
+The language paths were added on 2026-12-12: the T4l "Dead Links" read of `/es/events/<no such id>` was challenged (main run 48917985179). A rule applied before that date does not cover them: run the script again (dry run, then `--apply`).
 
 The rule covers curl-style reads and the browser smoke test. The browser smoke test is covered only because it sends the `X-OCR-CI` header, and it sends it to the stg host and no other host (`tests/ui/smoke/support/ci-edge-header.ts`, OSE-2363). A browser read that does not send the header is challenged like any other visitor.
 
