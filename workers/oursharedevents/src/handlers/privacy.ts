@@ -199,9 +199,6 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
 </html>`;
 
 // Security headers — same policy as form pages (SEC-2)
-// script-src 'none' becomes the request's own nonce for the one copy-address script.
-const PRIVACY_CSP =
-  "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 const PRIVACY_SECURITY_HEADERS: Record<string, string> = {
   ...HARDENING_HEADERS,
   'X-Content-Type-Options': 'nosniff',
@@ -230,10 +227,8 @@ export function handlePrivacyPage(request?: Request, env?: CanonicalEnv): Respon
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       ...PRIVACY_SECURITY_HEADERS,
-      'Content-Security-Policy': PRIVACY_CSP.replace(
-        "script-src 'none'",
-        `script-src 'nonce-${nonce}'`
-      ),
+      // Only this request's nonce may run a script: the one copy-address script.
+      'Content-Security-Policy': `default-src 'self'; script-src 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`,
     },
   });
 }
