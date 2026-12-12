@@ -16,6 +16,9 @@ import { HARDENING_HEADERS } from '../lib/security-headers';
 import { CANONICAL_PATH, injectCanonical, type CanonicalEnv } from '../lib/canonical';
 import { ANON_COOKIE_NAME } from '../lib/anonymous-id';
 
+const PRIVACY_ADDRESS = 'privacy@oursharedevents.com';
+const PRIVACY_LINK = `<a href="mailto:${PRIVACY_ADDRESS}" data-copy-address="${PRIVACY_ADDRESS}">${PRIVACY_ADDRESS}</a>`;
+
 const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -53,7 +56,7 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
     <h2>1. Who we are (GDPR Art. 13(1)(a))</h2>
     <p>
       Data controller: <strong>OurSharedEvents</strong>, a service of OurCommunityRituals LLC (ourCommunityRituals).<br />
-      Contact: <a href="mailto:privacy@oursharedevents.com" data-copy-address="privacy@oursharedevents.com">privacy@oursharedevents.com</a>
+      Contact: ${PRIVACY_LINK}
     </p>
 
     <h2>2. What we collect and why (GDPR Art. 13(1)(c)–(d))</h2>
@@ -115,7 +118,7 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
       <li><strong>Objection</strong> — object to processing based on legitimate interest (Art. 21)</li>
       <li><strong>Withdraw consent</strong> — at any time, without affecting lawfulness of prior processing (Art. 7(3))</li>
     </ul>
-    <p>To exercise any of these rights, email <a href="mailto:privacy@oursharedevents.com" data-copy-address="privacy@oursharedevents.com">privacy@oursharedevents.com</a>. Please tell us the email you used, and which event if you know. We will respond within one month.</p>
+    <p>To exercise any of these rights, email ${PRIVACY_LINK}. Please tell us the email you used, and which event if you know. We will respond within one month.</p>
     <p>
       Because anonymous counting never stores who you are, we cannot find those records by your name or email.
       Deleting the <strong>${ANON_COOKIE_NAME}</strong> cookie in your browser breaks the link to them.
@@ -154,7 +157,7 @@ const PRIVACY_POLICY_HTML = `<!DOCTYPE html>
       data from them. We do not offer a parental-consent process. Family events can still use
       OurSharedEvents for event details and anonymous counts. You must be 18 or older to register,
       sign up or fill in a survey. If you think a child under 13 has given
-      us personal data, email <a href="mailto:privacy@oursharedevents.com" data-copy-address="privacy@oursharedevents.com">privacy@oursharedevents.com</a>
+      us personal data, email ${PRIVACY_LINK}
       and we will delete it.
     </p>
     <p data-testid="privacy-link-out">
