@@ -3220,6 +3220,8 @@ jobs:
       # malformed and an unknown code are byte-identical, and the /es event 404 reads
       # Spanish. Replaces tests/playwright/flow-shortlink-resolver.spec.ts, which no
       # workflow ran. The handlers are proved in the workers pool (dead-link-words.spec.ts).
+      # Also runs edge-headers.spec.ts: the edge adds no analytics beacon and no `nel` or
+      # `report-to` header (Web Analytics and NEL are off on the zone).
       - name: 'T4l: Dead Links Say Something'
         if: matrix.section == 'surfaces'
         id: dead-links
@@ -3232,7 +3234,8 @@ jobs:
         run: |
           PW_LABEL='T4l: Dead Links Say Something' scripts/pw-guarded.sh \
             --config=playwright.e2e-smoke.config.ts \
-            tests/e2e/3-flows/dead-links.spec.ts
+            tests/e2e/3-flows/dead-links.spec.ts \
+            tests/e2e/3-flows/edge-headers.spec.ts
         timeout-minutes: 4
 
       # Epic OSE-1880 (hyperlocal map), the staging layer of OSE-1886, OSE-1891 and
