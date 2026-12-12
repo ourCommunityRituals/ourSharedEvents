@@ -238,6 +238,7 @@ export const NODE_SPECS = [
   // taller box, the dot merge): stands in for the projection only (vi.mock of
   // lib/street-map's `project`).
   'tests/map-limits.spec.ts',
+  'tests/no-script-url-links.spec.ts',
   'tests/map-place-links.spec.ts',
   // WHAT external link — event-page render fns emit the optional outbound link
   // on all three phases. Pure unit over renderPre/Live/PostEventHtml (no
